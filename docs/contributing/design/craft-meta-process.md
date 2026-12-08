@@ -388,7 +388,26 @@ Proofs so far:
 - **What the two proofs say:** facts are deduced; authority and user choices are not, and should not be; traps a team learned and wrote only in its manifest need a home, which the profile and doctrine give them.
 - **Slice 2, first walk: a toy repository, ten sessions with no shared conversation and no sub-agents.** The eight skills delivered a small behaviour change end to end: design, read, send-back, rewrite, read, build with a failing check first, read on two dimensions, a pre-existing test gap folded as a second commit, read of that commit, full gate, drafted PR body, stop before the push. 31 journal lines; 9 of 9 tests green on the branch, rerun by hand. 3.35M equivalent tokens (the 846k first reported was the sum of the sessions' final context sizes, not a cost), about 37 minutes of agent time. Two of the ten sessions were caused by a skill edit made between sessions. Each session reported the places where the text left it unsure: 49 in all, 47 of which led to a change in the text between sessions, so this walk is not a clean replay of one fixed text.
 - **Cost of the walk, from the ten transcripts.** 3.35M equivalent tokens over 214 model calls: output 32%, the entry prefix read again on each call 23%, session content read again 23%, new content written to cache 17%, the entry prefix written at session start 5%. The entry prefix is 36k tokens for a started context and 57k for a main session on the owner's machine. A launch text identical to the previous session's was read whole from cache (5 of 10); a changed launch text wrote 23k again (4 of 10); 5 minutes idle wrote all 36k again (1 of 10). Weights: `engine/src/observability/metrics-line.js:26`.
-- **Not proven yet:** a whole run in one session that starts its own readers; the same brief giving the same outcomes in both shapes; which shape costs less; a second harness.
+- **Slice 2, whole against split, one frozen text (pack tree `8384b67`), n=1 each.** A new toy repository, the same brief (`parse`, the inverse of an existing `format`), Opus 5.5 at medium effort, headless, sub-agents allowed in both; only `--stop-after step` differed. The acceptance check was written before any code of either run was seen.
+
+  | | whole | split |
+  |---|---|---|
+  | sessions, and readers started | 1, 7 | 6, 5 |
+  | end state | `FINISHED feat/parse`, not pushed | `FINISHED feat/parse`, not pushed |
+  | acceptance checks | 24 of 24 | 24 of 24 |
+  | project gate, rerun by hand | green, 47 tests | green, 47 tests |
+  | commits | 3 | 1 |
+  | findings above LOW | none | 1, on the design, closed |
+  | equivalent tokens | 0.60M | 0.68M |
+  | model calls | 62 | 86 |
+  | wall time | 6 min 11 s | 7 min 20 s |
+  | largest conductor context | 61k | 36k |
+
+- **Same outcome, yes.** Both reached `done` on the same steps, skipped plan for the same reason and stopped before the push. The paths differ: whole chose to fix LOW findings, citing the owner's instructions, and spent about 0.20M on two commits and their reads; split left its one LOW finding and deferred a test gap.
+- **Which costs less: whole, on a change this small.** 13% less as run, though it did more work; by estimate about a third less once the extra work on both sides is set aside. A split session pays 67k to 97k on its own to start, read the run directory and do one step. The toy cannot show the case split is for: no context came near compaction.
+- **A flaw the split run exposed:** with no dimensions stated by the project, its discover wrote `code, tests, docs` as `assumed`, and the review skill treats any named set as the set, so security was dropped with no reason given. Whole kept security.
+- **Second harness, Codex: not run.** Its saved login had expired and the network refused its login server; no tokens spent. A free probe showed its sandbox lets a run commit once `.git` is passed as a writable root.
+- **Not proven yet:** a second harness; which shape costs less on a change large enough to fill a context.
 - **Not written yet:** an ask that outlives its session: no journal line names a pending question. Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
 ## Decision candidates
