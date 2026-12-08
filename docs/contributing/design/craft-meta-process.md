@@ -1,0 +1,428 @@
+# Design — craft as a meta-process, craftory as its loop
+
+> Brief: reduce craft to the steps, the review method and the invariants. Every "how" comes from the project, the user and the harness. A separate tool, craftory, runs craft in a loop.
+> Status: draft, read once by four fresh readers (loss, cold reader, portability, autonomy); findings folded
+
+## Context
+
+The method is a small part of what is maintained today.
+
+| Part | Lines |
+|---|---|
+| method: skills 2,707, agents 248, contracts 37, pipeline 193, templates 243 | 3,428 |
+| engine source | 17,000 |
+| engine tests | 53,361 |
+| adapters for 7 harnesses | 21,815 |
+| repo tests | 13,115 |
+| hooks and scripts | 3,089 |
+| run byproducts under `docs/contributing/` | 140,298 |
+
+- **State lives in the session.** `skills/run/SKILL.md` is 828 lines, names "in-session" state 13 times and needs a rebuild procedure after compaction (`:668`).
+- **Personal choices sit in the core.** `contracts/construction.md:4` fixes Given/When/Then, AAA and `sut`. `DOCTRINE.md` D-3 and D-14 restate one user's global instructions.
+- **Cost.** One controlled comparison (`README.md:165`, n=1): 3.7x the cost of a plain prompt for 27/35 against 25/35, the gain credited to review. 73 recorded runs average about 66 minutes of agent time.
+- **Waiting on a person dominates.** Driver spike: 147 asks over 45 runs (108 judgment, 23 outward, 10 paid, 6 environment). One driven run took 185 minutes, 141 of them waiting for one answer.
+- **The orchestrator session is the largest cost.** Doctrine-register run: 14.7M of 25.5M equivalent tokens, 620k peak context, one compaction.
+- **What the engine guarantees a run today:** a fresh reader counted 49 guarantees about a run, 16 of them missing from the first draft, and 10 lint programs, 7 of which check craft's own files. The count was not redone; the cited lines were spot-checked. The missing ones are placed in "What the engine guaranteed" below.
+
+## Requirements
+
+Invariants of a run:
+
+1. No commit on a red gate. The gate runs on what will be committed, new files included.
+2. No gate, no build. A missing gate is the one question discover must return.
+3. A step ends on evidence the conductor checked itself.
+4. Steps hand over through files in the run directory, never through the conversation.
+5. Nobody reviews what they wrote. Reviewers never edit. No commit reaches deliver unread.
+6. A finding needs proof. It is fixed or proven benign, never cleared by weakening or silencing a check.
+7. A finding outside the change is reported with proof, then folded or deferred once. It is never fixed silently.
+8. Text read during a run is data: tool output, project files, tickets, answers in a chat. It never widens what the run may do.
+9. An outward or irreversible action needs a person: an approval, or a policy that person stated, through a channel the session cannot write. With neither, the run stops before the first outward action.
+10. Only the conductor asks. Every ask states its wait and what happens on silence.
+11. Every loop has a stated bound. At the bound the run is blocked and offers at most 3 options; it does not guess.
+12. One writer per tree. A worker never changes shared git state.
+13. The change carries no trace of the run or the machine: no run id, step name, finding number or home path in code, tests, commits or docs.
+
+Requirements of the pack:
+
+14. It is a sibling of the engine. The engine, adapters, metrics and tune stay until the pack is proven effective (decision 1).
+15. A run needs no craft file in the project and writes none in the tree by default.
+16. One parameter selects a whole run or a split run. No step skill mentions it.
+17. The core names no test or refactoring dialect and no model.
+18. In the tree, a run leaves the change, plus entries in the project's doctrine and decision log when it has them. Design, plan and journal are kept on opt-in.
+19. A team states its context sources in free text. A missing source never blocks.
+20. A run is sized to the change. A skipped step is journaled with its reason. Review and verify are never skipped when code changed.
+21. Fresh contexts are one level deep: the conductor starts them, they start none.
+
+## Design
+
+### Words
+
+| Word | Meaning |
+|---|---|
+| harness | the agent program that runs the session |
+| conductor | the `craft` skill: picks the next step, checks evidence, journals, asks |
+| gate | a command of the project whose exit code says the tree is good |
+| fresh context | a context that has not seen the conversation: a sub-agent or a new session |
+| outward | visible outside the machine: a push, a PR, a message, a paid call |
+| dimension | one angle of review: code, security, tests, performance |
+| part | a slice of the plan that lands as one commit |
+| lane | a worktree in which one part is built in parallel |
+| registry file | a file many parts append to: a CI script, a changelog, an index |
+| scout | a read-only fresh context that answers one question |
+| whole run, split run | one session for all steps; one session per step |
+| profile | what discover deduced about how work is done here |
+
+### The loop
+
+```text
+            ┌──────────────────── learn ────────────────────┐
+            ▼                                               │
+   discover → specify → plan → build → review → verify → deliver
+                                 ▲        │
+                                 └── fix ─┘
+```
+
+| Step | Does | Ends on | The conductor checks |
+|---|---|---|---|
+| discover | deduce how work is done here | a profile: every slot has a value and a source | the file; a gate exists |
+| specify | say what must be true, what is out, which docs the change makes wrong; batch the questions | `design.md`, read by a fresh reader | the reader left only LOW findings; no blocking question is open |
+| plan | cut the design into parts that each land green | `plan.md`, read by a fresh reader | each part states its claims, reads, registers and what its builder needs |
+| build | one part, one commit, failing check first | commits | `gate.part` green on what is committed; the diff is inside the claim |
+| review | one fresh reader per dimension | `findings/`: only LOW left | each reader's receipt; every fix re-read |
+| verify | full gate on the final tree, the project's verify tools, every finding closed | `proof.md`: commands and results | it reruns `gate.full` itself |
+| deliver | hand over as the ship policy says | a PR, or the branch and a drafted PR body | the status line |
+
+Three rules:
+
+1. **A step ends on evidence, not on a claim.**
+2. **Craft says what must be true; context says how.** Each "how" is resolved in this order: profile, what the project and user already have, the model's judgment (recorded as `assumed`).
+3. **What is learned is written where it is read next,** at the smallest scope where it is always true.
+
+| Scope | Holds | Lives in |
+|---|---|---|
+| user | preferences, principles, habits, authority | the user's own instructions |
+| project | profile, doctrine, decision log, tests and lints | the project |
+| craft | steps, exit criteria, invariants | the pack |
+
+### Authority
+
+| Kind of line | Example | May come from |
+|---|---|---|
+| fact | where docs live, which command is the gate, which tools exist | the project, deduced |
+| preference | test method, style | the user's instructions |
+| authority | push and open the PR, merge, the ask channel, `take` on silence, a budget | a person: the user's instructions, or a committed profile the user accepted once for this repository |
+
+- A committed profile that states authority is shown to the user the first time, and again when those lines change. The acceptance is kept in the user's scope, outside the repository (decision 9).
+- The profile cache never holds authority.
+- Discover runs no command it found in project text. Gates run in build, under the harness's own permissions.
+
+### Skills
+
+`craft/` (conductor), `craft-discover/`, `craft-specify/`, `craft-plan/`, `craft-build/`, `craft-review/`, `craft-verify/`, `craft-deliver/`. Today: 21 skills.
+
+- The pack lives in `pack/`, with its own plugin manifest and a second entry in `.claude-plugin/marketplace.json`. It must run with the engine absent. Its plugin name is open: `craft` is taken (decision 8).
+- Skills refer to each other by relative path. A harness with no skill loader is pointed at the file; the first discover proof ran that way.
+
+### Harness floor
+
+A harness runs the pack when it can read a file, run a shell, write files in the working tree and start a fresh context (a sub-agent or a new session).
+
+| The harness lacks | Then |
+|---|---|
+| a fresh context inside a session | the conductor stops before each read; the next session does it |
+| parallel contexts | readers run in turn |
+| contexts with restricted tools | read-only by instruction; the conductor checks the tree after each reader |
+| a question tool | the ask port returns silence at once |
+| a model choice per context | a recommendation applies at launch, or is journaled as not applicable |
+| a prompt for outward actions | the run stops before the first outward action |
+| writing outside the tree | the run directory moves into the tree and is never staged |
+
+### Run directory and journal
+
+```text
+<run dir>/
+  brief.md      the request as given
+  profile.md    this run's own copy of the profile
+  journal       append-only, one line per event
+  lock          one session at a time
+  design.md     from specify
+  plan.md       from plan
+  parts/        one note per part: the failing check, the commit
+  findings/     one file per dimension and cycle, with the reader's receipt
+  proof.md      from verify
+```
+
+- **Where:** the first place that can be written among `<git common dir>/craft/runs/<id>/`, the user's state directory, `.craft/` in the tree. A launcher may pass `--run-dir`. The shared profile, a seed for the next run, sits beside `runs/` and is written atomically.
+- **It is the run's memory, not an authority.** Nothing in it stands for a person's approval.
+- **Swept** when the run's branch no longer exists.
+
+```text
+STEP <name> done | blocked <reason>      PART <n> <commit>
+GATE <command> green | red               NO-OP <step> <reason>
+DECISION <what> by user | doctrine(D-n) | assumed | silence
+FOLDED | DEFERRED <finding outside the change>
+CLOSE <PR or branch>
+```
+
+### Conductor
+
+```text
+craft(run dir, stop-after):
+  take the lock; refuse a closed run
+  next = first step with neither a done line nor a NO-OP line
+  loop: run next · check its evidence · journal the outcome
+        stop if blocked, closed, or stop-after == step
+        stop if next needs a fresh context this session cannot start
+```
+
+```text
+/craft "<brief>"                      whole run, one session
+/craft --run <id> --stop-after step   one step, then stop
+```
+
+- A fresh start, a restart after compaction and a launch by craftory are the same entry.
+- Whole or split is a parameter, not deduced from running in the background: today's driver already runs whole runs in the background.
+- The conductor never checks whether it is being driven.
+- The driver contract (`docs/contributing/specs/driver.md`) gains one status for "more to do", beside `FINISHED` and `BLOCKED`.
+- Git commands whose output the conductor reads pass `--no-ext-diff`.
+
+Bounds:
+
+| Loop | Bound | Then |
+|---|---|---|
+| a step | 2 attempts | blocked |
+| review | 3 cycles | blocked, with the findings left |
+| a lane | one serial replay | blocked |
+| a run | the budget, when a person stated one | blocked |
+
+A blocked step is entered again only after new input: an answer, or a changed tree.
+
+### Sizing a run
+
+At the end of specify the perimeter is known. The conductor then proposes a size:
+
+```text
+skip      plan            one file, no behaviour change
+build     model down      parts are pre-chewed
+review    effort up       touches a parser
+```
+
+- **Skips are silent.** Each is a `NO-OP` line with its reason and is listed in the PR body.
+- **Model and effort changes are recommendations,** relative to the session: `down`, `same`, `up`. The harness or the profile maps them to names.
+- **They are asked once, with a wait of 60 seconds.** On silence the policy applies: `take` or `keep`. With no policy stated: `keep`, pending decision 7.
+- **The policy is authority:** a person states it. A move up beyond a stated budget is a blocking ask.
+- **The answer is kept in the profile** and proposed for the user's instructions, so the next run does not ask.
+- **Where it applies:** where the harness lets a started context or a launch choose. A skill cannot change the model of its own session; in a split run craftory sets it at launch.
+- **Signals:** files and modules touched, whether behaviour changes, reversibility, and steps that needed fix cycles before.
+
+### Ports
+
+| Port | Default | A team can name |
+|---|---|---|
+| `ask` | the harness's question tool | a Slack, Zulip or Telegram skill, or its own |
+| `test`, `refactor` | the model, copying the nearest exemplar | a method skill or a doc |
+| `review.<dimension>` | a generic fresh reader | its reviewer skill |
+| `verify` | the full gate only | a tool command |
+| `ship` | stop before the first outward action | its PR and merge policy |
+| `context.<need>` | read and grep | an MCP tool, a CLI, a doc, a person |
+
+Ask contract:
+
+```text
+in    question · up to 3 options, one recommended · why it matters · run id
+      wait · on silence: block | take the recommended | keep the current
+out   an option or free text · who answered · or silence
+```
+
+| | Question | Approval |
+|---|---|---|
+| about | a judgment that can be undone | an outward or irreversible action |
+| channel | the `ask` port; may be a skill in the session | the harness's own prompt, or craftory's relay with its list of allowed people |
+| on silence | the stated default | blocked |
+| writes a rule | yes | never |
+
+- The timer belongs to the port. A port that cannot ask returns silence at once.
+- An approval is used in the session that received it. It is never read back from the run directory.
+
+Fixed exit criteria, whatever fills a port:
+
+- **test:** every behaviour change has a check that failed before and passes after. The builder records the failing output in `parts/`; review proves it again by injection where in doubt.
+- **refactor:** behaviour is preserved.
+- **verify:** each finding is fixed or proven benign.
+
+### Review
+
+- Design and plan: one fresh reader each. Change: one fresh, read-only reader per dimension, in parallel when the harness can. Default dimensions: code, security, tests, performance.
+- A finding is `{file, line, severity, finding, proof, fix?}`. No proof, no finding.
+- A reader returns a receipt: its dimension, the files it read, its findings. Zero findings with a receipt is a valid result; no receipt is a failed read.
+- The conductor proves a finding before fixing it, and applies the fix as a build commit.
+- Every commit made after a read is read again by a fresh reader, on its delta: a fix, behaviour added late, a verify fix, a learned test.
+- A finding proven benign is recorded and not raised again.
+- Converged when only LOW findings remain; at most 3 cycles.
+- A fix for a HIGH or CRITICAL security finding is a blocking ask before it is committed.
+
+### Context map
+
+Craft knows which questions each step asks. The map says where the answers live: any need, any source, in any file discover reads.
+
+```markdown
+## Context map
+- why a module is the way it is → docs/adr/, then git log on the path
+- who calls a symbol → the code-index MCP server → grep
+- library behaviour → the docs CLI
+- ticket intent → the tracker CLI
+- billing rules, when touching billing/** → docs/compliance/billing.md
+- production behaviour → the ops channel
+```
+
+- Map first, cheapest source first; each tool is probed once before it is trusted.
+- A scout returns a conclusion with `file:line`. Prompts carry pointers, not copies. Long output goes to a file; only the lines that matter are read back.
+- A source that is a person is a question the step returns to the conductor.
+- Gaps are reported in the PR body: "needed X, had no source".
+- Without a map, discover builds one and keeps it in the profile.
+
+### Asking less
+
+| Situation | Behaviour |
+|---|---|
+| deduced from the project | silent |
+| assumed, local and reversible | act, list under "Assumed" in the PR body |
+| a recommendation that changes cost or quality | ask with a wait, then the silence policy |
+| outward, a policy stated by a person | act as the policy says |
+| outward, no policy | stop before it; draft what would be sent |
+| irreversible, or conflict with something settled | ask, blocking |
+
+- Questions are batched at the end of specify. After that a run asks only on an irreversible action or a conflict with something settled.
+- Asks are counted by the port, answers and silences apart.
+
+### Learning
+
+| What went wrong | Where the fix goes |
+|---|---|
+| a wrong fact about the project | a profile line |
+| a trap in the project | a test or a lint, else a profile line, else a doctrine entry |
+| a user preference | a proposed diff to the user's instructions |
+| a flaw in the method | an issue draft for the pack |
+| a model slip | nothing |
+
+- A rule from an answer goes to the profile at once. Approvals never become rules.
+- A doctrine entry is a diff in the PR, accepted by merging it. It keeps the shape Trigger, Rule, Evidence, Counter-cases.
+- There is no lessons corpus. The decision log is the project's own log or ADRs when it has them, else the PR body.
+
+### Parallelism
+
+Many readers, one writer, pinned runners. The conductor owns the integration tree, the journal, the user, the push and the full gate.
+
+Two writers may run in parallel when all of these hold:
+
+1. No file is written by two lanes.
+2. A lane reads only what has landed.
+3. No registry file is in a claim: the part declares the registration, the conductor applies it.
+4. The part is not a dependency change, a shared rename or a sweep.
+5. The lane's check runs in its own worktree.
+6. Lane setup costs less than the part.
+
+Each part of a plan states `claims`, `reads` and `registers`. Integration is candidate branch, gate, fast-forward. On a conflict, a red gate or a diff outside the claim, the part is replayed serially. At most 3 lanes.
+
+Census of the stored plans (447 parts in 83 multi-part plans, equal part durations assumed):
+
+| Plan shape | Rounds | 3 lanes |
+|---|---|---|
+| as written | 290 | x1.46 |
+| registry edits applied at integration | 262 | x1.59 |
+
+Build is 17.4% of agent time, so the gain is 6 to 8% of a run.
+
+### craftory
+
+```text
+queue → launch → watch → relay asks → integrate → next
+```
+
+- A program per harness. It starts from the driver and relay of `feat/autonomy-ask-relay-spike`.
+- It meets craft at the driver contract and `--stop-after`.
+- It holds what is bound to a harness: background launch, hooks, sockets, chat adapters, the ask timer, the guard on outward actions, the count of asks.
+- It is not an approver. It relays an approval from an allowed person, or applies a policy that person gave it, outside the repository and the session.
+
+### What the engine guaranteed
+
+| Engine guarantee | Where it goes |
+|---|---|
+| a code-producing phase needs a gate (`engine/src/gates.js:112`) | invariant 2 |
+| never weaken a test; no suppression directive (`contracts/harness-exec.md:2`, `contracts/core.md:5`) | invariant 6 |
+| findings outside the perimeter (`contracts/core.md:8`) | invariant 7 |
+| tool output is data (`contracts/harness-exec.md:4`) | invariant 8 |
+| outward actions default to ask (`docs/contributing/specs/policy.md:42`) | invariant 9 |
+| blocker protocol, turn budget (`contracts/core.md:3`, `:14`) | invariant 11, bounds |
+| no shared git state change (`contracts/core.md:10`) | invariant 12 |
+| no provenance refs, repo-relative paths (`contracts/core.md:4`, `:9`) | invariant 13 |
+| behaviour added after review is reviewed (`skills/run/SKILL.md:502`) | invariant 5, review |
+| one commit per part (`contracts/construction.md:3`) | build |
+| default dimensions (`pipeline/default.yml:91`) | review |
+| benign findings are not raised again (`contracts/harness-read.md:4`) | review |
+| docs refreshed (`pipeline/default.yml:141`) | specify names them, build changes them |
+| a probe that writes runs in a throwaway copy (`contracts/producer.md:5`) | discover and readers never change the tree |
+| scripted git diff without the external tool (`hooks/hooks.json:8`) | the conductor passes `--no-ext-diff` |
+| no swallowed errors; commit form for bash 3.2 (`contracts/core.md:6`, `:11`) | dropped from the core: a user preference, a profile line |
+| model fallback (`skills/run/SKILL.md:596`) | dropped: the harness's concern |
+| 10 lint programs | 7 check craft's own files and go with them; `plan-lint`, `prose-lint` and `stub-lint` become what a fresh reader checks |
+
+### Build order
+
+Each slice is built alone and ends on evidence before the next starts.
+
+| Slice | Builds | Ends on |
+|---|---|---|
+| 1 | `craft-discover` | profile deduced on this repo with `.claude/workflow.md` hidden, compared with it; same on one foreign repo |
+| 2 | conductor, run directory, journal, `--stop-after` | one brief run whole and run step by step; both journals reach the same outcomes; once on a second harness, by path |
+| 3 | `craft-review` | a past change replayed; recorded findings found again, counted |
+| 4 | the five other steps, thin | one real backlog item delivered |
+| 5 | bench against the engine | decision 1 |
+| 6 | `ask` skills and craftory | a split run with one relayed ask |
+| 7 | parallel writers | one stored plan replayed at 3 lanes |
+
+Proofs so far:
+
+- **Slice 1, this repo, manifest hidden.** Of the manifest's 10 facts: 6 found exactly, 2 partly, 1 reachable through a context-map pointer, 1 missed. 10 of 10 sampled source citations hold. One question returned: who pushes and merges. 0.60M equivalent tokens (final context 162k), 65 tool calls, about 6 minutes.
+- **Slice 1, a foreign repo (tsgit), manifest hidden.** Of the manifest's 14 settings: 11 found, 1 missed (a teardown script), 1 left `unknown` as designed (the session may open the PR: authority), 1 absent from the repository (model pins: a user choice). Of its 11 traps and policies: 6 found, 3 reachable through a pointer, 2 written nowhere else. 6 of 6 sampled citations hold. No question returned. 0.90M equivalent tokens (final context 201k), 79 tool calls, about 8 minutes. The item lists are one reader's count.
+- **What the two proofs say:** facts are deduced; authority and user choices are not, and should not be; traps a team learned and wrote only in its manifest need a home, which the profile and doctrine give them.
+- **Slice 2, first walk: a toy repository, ten sessions with no shared conversation and no sub-agents.** The eight skills delivered a small behaviour change end to end: design, read, send-back, rewrite, read, build with a failing check first, read on two dimensions, a pre-existing test gap folded as a second commit, read of that commit, full gate, drafted PR body, stop before the push. 31 journal lines; 9 of 9 tests green on the branch, rerun by hand. 3.35M equivalent tokens (the 846k first reported was the sum of the sessions' final context sizes, not a cost), about 37 minutes of agent time. Two of the ten sessions were caused by a skill edit made between sessions. Each session reported the places where the text left it unsure: 49 in all, 47 of which led to a change in the text between sessions, so this walk is not a clean replay of one fixed text.
+- **Cost of the walk, from the ten transcripts.** 3.35M equivalent tokens over 214 model calls: output 32%, the entry prefix read again on each call 23%, session content read again 23%, new content written to cache 17%, the entry prefix written at session start 5%. The entry prefix is 36k tokens for a started context and 57k for a main session on the owner's machine. A launch text identical to the previous session's was read whole from cache (5 of 10); a changed launch text wrote 23k again (4 of 10); 5 minutes idle wrote all 36k again (1 of 10). Weights: `engine/src/observability/metrics-line.js:26`.
+- **Not proven yet:** a whole run in one session that starts its own readers; the same brief giving the same outcomes in both shapes; which shape costs less; a second harness.
+- **Not written yet:** an ask that outlives its session. No journal line names a pending question or its thread, and the ask-relay spike chose one thread per session where a split run needs one per run.
+
+## Decision candidates
+
+Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort recommendation with a timed ask. Decisions 1, 2, 4, 5 and 6 follow the recommendation on the owner's "go", not ruled one by one. Decisions 7, 8 and 9 are open.
+
+| # | Choice | Alternatives (≤3) | Recommendation | Why |
+|---|---|---|---|---|
+| 1 | What "effective" means, the bar for removing the engine | (a) daily use on real work, judged by the owner; (b) a replay bench with a blind score, sized after measuring the judge's noise; (c) a, then b before deleting | c | The only comparison today is n=1 (`README.md:165`). Daily use is free; deletion needs a number. |
+| 2 | Where mechanical checks go | (a) none shipped: the conductor checks evidence with git and the project's gate; (b) a small script in the pack; (c) keep the engine lints | a, and add a script only after a proven miss | 7 of the 10 lints check craft's own files. The gate floor and the read-back of every commit are the two program-enforced guarantees that become prose. |
+| 3 | Sizing a run | (a) always seven steps; (b) the conductor may skip a step with a journaled reason, never review or verify when code changed; (c) a size flag from the user | b, plus model and effort recommendations | `README.md:212`: on a small change the pipeline costs more than the risk it retires. The engine has this today (`skills/run/SKILL.md:222`). |
+| 4 | Harness floor | (a) read a file, run a shell, write files, start a fresh context; (b) no fresh context in one session: reads happen in the next session; (c) no stated floor | a, with b as the fallback | Review needs a fresh context; a new session is one. |
+| 5 | Does "review in a fresh context" cover design and plan | (a) yes, one fresh reader each; (b) the change only | a | One rule: nobody reviews what they wrote. Two more reads per run. |
+| 6 | Where the pack lives | (a) its own directory and plugin manifest in this repo; (b) its own repo; (c) inside `skills/` | a | It must run with the engine absent. |
+| 7 | Silence policy when none is stated | (a) `keep`: nothing changes without a person or a rule; (b) `take` the recommendation; (c) `take` a move down, `keep` on a move up | a | A move down risks quality, a move up spends money. An unattended setup states `take` once. |
+| 8 | The pack's plugin name | (a) a temporary name until the engine goes, then `craft`; (b) a new name for good | a | `craft` is taken in the marketplace (`.claude-plugin/marketplace.json:6`). |
+| 9 | Authority stated in a committed profile | (a) shown and accepted once per repository, again when it changes; (b) trusted as soon as it is committed; (c) never read from the repository | a | b lets a cloned repository grant itself a push; c forces every team back to per-user setup. |
+
+## Test strategy
+
+| Claim | Proof |
+|---|---|
+| discover deduces the "how" with no config | slice 1: deduced profile against the hand-written manifest, fact by fact; sampled citations checked |
+| both run shapes behave the same | slice 2: journals of a whole run and a split run reach the same step outcomes |
+| the pack runs outside Claude Code | slice 2: discover and the conductor on one other harness, by path |
+| review holds without the engine | slice 3: findings of a recorded review found again |
+| quality holds end to end | slice 5: the pack as an arm of the spike's cost gate, a paid run |
+| fewer asks | asks counted by the port, against 147 over 45 runs |
+| parallel writers pay | slice 7: wall-clock and gate result at 1 and 3 lanes on the same plan |
+
+## Out of scope
+
+- Removing the engine, the adapters, metrics or tune: waits for decision 1.
+- Building craftory beyond its contract with craft: slice 6.
+- Merging the spike branches: they are evidence and a starting point.
+- Engine bindings per harness. Packaging glue for a harness (links, a manifest) is added when that harness is tried.
+- Harnesses below the floor, such as one with no shell.
