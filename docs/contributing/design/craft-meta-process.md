@@ -406,7 +406,7 @@ Proofs so far:
 - **Same outcome, yes.** Both reached `done` on the same steps, skipped plan for the same reason and stopped before the push. The paths differ: whole chose to fix LOW findings, citing the owner's instructions, and spent about 0.20M on two commits and their reads; split left its one LOW finding and deferred a test gap.
 - **Which costs less: whole, on a change this small.** 13% less as run, though it did more work; by estimate about a third less once the extra work on both sides is set aside. A split session pays 67k to 97k on its own to start, read the run directory and do one step. The toy cannot show the case split is for: no context came near compaction.
 - **Slice 2, second harness: Codex CLI 0.174.0, by path, same frozen text and brief, n=1.** gpt-5.6-terra at medium effort, one session per step. All steps done, `CLOSE` on an unpushed branch, 24 of 24 acceptance checks, gate green. 10 sessions, 5 readers started as sub-agents and one read done by a session of its own; that read found a HIGH test gap with its proof, sent the work back to build, and a fresh reader closed it. 0.92M equivalent tokens, about 19 minutes; another model, so not comparable in cost with the Claude runs. Its sandbox lets a run commit only when `.git` is passed as a writable root. The last session died on the account's usage limit after `CLOSE`, before the profile was copied back.
-- **Four flaws the runs exposed, fixed in the text after the last run, so no run has exercised the fixes:**
+- **Four flaws the runs exposed, fixed in the text after the last run.** Slice 3 exercised the last three and saw none of them again, on Claude only; the first was Codex's and is still untested:
 
   | Seen | Fixed in |
   |---|---|
@@ -415,6 +415,18 @@ Proofs so far:
   | Codex readers journaled their own reads and one step's end; cycle 2 is logged before cycle 1 | `craft`, Writes and reads |
   | split and Codex let an `assumed` review list drop security, split without a reason | `craft-review`, Dimensions |
 
+- **Slice 3, a recorded review replayed: 7 of 10, "partly" by the rule set before the run** (Test strategy, "Slice 3"). Both HIGH found; pack tree `e1c427b`, n=1.
+
+  | | Keys |
+  |---|---|
+  | found, above LOW | K1 K2 K3 K4 K5 K8 K10 |
+  | missed | K6, a forged journal answer; K9, test processes left behind |
+  | counted as missed | K7: the readers showed a question's reply approving a permission, by another path (catch-up after a reconnect). Counting it would give 8, "holds" |
+
+  Beside the score: 1 of the 4 LOW findings, and 4 of the 6 defects the engine found only in later cycles. The two it missed there are the other forged journal line and the read of another lane's answer: nobody attacked the journal.
+- **Slice 3, the rest of what the readers said.** 49 findings above LOW, overlaps included, against the engine's 12 on the same change. 48 hold: behaviours and mutants were rerun by hand, a few driver and socket claims checked by reading only; whether each severity is right was not judged. One is false: that a resumed session loses its guard settings, which a design document in the same tree contradicts. Three real defects found here are still on the spike branch after the engine's three cycles: the latency probe's skew correction has the wrong sign (`spike/autonomy/probes/q2-latency.mjs:16`), the push guard allows `gh -R … pr merge` (`spike/autonomy/driver/outward-guard.mjs:26`), and an unreadable event line makes the spend read 0 (`spike/autonomy/driver/driver-bg.sh:183`).
+- **Slice 3, the security fix holds.** From `review: code, tests (assumed)` the conductor kept all four dimensions and journaled why.
+- **Slice 3, cost.** 2.03M equivalent tokens, 11 minutes: tests 0.56M, code 0.52M, security 0.40M, performance 0.36M, conductor 0.18M. The engine's four readers cost 1.31M on the same change, without their conductor. The fix cycles that 49 findings above LOW would start were not run, so a whole review's cost is not known.
 - **Not proven yet:** which shape costs less on a change large enough to fill a context.
 - **Not written yet:** an ask that outlives its session: no journal line names a pending question. Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
