@@ -31,7 +31,7 @@ No finding is a valid result; write the receipt alone. The receipt may add a lin
 | performance | did a hot path get slower or heavier? |
 | whole | for a design or a plan, read as one: is every statement checkable, is a required part missing, is anything contradictory, can a builder with no other context do the work? |
 
-The four first rows are the default set for a change. When the profile's `review` slot names dimensions, those are the set. The caller tells you which one to read.
+The four first rows are the default set for a change. When the profile's `review` slot names dimensions as `stated`, `found` or `user`, those are the set; an `assumed` line never narrows the default. The caller tells you which one to read.
 
 ## Severity
 

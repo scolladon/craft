@@ -55,10 +55,10 @@ craft --run <id>                     continue a run
       --run-dir <path>               where the run directory is
 ```
 
-A brief starts a new run. `--run`, or a run directory that already holds a journal, continues one.
+This is how a request to you reads, not a shell command: there is no `craft` program to run. A brief starts a new run. `--run`, or a run directory that already holds a journal, continues one.
 
 1. **Run directory.** Use `--run-dir` when given. Otherwise the first that can be written: `<git common dir>/craft/runs/<id>/`, the user's state directory, `.craft/runs/<id>/` in the tree (never staged). A new id is `<date>-<slug of the brief>`.
-2. **Lock.** Pick a short session id. If `lock` exists, stop and say so, leaving `status` as it is. Else write your id in it; remove it when you stop.
+2. **Lock.** Pick a short random session id that no journal line carries yet: the id tells writers from readers. If `lock` exists, stop and say so, leaving `status` as it is. Else write your id in it; remove it when you stop.
 3. **Closed run.** If the journal has a `CLOSE` line, stop: the run is done.
 4. **New run.** Write the brief, as given, to `brief.md`.
 
@@ -74,7 +74,7 @@ stop when: blocked · closed · --stop-after step and a step just ended
 
 **Writes and reads.** Each unit of work is a write or a read. A read is done by a context that wrote none of what it reads.
 
-- You can start a fresh context: start one for each read, give it `../craft-review/SKILL.md`, the paths to read and its dimension. You stay the writer.
+- You can start a fresh context: start one for each read, give it `../craft-review/SKILL.md`, the paths to read and its dimension. It writes its findings file and nothing else; you journal its `READ` line. You stay the writer.
 - You cannot: when you wrote any of what must be read, stop with `MORE read <what>`. A later session that wrote none of it does the read itself, as a reader: it writes the findings file and journals the `READ` line. Nothing above LOW: it journals the step `done` and sets the status to `MORE <next step>`. Otherwise it sets the status to `MORE <step>` (`MORE build` for a change), which sends the work back to a writer and then to a fresh read. Either way it stops there: a reader session writes nothing in the tree and does not size the run.
 - A design or a plan is read whole, as one dimension named `whole`. A change is read once per dimension; a reader session does the cycle's dimensions in turn, one findings file each.
 
