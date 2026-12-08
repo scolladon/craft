@@ -405,9 +405,17 @@ Proofs so far:
 
 - **Same outcome, yes.** Both reached `done` on the same steps, skipped plan for the same reason and stopped before the push. The paths differ: whole chose to fix LOW findings, citing the owner's instructions, and spent about 0.20M on two commits and their reads; split left its one LOW finding and deferred a test gap.
 - **Which costs less: whole, on a change this small.** 13% less as run, though it did more work; by estimate about a third less once the extra work on both sides is set aside. A split session pays 67k to 97k on its own to start, read the run directory and do one step. The toy cannot show the case split is for: no context came near compaction.
-- **A flaw the split run exposed:** with no dimensions stated by the project, its discover wrote `code, tests, docs` as `assumed`, and the review skill treats any named set as the set, so security was dropped with no reason given. Whole kept security.
-- **Second harness, Codex: not run.** Its saved login had expired and the network refused its login server; no tokens spent. A free probe showed its sandbox lets a run commit once `.git` is passed as a writable root.
-- **Not proven yet:** a second harness; which shape costs less on a change large enough to fill a context.
+- **Slice 2, second harness: Codex CLI 0.174.0, by path, same frozen text and brief, n=1.** gpt-5.6-terra at medium effort, one session per step. All steps done, `CLOSE` on an unpushed branch, 24 of 24 acceptance checks, gate green. 10 sessions, 5 readers started as sub-agents and one read done by a session of its own; that read found a HIGH test gap with its proof, sent the work back to build, and a fresh reader closed it. 0.92M equivalent tokens, about 19 minutes; another model, so not comparable in cost with the Claude runs. Its sandbox lets a run commit only when `.git` is passed as a writable root. The last session died on the account's usage limit after `CLOSE`, before the profile was copied back.
+- **Four flaws the runs exposed, fixed in the text after the last run, so no run has exercised the fixes:**
+
+  | Seen | Fixed in |
+  |---|---|
+  | Codex ran `craft --run-dir …` as a shell command in 7 of 10 sessions; one session stopped there and the launcher had to start another | `craft`, Start |
+  | Codex gave its writer sessions the same id, `root-1208`, so the journal could not say which session wrote what | `craft`, Lock |
+  | Codex readers journaled their own reads and one step's end; cycle 2 is logged before cycle 1 | `craft`, Writes and reads |
+  | split and Codex let an `assumed` review list drop security, split without a reason | `craft-review`, Dimensions |
+
+- **Not proven yet:** which shape costs less on a change large enough to fill a context.
 - **Not written yet:** an ask that outlives its session: no journal line names a pending question. Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
 ## Decision candidates
