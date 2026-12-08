@@ -278,7 +278,7 @@ is_relative_locus() {
 # or a line/paragraph separator could forge a record for a terminal or a model
 # reading the ledger.
 has_control_chars() {
-  printf '%s' "$1" | LC_ALL=C tr -d '\t\n' | LC_ALL=C grep -q -E "[[:cntrl:]]|$UNICODE_CONTROL_PATTERN"
+  LC_ALL=C grep -q -E "[[:cntrl:]]|$UNICODE_CONTROL_PATTERN" < <(printf '%s' "$1" | LC_ALL=C tr -d '\t\n')
 }
 
 has_known_reason() {
