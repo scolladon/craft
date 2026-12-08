@@ -120,7 +120,7 @@ Three rules:
 
 `craft/` (conductor), `craft-discover/`, `craft-specify/`, `craft-plan/`, `craft-build/`, `craft-review/`, `craft-verify/`, `craft-deliver/`. Today: 21 skills.
 
-- The pack lives in `pack/`, with its own plugin manifest and a second entry in `.claude-plugin/marketplace.json`. It must run with the engine absent. Its plugin name is open: `craft` is taken (decision 8).
+- The pack lives in `pack/`, with its own plugin manifest and a second entry in `.claude-plugin/marketplace.json`. It must run with the engine absent. Its plugin name is `craft-pack` until the engine goes, then `craft` (decision 8).
 - Skills refer to each other by relative path. A harness with no skill loader is pointed at the file; the first discover proof ran that way.
 
 ### Harness floor
@@ -209,7 +209,7 @@ review    effort up       touches a parser
 
 - **Skips are silent.** Each is a `NO-OP` line with its reason and is listed in the PR body.
 - **Model and effort changes are recommendations,** relative to the session: `down`, `same`, `up`. The harness or the profile maps them to names.
-- **They are asked once, with a wait of 60 seconds.** On silence the policy applies: `take` or `keep`. With no policy stated: `keep`, pending decision 7.
+- **They are asked once, with a wait of 60 seconds.** On silence the policy applies: `take` or `keep`. With no policy stated: `keep` (decision 7).
 - **The policy is authority:** a person states it. A move up beyond a stated budget is a blocking ask.
 - **The answer is kept in the profile** and proposed for the user's instructions, so the next run does not ask.
 - **Where it applies:** where the harness lets a started context or a launch choose. A skill cannot change the model of its own session; in a split run craftory sets it at launch.
@@ -393,7 +393,7 @@ Proofs so far:
 
 ## Decision candidates
 
-Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort recommendation with a timed ask. Decisions 1, 2, 4, 5 and 6 follow the recommendation on the owner's "go", not ruled one by one. Decisions 7, 8 and 9 are open.
+Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort recommendation with a timed ask. Decisions 1, 2, 4, 5 and 6 follow the recommendation on the owner's "go", not ruled one by one. The owner ruled 7, 8 and 9 on 2026-12-08: 7a, 8a (`craft-pack`), 9a.
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|

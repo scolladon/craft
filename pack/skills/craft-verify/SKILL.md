@@ -1,6 +1,6 @@
 ---
 name: craft-verify
-description: Prove the whole change on the final tree: the full gate, the project's own verification tools, and every review finding closed. Sixth step of craft.
+description: Prove the whole change on the final tree, with the full gate, the project's own verification tools, and every review finding closed. Sixth step of craft.
 ---
 
 # Verify

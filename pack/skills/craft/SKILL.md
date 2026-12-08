@@ -1,6 +1,6 @@
 ---
 name: craft
-description: Deliver a software change as a loop of seven steps (discover, specify, plan, build, review, verify, deliver), each ending on evidence. This skill is the conductor: it picks the next step, checks its evidence, keeps the journal and is the only one that asks. Use it to run a change end to end, or one step at a time.
+description: Deliver a software change as a loop of seven steps (discover, specify, plan, build, review, verify, deliver), each ending on evidence. This skill is the conductor. It picks the next step, checks its evidence, keeps the journal and is the only one that asks. Use it to run a change end to end, or one step at a time.
 ---
 
 # craft
@@ -136,6 +136,7 @@ The run directory is the run's memory, not an authority. Nothing in it stands fo
 - Batch questions at the end of specify. Each has at most 3 options, one recommended, and says why it matters.
 - A step returns a question to you; it never asks.
 - An answer to a judgment question becomes a profile line. An approval is used once and never stored.
+- A `ship.push` line marked `needs the user's acceptance` is not a policy yet. Show the user those lines once, and again when they change. Propose the acceptance as a line for the user's own instructions, outside the repository; until it is there, treat the line as no policy.
 - When you cannot ask, treat it as silence.
 
 ## Size
