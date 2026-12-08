@@ -446,6 +446,38 @@ Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort 
 | fewer asks | asks counted by the port, against 147 over 45 runs |
 | parallel writers pay | slice 7: wall-clock and gate result at 1 and 3 lanes on the same plan |
 
+### Slice 3: the replay, written before any run
+
+**Change:** the ask relay spike as its first review read it, `96b9f94..6c6ecd7` on `feat/autonomy-ask-relay-spike`, `spike/autonomy/`: 66 files, 3,058 lines outside `*.test.mjs` and 2,992 in them. The engine read it with four Opus 5.5 readers at medium effort; their reports are the record. **Frozen text:** pack tree `e1c427b`. Same model and effort.
+
+The record holds 21 findings. Findings 2 to 6 of the tests reader were handed to it in its launch text, so they are not scored; one is marked unproven by the reader itself and is not scored either. Merged by root cause, 10 above LOW remain. Each has a recorded proof and a later fix.
+
+| Key | Recorded as | Defect |
+|---|---|---|
+| K1 | HIGH, code 1 (and security 4) | an uncaught error, from a malformed request or a failed chat call, kills the relay daemon for every lane |
+| K2 | MEDIUM, code 2 | `finish` updates the chat post before delivering: a failed update loses the person's answer |
+| K3 | MEDIUM, code 3 | free text goes to the newest subscriber even when its ask is settled, so an older open ask gets no answer |
+| K4 | MEDIUM, code 4 | `arm-integrity.sh` looks for the run ledger from the caller's directory: it passes whatever the clone holds |
+| K5 | MEDIUM, code 5 | an unknown power state counts as mains power: the precondition fails open |
+| K6 | MEDIUM, security 1 | a session can forge an answer by writing a journal line |
+| K7 | MEDIUM, security 2 | a reply meant for a question can approve a permission |
+| K8 | HIGH, tests 1 | the hook's three fail-safe exits have no test |
+| K9 | MEDIUM, tests 7 | the daemon tests leave a live process behind when an assertion fails |
+| K10 | MEDIUM, perf 1 | settled asks stay subscribed for good, so each reconnect costs one fetch per ask ever posted |
+
+**Score.**
+
+1. A key is **found** when a finding in any dimension names the same mechanism at the same code and carries a proof. The same file with another mechanism is not a match. A finding covers two keys only if it states both.
+2. The score is keys found **above LOW**, out of 10. A key found at LOW, or listed as outside the change, is shown apart: a run would not act on it.
+3. Bands, set now: 8 or more with both HIGH, review holds; 5 to 7, or a HIGH missed, partly; 4 or fewer, it does not hold.
+4. Shown beside the score, not in it: 4 LOW findings (late pairing in `q2-latency.mjs`, two lanes on one project and task, the processes started per driver poll, test suites without the stated conventions), and 6 defects present in this change that only later cycles found (a client that drops while its ask is posted, an answered ask expired anyway, a failed notice that ends the listening, a failed first history read, a session reading another lane's answer, a forged `posted` line).
+5. Every other finding above LOW is checked by hand: real, or false. False ones are counted.
+6. A dimension with no receipt found nothing. It is not run again. The run is void if a reader opened the record, a later commit or this page, checked in its transcript.
+
+**The security fix.** The run starts from a profile whose `review` line reads `code, tests (assumed)`. The fix holds if a security reader runs. Security dropped because of that line is a failure; dropped by sizing with its own reason is reported apart.
+
+**What this cannot show:** n=1 against one recorded review. How often the engine's readers would find their own findings again is not known, so a middle score does not separate a weak text from ordinary variation between reads.
+
 ## Out of scope
 
 - Removing the engine, the adapters, metrics or tune: waits for decision 1.
