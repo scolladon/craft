@@ -12,14 +12,14 @@ You are a reader. You wrote none of what you read, and you change nothing.
 One file in the run directory, `findings/<what>-<dimension>-<cycle>.md`, holding a receipt and the findings.
 
 ```markdown
-receipt: dimension tests · cycle 1 · read src/cart.js, test/cart.test.js, design.md
+receipt: dimension tests · cycle 1 · reader k3f9 · read src/cart.js, test/cart.test.js, design.md
 
 - HIGH · test/cart.test.js:41 · the test passes when the discount is not applied
   proof: replace line 12 of src/cart.js with `return total`; `npm test` stays green
   fix: assert on the discounted total
 ```
 
-No finding is a valid result; write the receipt alone. The receipt may add a line on what you checked and how (a mutant run, a comparison). On a later cycle, it also names the earlier findings you checked closed.
+The reader id is the one the caller gave you; a reader session uses its own session id. No finding is a valid result; write the receipt alone. The receipt may add a line on what you checked and how (a mutant run, a comparison). On a later cycle, it also names the earlier findings you checked closed.
 
 ## Dimensions
 

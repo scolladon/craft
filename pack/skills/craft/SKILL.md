@@ -76,13 +76,13 @@ stop when: blocked · closed · --stop-after step and a step just ended
 
 **Writes and reads.** Each unit of work is a write or a read. A read is done by a context that wrote none of what it reads.
 
-- You can start a fresh context: start one for each dimension of each read, never one for several dimensions. Give it `../craft-review/SKILL.md`, the paths to read and its one dimension, by name. It writes its findings file and nothing else; you journal its `READ` line. You stay the writer.
+- You can start a fresh context: start one for each dimension of each read, never one for several dimensions. Give it `../craft-review/SKILL.md`, the paths to read, its one dimension, by name, and a reader id that no journal line carries yet. It writes its findings file and nothing else; you journal its `READ` line, which ends with the reader's id, never yours. You stay the writer.
 - You cannot: when you wrote any of what must be read, stop with `MORE read <what>`. A later session that wrote none of it does the read itself, as a reader: it writes the findings file and journals the `READ` line. Nothing above LOW: it journals the step `done` and sets the status to `MORE <next step>`. Otherwise it sets the status to `MORE <step>` (`MORE build` for a change), which sends the work back to a writer and then to a fresh read. Either way it stops there: a reader session writes nothing in the tree and does not size the run.
 - A design or a plan is read whole, as one dimension named `whole`. A change is read once per dimension. Only a reader session, which has no fresh context to start, does the cycle's dimensions in turn, one findings file each.
 
 **Outside the change.** A problem a step or a reader reports outside the change is yours to settle once, as a writer: fold it into this change when the change touches it, else defer it to the PR body. The change touches it when it is in the same files and the same behaviour, or when the change's own checks exposed it. Journal which. On entry as a writer, look in `findings/` for such lines with no `FOLDED`, `DEFERRED` or `LEARNED` line yet. A fold is a build commit: it gets its `PART` line, its note and a fresh read like any other. A problem in the run's own files (the journal, a findings file) is a flaw in the method: journal it as `LEARNED`; it goes to "Learned" in the PR body, never into the change.
 
-The journal says who wrote what: every line ends with `by <session id>`.
+The journal says who wrote what: every line ends with `by <session id>`. A `READ` line ends with the id of the context that did the read, the same id as in its receipt.
 
 **Evidence.** Check it with a command you run: the file exists, `git log`, the gate's exit code, `git status` unchanged after a reader. Never from a report. Git commands whose output you read pass `--no-ext-diff`.
 
