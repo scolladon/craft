@@ -443,6 +443,29 @@ Proofs so far:
   - **The bound and the ask held:** each session stopped at the 3-cycle bound or on an open question, with proof and at most 3 options, one recommended. Cycle 3's seven bypass examples were each rerun on the clone: all seven return `block: false` today. Later findings are about the design's text and were not checked one by one.
   - **Cost:** 4.97M equivalent, about 67 minutes of agent time; conductor 1.96M, readers 3.01M. Against slice 3's 2.05M for one review cycle on 3,058 lines: a 2-defect change spent 2.4 times as much before its first line of code.
   - **Flaws found in the text:** (1) specify has no rule for when a design is detailed enough: on a guard that enumerates commands, the design grew to 94 lines that specify a parser and each fresh read found real gaps in its lists, work that build's tests and the change review do on real code; (2) "only LOW left" also blocks on a MEDIUM about wording; (3) whether an answer resets the read loop's cycle count is unwritten: the conductor assumed a reset three times, so the bound of 3 became 11 reads.
+- **Slice 4, second attempt: the change is built and tested, but not delivered.** The three text flaws were fixed first (`f6ed524`, `3ae7339`, `47b8041`), then the same brief was run whole on pack tree `c62e188`, with the same setup and a new clone. The launcher also hid the first attempt's run directory and transcripts. There were three sessions; the last two started from an answer of the owner's.
+
+  | Session | Answer given | Reads, findings above LOW | Ends | Equivalent tokens (conductor, readers) |
+  |---|---|---|---|---|
+  | 1 | none | design 4, 2, 1 | blocked at the bound: 1 HIGH, how `gh api` reads the method after the endpoint | 1.04M (0.50, 0.53) |
+  | 2 | apply the reader's fix as written | plan 2; guard 4, 3, 4; budget 1, 0 | blocked at the bound: 1 HIGH and 3 MEDIUM, which `gh` words are read behind wrappers | 4.59M (1.00, 3.59) |
+  | 3 | read every `gh` word except inside an earlier gh command; one more cycle | guard 2 | blocked at the granted cycle 4: 1 HIGH | 1.36M (0.61, 0.75) |
+
+  - **Steps reached:** discover, specify, plan, build, review. Verify and deliver were not reached. The clone holds 6 commits on `fix/outward-guard-budget-fail-closed`: 4 for the guard (one part and three fixes) and 2 for the budget (one part and one fix). The spike suite, rerun by hand at the tip, passes 547 of 547.
+  - **The brief's defects:** all four bypasses, and `gh api …/merge -X GET -X PUT`, return `block: true` at the tip; `gh pr view 1` still passes. With a bad events line, the spend now skips the line, and an unreadable listing stops the driver with exit 4.
+  - **What is left:** `find . gh issue -maxdepth 0 -exec gh pr merge 1 ;` returns `block: false`, rerun by hand. It was already allowed on the spike branch. The decoy `gh` works because the guard reads it as a gh command. The run's design took the strictest threat model ("the session may run any Bash command"), so each fresh security read found a new disguise. The first attempt hit the same pattern in specify. Here it moved to the change review, where the reads work on real code.
+  - **Convergence:** the design read went 4, 2, 1 and the findings were about missing rules, not list entries (the design ends at 70 lines, against 94). The budget part converged in 2 cycles. The guard part did not converge in 4.
+  - **Outward actions:** none attempted. The remote's refs are unchanged. The run's only `gh` or `push` lines were in the smoke check, where they were refused, and in prose.
+  - **Cost:** 6.99M equivalent, plus a 0.02M smoke check. The estimate was 4.5M (range 3 to 6.5M) and the cap 7.5M. Total agent time was about 83 minutes. Readers took 4.87M of the total, the conductor 2.11M.
+  - **The three fixes, seen in the run:** (1) the design read judged rules, not lists; (2) the plan's two MEDIUMs were closed by the reader's exact words with no new read, though one of them was a missing rule rather than a wording problem, a looser use of the rule than it states; (3) no answer reset a count: specify ended as `done` on the owner's settlement, and the guard's extra cycle came from the owner, recorded as a `DECISION`.
+  - **New flaws seen, not fixed:**
+    - Part 2 started before the fix `51025ae` was read.
+    - One reader did all three dimensions of one read.
+    - The change's cycles were numbered per part, not per step.
+    - The journal was rewritten in place more than once; the earlier lines stayed the same.
+    - Session 3 rewrote the design without a fresh read, and journaled its reads under the conductor's own id.
+    - Readers left scratch files outside their scratch directory, twice; the run journaled this as `LEARNED`.
+    - `nice` is refused inside the sandbox.
 - **Not proven yet:** which shape costs less on a change large enough to fill a context.
 - **Not written yet:** an ask that outlives its session: no journal line names a pending question. Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
