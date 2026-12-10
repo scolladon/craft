@@ -27,15 +27,16 @@ const MS_PER_S = 1000;
 // binds and to the exact body, so no client can reattach to another lane's or another
 // action's open ask by sending its key.
 const scopedKey = (request, lane) =>
+  // equivalent mutant (hex digest read as a Buffer): the key is only compared for equality, and two different bodies share a key only if their SHA-256 digests decode to the same text, which no body can be built to do.
   `${lane.id}:${request.key}:${createHash('sha256').update(JSON.stringify(request.body)).digest('hex')}`;
 
 const questionCount = ({ body }) => body.questions.length;
 
 const isValidValue = (request, { questionIndex, value }) => {
-  const options = request.body.questions[questionIndex]?.options ?? [];
+  const question = request.body.questions[questionIndex];
   const labels = [value].flat();
   // An empty selection is no answer: it must not settle the question ahead of a real one.
-  return labels.length > 0 && labels.every((label) => options.includes(label));
+  return question !== undefined && labels.length > 0 && labels.every((label) => question.options.includes(label));
 };
 
 const interpretText = (request, text) => {

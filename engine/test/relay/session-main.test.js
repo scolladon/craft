@@ -431,5 +431,103 @@ describe('relay-session', () => {
       assert.equal(result, 0);
       assert.deepEqual(events, [join(home, 'sock', 'a.sock'), 'destroy']);
     });
+
+    const scriptedProbe = (script) => {
+      const state = { destroys: 0, destroysAfterScript: undefined };
+      const connect = () => {
+        const handlers = {};
+        const probe = {
+          once(name, handler) { handlers[name] = handler; return probe; },
+          destroy() { state.destroys += 1; },
+        };
+        setImmediate(() => {
+          script(handlers);
+          state.destroysAfterScript = state.destroys;
+        });
+        return probe;
+      };
+      return { state, connect };
+    };
+
+    it('Given a probe that connects and then errors, When the settings are written, Then the probe is destroyed once', async () => {
+      // Arrange
+      const sut = main;
+      const { state, connect } = scriptedProbe((handlers) => {
+        handlers.connect();
+        handlers.error();
+      });
+
+      // Act
+      const result = await sut(['a'], io, { hookPath: HOOK, connect, probeTimeoutMs: 500 });
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(state.destroys, 1);
+    });
+
+    it('Given a probe that errors, When the settings are written, Then the lane is refused and the probe is destroyed at the error, not at the timeout', async () => {
+      // Arrange
+      const sut = main;
+      const { state, connect } = scriptedProbe((handlers) => handlers.error());
+
+      // Act
+      const result = await sut(['a'], io, { hookPath: HOOK, connect, probeTimeoutMs: 300 });
+
+      // Assert
+      assertRefused(result, 'lane a has no live socket: start the relay first');
+      assert.equal(state.destroysAfterScript, 1);
+      assert.equal(state.destroys, 1);
+    });
+
+    it('Given a probe that connects, When the settings are written, Then the liveness timer armed with the probe timeout is cleared', async () => {
+      // Arrange
+      const sut = main;
+      const probeTimeoutMs = 4321;
+      const { connect } = scriptedProbe((handlers) => handlers.connect());
+      const armed = [];
+      const cleared = [];
+      const realSet = globalThis.setTimeout;
+      const realClear = globalThis.clearTimeout;
+      globalThis.setTimeout = (callback, ms, ...rest) => {
+        const handle = realSet(callback, ms, ...rest);
+        if (ms === probeTimeoutMs) armed.push(handle);
+        return handle;
+      };
+      globalThis.clearTimeout = (handle) => {
+        cleared.push(handle);
+        return realClear(handle);
+      };
+
+      try {
+        // Act
+        const result = await sut(['a'], io, { hookPath: HOOK, connect, probeTimeoutMs });
+
+        // Assert
+        assert.equal(result, 0);
+        assert.equal(armed.length, 1);
+        assert.ok(cleared.includes(armed[0]));
+      } finally {
+        globalThis.setTimeout = realSet;
+        globalThis.clearTimeout = realClear;
+      }
+    });
+
+    it('Given a relay home that is read-only but holds a sessions dir, When the settings are written, Then the staging directory is made inside sessions', { skip: process.getuid() === 0 }, async () => {
+      // Arrange
+      const sut = main;
+      mkdirSync(join(home, 'sessions'), { mode: 0o700 });
+      chmodSync(home, 0o500);
+
+      try {
+        // Act
+        const result = await sut(['a'], io, { hookPath: HOOK });
+
+        // Assert
+        assert.equal(result, 0);
+        assert.ok(existsSync(settingsFile()));
+      } finally {
+        chmodSync(home, 0o700);
+      }
+    });
   });
 });

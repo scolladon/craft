@@ -87,6 +87,7 @@ const writeSettings = (relayHome, id, settings) => {
     writeFileSync(staged, JSON.stringify(settings), { mode: SETTINGS_FILE_MODE });
     renameSync(staged, file);
   } finally {
+    // equivalent mutant (force false): staging was created by mkdtemp a few lines above and nothing removes it before this line, so the path always exists and force never changes the outcome.
     rmSync(staging, { recursive: true, force: true });
   }
   return file;

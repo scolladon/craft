@@ -54,9 +54,11 @@ const waiter = () => {
 const fakeTimers = () => {
   const pending = new Map();
   let next = 0;
-  const schedule = (callback) => {
+  const delays = new Map();
+  const schedule = (callback, ms) => {
     next += 1;
     pending.set(next, callback);
+    delays.set(next, ms);
     return next;
   };
   return {
@@ -65,6 +67,7 @@ const fakeTimers = () => {
     setInterval: schedule,
     clearInterval: (id) => pending.delete(id),
     live: () => [...pending.keys()],
+    delayOf: (id) => delays.get(id),
     fire: async (id) => {
       const callback = pending.get(id);
       await callback();
@@ -539,5 +542,180 @@ describe('relay', () => {
     // Assert
     assert.deepEqual(lines.filter((l) => l.startsWith('heartbeat')), ['heartbeat open=1', 'heartbeat open=1']);
     assert.deepEqual(timers.live(), []);
+  });
+
+  it('Given a structured candidate addressing a question the ask does not have, When it arrives, Then it is logged invalid-value and nothing is delivered', async () => {
+    // Arrange
+    const { sut, push, lines } = setup();
+    const w = waiter();
+    await sut.ask(lane, oneQuestion, w);
+
+    // Act
+    await push({ questionIndex: 7, value: 'allow', authorId: 'boss', authorName: 'chief' });
+
+    // Assert
+    assert.deepEqual(w.replies, []);
+    assert.ok(lines.includes('invalid-value author=boss key=sid:p'));
+    assert.ok(!lines.some((l) => l.startsWith('consume-failed')));
+  });
+
+  it('Given a multi-select question, When a selection holding one unknown label arrives, Then it is logged invalid-value and nothing is delivered', async () => {
+    // Arrange
+    const { sut, push, lines } = setup();
+    const w = waiter();
+    const multi = { key: 'sid:m', kind: 'question', body: { questions: [{ question: 'Which?', options: ['A', 'B'], multiSelect: true }] } };
+    await sut.ask(lane, multi, w);
+
+    // Act
+    await push({ questionIndex: 0, value: ['A', 'Z'], authorId: 'u1', authorName: 'ann' });
+
+    // Assert
+    assert.deepEqual(w.replies, []);
+    assert.ok(lines.includes('invalid-value author=u1 key=sid:m'));
+  });
+
+  it('Given an adapter whose candidate stream throws, When the ask is posted, Then consume-failed is logged with the key and the error', async () => {
+    // Arrange
+    const { sut, adapter, lines } = setup();
+    adapter.candidates = async function* () { throw new Error('stream down'); };
+
+    // Act
+    await sut.ask(lane, oneQuestion, waiter());
+    await tick(10);
+
+    // Assert
+    assert.deepEqual(lines.filter((l) => l.startsWith('consume-failed')), ['consume-failed key=sid:p error=stream down']);
+  });
+
+  it('Given two questions answered by different authors, When the ask settles, Then the log names both authors joined by a comma', async () => {
+    // Arrange
+    const { sut, push, lines } = setup();
+    await sut.ask(lane, twoQuestions, waiter());
+
+    // Act
+    await answerBoth(push);
+
+    // Assert
+    assert.ok(lines.includes(`deliver key=sid:k author=ann,bob answerAt=${AT}`));
+  });
+
+  it('Given two answers arriving with the later time first, When the ask settles, Then the log carries the newest answer time', async () => {
+    // Arrange
+    const { sut, push, lines } = setup();
+    const later = '2026-01-01T00:00:09.000Z';
+    await sut.ask(lane, twoQuestions, waiter());
+
+    // Act
+    await push({ questionIndex: 0, value: 'A', authorId: 'u1', authorName: 'ann', at: later });
+    await push({ questionIndex: 1, value: 'Y', authorId: 'u2', authorName: 'bob', at: AT });
+
+    // Assert
+    assert.ok(lines.includes(`deliver key=sid:k author=ann,bob answerAt=${later}`));
+  });
+
+  it('Given a settled question, When another allowed user answers it, Then the notice is logged with the key, the author and the text', async () => {
+    // Arrange
+    const { sut, push, lines } = setup();
+    await sut.ask(lane, oneQuestion, waiter());
+    await push({ questionIndex: 0, value: 'allow', authorId: 'boss', authorName: 'chief' });
+
+    // Act
+    await push({ questionIndex: 0, value: 'deny', authorId: 'u1', authorName: 'ann' });
+
+    // Assert
+    assert.ok(lines.includes('notice key=sid:p author=u1 text=already answered by chief'));
+  });
+
+  it('Given an open ask, When the same key is asked again, Then the reattach is logged and no second post is made', async () => {
+    // Arrange
+    const { sut, calls, lines } = setup();
+    await sut.ask(lane, oneQuestion, waiter());
+
+    // Act
+    await sut.ask(lane, oneQuestion, waiter());
+
+    // Assert
+    assert.equal(calls.post.length, 1);
+    assert.deepEqual(lines.filter((l) => l.startsWith('reattach')), ['reattach key=sid:p (no second post)']);
+  });
+
+  it('Given an ask with two waiters, When one disconnects, Then the ask is not orphaned and no grace timer is armed', async () => {
+    // Arrange
+    const { sut, timers, lines } = setup();
+    const leaving = closableWaiter();
+    await sut.ask(lane, oneQuestion, leaving);
+    await sut.ask(lane, oneQuestion, closableWaiter());
+
+    // Act
+    leaving.close();
+
+    // Assert
+    assert.ok(!lines.some((l) => l.startsWith('orphaned')));
+    assert.deepEqual(timers.live(), []);
+  });
+
+  it('Given an orphaned ask, When the grace is armed, Then it lasts 120 s', async () => {
+    // Arrange
+    const { sut, timers } = setup();
+    const asker = closableWaiter();
+    await sut.ask(lane, oneQuestion, asker);
+
+    // Act
+    asker.close();
+
+    // Assert
+    assert.equal(timers.delayOf(timers.live().at(-1)), 120000);
+  });
+
+  it('Given an ask orphaned and expired, When the same ask is made again, Then it is posted afresh', async () => {
+    // Arrange
+    const { sut, calls, timers } = setup();
+    const asker = closableWaiter();
+    await sut.ask(lane, oneQuestion, asker);
+    asker.close();
+    await timers.fire(timers.live().at(-1));
+    await tick(10);
+
+    // Act
+    await sut.ask(lane, oneQuestion, waiter());
+
+    // Assert
+    assert.equal(calls.post.length, 2);
+  });
+
+  it('Given startHeartbeat without a period, When it is armed, Then it repeats every 60 s', async () => {
+    // Arrange
+    const { sut, timers } = setup();
+
+    // Act
+    sut.startHeartbeat();
+
+    // Assert
+    assert.equal(timers.delayOf(timers.live().at(-1)), 60000);
+  });
+
+  it('Given startHeartbeat with a period in seconds, When it is armed, Then it repeats every that many milliseconds', async () => {
+    // Arrange
+    const { sut, timers } = setup();
+
+    // Act
+    sut.startHeartbeat(5);
+
+    // Assert
+    assert.equal(timers.delayOf(timers.live().at(-1)), 5000);
+  });
+
+  it('Given a relay with an open ask, When it closes, Then a later heartbeat counts no open ask', async () => {
+    // Arrange
+    const { sut, timers, lines } = setup();
+    await sut.ask(lane, oneQuestion, waiter());
+    sut.startHeartbeat();
+    sut.close();
+
+    // Act
+    await timers.fire(timers.live().at(-1));
+
+    // Assert
+    assert.deepEqual(lines.filter((l) => l.startsWith('heartbeat')), ['heartbeat open=0']);
   });
 });
