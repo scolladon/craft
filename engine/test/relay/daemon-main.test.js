@@ -4,7 +4,7 @@ import { connect } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
-import { main, oneLine, requestProblem } from '../../src/relay/daemon-main.js';
+import { MAX_SOCKET_PATH_BYTES, main, oneLine, requestProblem, socketPathProblem } from '../../src/relay/daemon-main.js';
 
 const question = { question: 'Which?', options: [{ label: 'a' }] };
 const ask = (overrides = {}) => ({ op: 'ask', key: 'k', kind: 'question', body: { questions: [question] }, ...overrides });
@@ -63,6 +63,52 @@ describe('oneLine', () => {
     const result = sut('a\nb\u{2028}c\x00d');
     // Assert
     assert.equal(result, 'a b c d');
+  });
+});
+
+describe('socketPathProblem', () => {
+  const SUFFIX_BYTES = Buffer.byteLength('/a.sock');
+  const lanesOf = (...ids) => new Map(ids.map((id) => [id, { id, project: 'proj', task: 'one' }]));
+  const sockDirOf = (bytes, unit = 'x') => `/${unit.repeat((bytes - 1) / Buffer.byteLength(unit))}`;
+
+  it('Given a lane whose socket path is exactly 104 bytes, When checked, Then there is no problem', () => {
+    // Arrange
+    const sut = socketPathProblem;
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES);
+    // Act
+    const result = sut(sockDir, lanesOf('a'));
+    // Assert
+    assert.equal(result, null);
+  });
+
+  it('Given a lane whose socket path is 105 bytes, When checked, Then the problem names the lane and the byte count', () => {
+    // Arrange
+    const sut = socketPathProblem;
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES + 1);
+    // Act
+    const result = sut(sockDir, lanesOf('a'));
+    // Assert
+    assert.equal(result, 'lane a: socket path is 105 bytes, over 104');
+  });
+
+  it('Given a two-byte character path under 104 characters but over 104 bytes, When checked, Then bytes are counted, not characters', () => {
+    // Arrange
+    const sut = socketPathProblem;
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES + 2, 'é');
+    // Act
+    const result = sut(sockDir, lanesOf('a'));
+    // Assert
+    assert.equal(result, 'lane a: socket path is 106 bytes, over 104');
+  });
+
+  it('Given a short lane id and a longer one that alone exceeds the bound, When checked, Then the problem names the longer lane', () => {
+    // Arrange
+    const sut = socketPathProblem;
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES);
+    // Act
+    const result = sut(sockDir, lanesOf('a', 'bb'));
+    // Assert
+    assert.equal(result, 'lane bb: socket path is 105 bytes, over 104');
   });
 });
 
