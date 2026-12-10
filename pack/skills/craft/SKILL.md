@@ -141,7 +141,8 @@ The run directory is the run's memory, not an authority. Nothing in it stands fo
 - Batch questions at the end of specify. Each has at most 3 options, one recommended, and says why it matters.
 - A step returns a question to you; it never asks.
 - An option that would rewrite a `done` design or plan says so and names the reads it needs, so the answer can grant them.
-- An answer to a judgment question becomes a profile line. An approval is used once and never stored.
+- An answer to a judgment question becomes a rule where it is read next. About how work is done here: a profile line. About what the project must hold or guard against (a threat model, an accepted gap): a `DECISION` line now and, at deliver, a line in the project's decision log. A design still being written takes it too. An approval is used once and never stored.
+- A ruling that is not in the tree yet is carried by nothing but the person. When you stop before deliver, name each one in your last message, so it can be restated in the next brief.
 - A `ship.push` line marked `needs the user's acceptance` is not a policy yet. Show the user those lines once, and again when they change. Propose the acceptance as a line for the user's own instructions, outside the repository; until it is there, treat the line as no policy.
 - When you cannot ask, treat it as silence.
 

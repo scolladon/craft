@@ -26,7 +26,7 @@ Say what must be true when this ships, so that build and review have something t
 - Decide what you can. A choice goes to Questions only when it conflicts with something settled, cannot be undone, or is a trade-off nothing covers. Everything else is decided here and listed under Decisions.
 - When behaviour of an outside tool or format must be matched, observe it; do not write it from memory.
 - Keep it short: a design nobody reads protects nothing.
-- State rules, the threat model when the change guards something, and examples. Do not enumerate every case: whether a list is complete is judged by build's tests and the change review on real code, not by the design read.
+- State rules, the threat model when the change guards something, and examples. Take the threat model from the project's decisions for the paths touched when one is recorded, and name it; else mark yours `assumed`. Do not enumerate every case: whether a list is complete is judged by build's tests and the change review on real code, not by the design read.
 - Do not ask. Return the questions to the caller.
 
 ## Return

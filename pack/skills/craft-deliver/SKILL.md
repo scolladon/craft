@@ -31,9 +31,10 @@ A `CLOSE` line in the journal naming the PR, or the branch when the run stopped 
 | a trap in the project | a test or a lint in this change, else a profile line, else a doctrine entry |
 | a user preference | a proposed change to the user's instructions, shown in "Learned" |
 | a flaw in the method | an issue draft for the pack, shown in "Learned" |
+| a ruling of the owner's about the project: a threat model, an accepted gap | a line in the project's decision log, scoped to the paths it governs, in this change; with no log, a comment or a doc next to the code it governs |
 | a slip with no cause to fix | nothing |
 
-A doctrine entry is added to the project's doctrine file when it has one, as part of this change: Trigger, Rule, Evidence, Counter-cases. Decisions go to the project's own log or ADRs when it has them, else they stay in the PR body.
+A doctrine entry is added to the project's doctrine file when it has one, as part of this change: Trigger, Rule, Evidence, Counter-cases. Decisions go to the project's own log or ADRs when it has them, else they stay in the PR body. A ruling a later run must apply never stays in the PR body or the profile alone: no later run reads the first, and the second is a cache that a new clone does not have. It becomes a doctrine entry when it holds for more than the paths it was given for.
 
 ## Rules
 

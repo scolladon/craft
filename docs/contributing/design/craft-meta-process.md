@@ -312,9 +312,12 @@ Craft knows which questions each step asks. The map says where the answers live:
 | a trap in the project | a test or a lint, else a profile line, else a doctrine entry |
 | a user preference | a proposed diff to the user's instructions |
 | a flaw in the method | an issue draft for the pack |
+| a ruling of the owner's about the project: a threat model, an accepted gap | a line in the project's decision log, scoped to its paths; a doctrine entry when it holds more widely |
 | a model slip | nothing |
 
-- A rule from an answer goes to the profile at once. Approvals never become rules.
+- A rule from an answer about how work is done goes to the profile at once. Approvals never become rules.
+- A ruling about the project is not a profile line (decision 10). The run journals it, a design still being written takes it, and deliver adds it to the project's decision log in the change, so merging the change is what carries it. Specify reads the decisions for the paths it touches and names the ruling it takes a threat model from.
+- A run that stops before deliver has put its rulings nowhere a later run reads. It names them in its last message; the person restates them in the next brief.
 - A doctrine entry is a diff in the PR, accepted by merging it. It keeps the shape Trigger, Rule, Evidence, Counter-cases.
 - There is no lessons corpus. The decision log is the project's own log or ADRs when it has them, else the PR body.
 
@@ -478,7 +481,7 @@ Proofs so far:
 
 ## Decision candidates
 
-Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort recommendation with a timed ask. Decisions 1, 2, 4, 5 and 6 follow the recommendation on the owner's "go", not ruled one by one. The owner ruled 7, 8 and 9 on 2026-12-08: 7a, 8a (`craft-pack`), 9a.
+Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort recommendation with a timed ask. Decisions 1, 2, 4, 5 and 6 follow the recommendation on the owner's "go", not ruled one by one. The owner ruled 7, 8 and 9 on 2026-12-08: 7a, 8a (`craft-pack`), 9a. The owner left decision 10 to the session on 2026-12-10: 10b.
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|
@@ -491,6 +494,7 @@ Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort 
 | 7 | Silence policy when none is stated | (a) `keep`: nothing changes without a person or a rule; (b) `take` the recommendation; (c) `take` a move down, `keep` on a move up | a | A move down risks quality, a move up spends money. An unattended setup states `take` once. |
 | 8 | The pack's plugin name | (a) a temporary name until the engine goes, then `craft`; (b) a new name for good | a | `craft` is taken in the marketplace (`.claude-plugin/marketplace.json:6`). |
 | 9 | Authority stated in a committed profile | (a) shown and accepted once per repository, again when it changes; (b) trusted as soon as it is committed; (c) never read from the repository | a | b lets a cloned repository grant itself a push; c forces every team back to per-user setup. |
+| 10 | Where an owner's ruling about the project (a threat model, an accepted gap) is kept for later runs | (a) a profile line; (b) the project's decision log, scoped to the paths it governs, written by the change, and doctrine when it holds more widely; (c) the user's instructions | b | The second slice 4 run started from a new clone and lost the first run's threat-model ruling. A profile is a cache outside the tree, and its `user` lines are dropped when it is copied back. The ruling is about the project, not the user. |
 
 ## Test strategy
 
