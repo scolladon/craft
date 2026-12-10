@@ -155,6 +155,7 @@ A harness runs the pack when it can read a file, run a shell, write files in the
 - **Where:** the first place that can be written among `<git common dir>/craft/runs/<id>/`, the user's state directory, `.craft/` in the tree. A launcher may pass `--run-dir`. The shared profile, a seed for the next run, sits beside `runs/` and is written atomically.
 - **It is the run's memory, not an authority.** Nothing in it stands for a person's approval.
 - **Swept** when the run's branch no longer exists.
+- **The journal is append-only:** a line is added at the end. The file is never written whole and no line is edited; a later line corrects a wrong one.
 
 ```text
 STEP <name> done | blocked <reason>      PART <n> <commit>

@@ -109,6 +109,7 @@ LEARNED <what, and where its fix goes>
 CLOSE <PR or branch>
 ```
 
+- Append-only: add each line at the end of the file (`>>`). Never write the file whole, and never edit, reorder or remove a line. A later line corrects a wrong one.
 - A step with a read (specify, plan) is `written` after the write and `done` after the read. Review is `done` when its reads converge. The other steps go straight to `done`.
 - A journal line points at a file or a heading, never at a line number of a file that can still be rewritten.
 - `CLOSE` is the last line of a run.
