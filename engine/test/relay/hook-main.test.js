@@ -301,6 +301,47 @@ describe('runHook', () => {
     assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, '');
   });
+
+  const UNRELAYABLE = 'relay-hook: unrelayable payload; falling back to the session prompt\n';
+
+  const runUnrelayable = async (toolInput) => {
+    let connections = 0;
+    const path = await listen('bad.sock', () => {
+      connections += 1;
+    });
+    const sut = run(JSON.stringify({ ...askPayload, tool_input: toolInput }), { RELAY_SOCKET: path });
+    const result = await within(sut.done);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return { result, connections: () => connections, stdout: sut.stdout.out, stderr: sut.stderr.out };
+  };
+
+  it('Given an AskUserQuestion payload with no questions, When the hook runs, Then no connection is made and the reason is on stderr', async () => {
+    // Arrange
+    const sut = runUnrelayable;
+
+    // Act
+    const outcome = await sut({});
+
+    // Assert
+    assert.equal(outcome.result, 'resolved');
+    assert.equal(outcome.connections(), 0);
+    assert.equal(outcome.stdout, '');
+    assert.equal(outcome.stderr, UNRELAYABLE);
+  });
+
+  it('Given an AskUserQuestion payload whose question has no options, When the hook runs, Then no connection is made and the reason is on stderr', async () => {
+    // Arrange
+    const sut = runUnrelayable;
+
+    // Act
+    const outcome = await sut({ questions: [{ question: 'Pick one?' }] });
+
+    // Assert
+    assert.equal(outcome.result, 'resolved');
+    assert.equal(outcome.connections(), 0);
+    assert.equal(outcome.stdout, '');
+    assert.equal(outcome.stderr, UNRELAYABLE);
+  });
 });
 
 describe('relay-hook bin file', () => {
