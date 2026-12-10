@@ -753,3 +753,4 @@ infer it from `DOCTRINE.md` and the code.
 - R-747 [scripts/relay.sh] The relay daemon is started and stopped by hand through `relay.sh start`, `stop` and `status`, and nothing brings it back after a reboot. Refused: A launchd agent file the person installs by hand · A `relay.sh install` that writes that agent.
 - R-748 [engine/src/relay/lanes.js, engine/src/relay/daemon-main.js] The lane table is fixed at daemon start, one daemon serving several sessions. Refused: One lane per daemon · A fixed table plus an add-only reload on `SIGHUP`. Adopted: DOCTRINE(D-8).
 - R-749 [engine/src/relay/**] The pending marker is dropped, since nothing shipped reads it. Refused: Keep it for a future driver.
+- R-750 [engine/src/relay/adapters/canned.js, engine/src/relay/daemon-main.js, scripts/relay.sh] The canned adapter ships in the daemon and runs only on an explicit `--adapter canned`. Refused: Test-only, injected in-process.
