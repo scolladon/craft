@@ -197,6 +197,8 @@ Bounds:
 
 A blocked step is entered again only after new input: an answer, or a changed tree. A bound counts per step, across sessions and answers: an answer never resets it. At the bound, the answer either settles each finding left, and the step is done, or grants a stated number of further cycles.
 
+A step has one cycle count. Review counts over the whole change, not per part: a part's first read joins the current cycle, and the read of a fix opens the next. So a part first read at the bound has no fix cycle left and blocks with its findings.
+
 ### Sizing a run
 
 At the end of specify the perimeter is known. The conductor then proposes a size:
