@@ -7,6 +7,7 @@ subjects:
   - engine/src/relay/relay.js
   - engine/src/relay/daemon-main.js
   - engine/src/relay/hook-main.js
+  - engine/src/relay/json.js
   - engine/src/relay/session-main.js
   - engine/src/relay/adapters/canned.js
   - engine/src/relay/adapters/routing.js
@@ -35,7 +36,9 @@ The daemon talks to a chat service through one port. An adapter implements:
 | `botId` | the adapter's own author id, so its own posts are dropped |
 | `start`, `stop` | optional: open and close the connection |
 
-Adapters: `slack` (default) and `canned`. The canned adapter answers by itself with no person and exists for dry runs.
+Adapters: `slack` (default) and `canned`. The canned adapter answers by itself with no person and exists for dry runs. It reads no config: `--config` is ignored beside `--adapter canned`.
+
+The Slack adapter posts every text object with `verbatim: true`, so Slack turns no question text or label into a mention or a link. After a lost connection it retries, doubling the wait from 5 s up to 5 min, and a `hello` resets the wait. A frame it cannot read is logged and dropped.
 
 ## Wire
 
@@ -50,11 +53,14 @@ Request:
 Reply: `{"ok":true,"answers":…,"authors":…}` or `{"ok":false,"reason":"<reason>"}`.
 
 - The daemon accepts `op:"ask"` only, and `kind:"question"` only.
+- A first line over 1 MiB (`MAX_REQUEST_BYTES`) is refused with `request too large` and the connection is dropped.
 - The key is `session_id:` followed by the first 16 hex digits of the sha256 of the body. A key holding a control character, U+2028 or U+2029 is refused.
 - The daemon scopes the key to the lane and the body hash. The lane comes from the socket, never from a request field.
 - A repeated ask while one is pending reattaches to it.
 - The first answer per question wins. Later answers get `already answered by <name>`.
 - An ask leaves memory when it settles or expires. Nothing is replayed after a restart.
+- A multi-select answer with no label selected is not an answer: it is logged `invalid-value` and the question stays open.
+- On close the daemon cancels every grace timer, drops the open connections and then closes the lane sockets. A waiting hook sees its connection closed and falls back to the session prompt.
 
 ## Lifecycle constants
 

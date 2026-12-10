@@ -77,9 +77,11 @@ scripts/relay.sh stop
 
 - `start` waits up to 10 seconds for every lane socket, then prints `relay: started (pid <n>)`. It prints `relay: already running (pid <n>)` if the daemon is up, and `relay: no lane table at <path>` if `lanes` is missing. On failure it prints `relay: failed to start` and the last 20 lines of `state/daemon.out`.
 - `status` prints `relay: running (pid <n>)` with the last listening and heartbeat lines of the log, or `relay: not running` (exit 1).
-- `stop` prints `relay: stopped`, `relay: not running`, or `relay: removed a stale pid file`.
+- `stop` prints `relay: stopped`, `relay: not running`, or `relay: removed a stale pid file`. It drops the connections of waiting sessions, which then fall back to their own prompt. If the daemon is still alive after 5 seconds it prints `relay: still running (pid <n>)`, exits 1 and keeps the pid file.
 
 The daemon's default adapter is `slack`. Without `config.json` it refuses to start (`relay: refused to start: adapter slack requires --config`). No token is read from the environment.
+
+`start` passes its other arguments to the daemon. `--heartbeat-s` must be a positive number, `--canned-delay-s` zero or more, `--canned-choice` a positive integer. Anything else is refused at start.
 
 ## Launch a relayed session
 
@@ -89,7 +91,7 @@ scripts/relay.sh session <lane-id> -- <claude args>
 
 This writes `<relay-home>/sessions/<lane-id>.settings.json` and runs `claude --bg --setting-sources user --settings <file>` followed by your arguments. The settings hold two things: `RELAY_SOCKET` in `env`, set to the lane socket, and a `PreToolUse` hook on `AskUserQuestion` with a `timeout` of 86400 seconds.
 
-The command refuses with exit 2, without starting `claude`, when the lane is not in the table or its socket is not live (`relay-session: refused: lane <id> has no live socket: start the relay first`).
+The command refuses with exit 2, without starting `claude`, when the lane is not in the table or its socket is not live (`relay-session: refused: lane <id> has no live socket: start the relay first`). It also refuses arguments that set `--settings` or `--setting-sources`: the launcher's own must stay the only ones.
 
 `--setting-sources user` means the session loads user settings only. Enable craft at user scope so it loads in a relayed session. The repository's own `.claude/settings*.json` does not apply.
 
@@ -99,16 +101,17 @@ The command refuses with exit 2, without starting `claude`, when the lane is not
 scripts/relay.sh start --adapter canned --canned-delay-s 5
 ```
 
-The canned adapter answers a session's questions by itself, with no human. Use it for dry runs only, never for real work. It also accepts `--canned-choice` and `--canned-script`.
+The canned adapter answers a session's questions by itself, with no human. Use it for dry runs only, never for real work. It also accepts `--canned-choice` and `--canned-script`. It reads no config, so a dry run works with or without `config.json` and loads no token.
 
 ## Security model
 
-- A lane socket accepts one verb, `ask`. Any other request is refused.
+- A lane socket accepts one verb, `ask`. Any other request is refused, and so is a request over 1 MiB.
 - The tokens are read once, at daemon start, from `config.json`. They are never passed to a session: not through its environment, its settings or the hook.
 - The daemon refuses a config file that is readable by group or others, one whose directory is, and one under a directory holding a `.git` entry.
 - No token is read from the environment, even when token-shaped variables are set.
 - The hook prints nothing on any failure and exits 0, so the session falls back to its own prompt. It writes one reason line on stderr: `relay-hook: <reason>; falling back to the session prompt`.
 - The permission prompt that follows a timeout is not relayed. A session waiting on a permission request waits until someone attaches to it.
+- Question text and option labels are posted verbatim: Slack turns none of it into a mention or a link.
 - Only allow-listed members can answer. An answer from anyone else, the bot included, is dropped. The first answer to a question wins.
 - The daemon keeps no journal. A restart forgets every open question and replays nothing.
 - The lane comes from the socket the request arrived on. A lane named inside the request is ignored.
@@ -124,6 +127,7 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | Two sessions on one lane | Both work. Typed replies are refused while both have an open question. Buttons work. |
 | A lane is added to `lanes` while the daemon runs | It is not seen until restart. `relay.sh session` refuses it: no socket. |
 | The socket path is longer than 104 bytes | The daemon refuses to start and names the lane. |
+| Slack is unreachable | The daemon retries, doubling the wait from 5 s up to 5 min. Open questions are caught up when the connection returns. |
 | `claude` is not on `PATH` | `relay.sh session` fails with the shell's `command not found`. The settings file stays for reuse. |
 | The config is under a git work tree | The daemon refuses to start (`config refused: inside a git work tree`). |
 
@@ -144,3 +148,4 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | A relayed session loads user settings only | The repository's own `.claude/settings*.json` (permissions, hooks) does not apply. |
 | An unanswered question | It falls back to the session after 24 h. |
 | The host sleeps | The relay and the session pause with it. |
+| The log is never rotated | `state/relay.log` and `state/daemon.out` grow until you truncate them: about 60 KB a day when idle. |
