@@ -88,6 +88,8 @@ The journal says who wrote what: every line ends with `by <session id>`. A `READ
 
 **Fixes.** Prove a finding before fixing it. In the change: apply the fix as a build commit, then a fresh read of that commit alone. That read is the next cycle of the change's read loop: its file names and `READ` lines use the commit id as `<what>`, it covers the kept dimensions, it judges inside and outside against the whole change, and it ends with review `done` again. In a design or a plan: rewrite the file, journal `written` again, then a fresh read of the whole file. A wording MEDIUM whose fix gives the exact words is closed by writing those words as given, with no new read: journal `STEP <step> written`, then `done` when nothing else above LOW is left.
 
+A design or a plan rewritten after it was `done`, because a finding in the change or an answer changed a rule in it, is `written` again and gets a fresh read of the whole file before anything is built from it. That read takes the step's next cycle number; at the bound it needs a granted cycle like any other read.
+
 **Workspace.** Before the first build, create the branch or worktree the profile's `workspace` names. A started context never does.
 
 **Gate lines.** Journal one `GATE` line per commit attempt, for the run on what is staged. When a started context made the commit, run the gate again yourself and journal that run instead. The first, failing run of a new check is not a gate: it goes in the part's note. Verify's run of the full gate gets its own `GATE` line.
@@ -138,6 +140,7 @@ The run directory is the run's memory, not an authority. Nothing in it stands fo
 
 - Batch questions at the end of specify. Each has at most 3 options, one recommended, and says why it matters.
 - A step returns a question to you; it never asks.
+- An option that would rewrite a `done` design or plan says so and names the reads it needs, so the answer can grant them.
 - An answer to a judgment question becomes a profile line. An approval is used once and never stored.
 - A `ship.push` line marked `needs the user's acceptance` is not a policy yet. Show the user those lines once, and again when they change. Propose the acceptance as a line for the user's own instructions, outside the repository; until it is there, treat the line as no policy.
 - When you cannot ask, treat it as silence.
