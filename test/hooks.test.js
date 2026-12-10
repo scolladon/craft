@@ -747,6 +747,16 @@ test('Given hooks/hooks.json, when parsed, then PreToolUse binds Bash to the quo
   ]);
 });
 
+test('Given hooks/hooks.json, when parsed, then no event binds an AskUserQuestion matcher', () => {
+  const sut = readHooksConfig();
+
+  const result = Object.values(sut.hooks)
+    .flat()
+    .filter(binding => binding.matcher === 'AskUserQuestion');
+
+  assert.deepStrictEqual(result, []);
+});
+
 for (const { event, script } of REGISTERED_HOOKS) {
   test(`Given a plugin root containing a space, when the ${event} command is expanded by sh, then it is one word naming the executable hook under that root`, () => {
     withSpacedRoots(({ plugin }) => {
