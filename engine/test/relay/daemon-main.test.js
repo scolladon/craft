@@ -1,0 +1,434 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
+import { main, oneLine, requestProblem } from '../../src/relay/daemon-main.js';
+
+const question = { question: 'Which?', options: [{ label: 'a' }] };
+const ask = (overrides = {}) => ({ op: 'ask', key: 'k', kind: 'question', body: { questions: [question] }, ...overrides });
+const withoutField = (field) => {
+  const { [field]: _omitted, ...rest } = ask();
+  return rest;
+};
+
+const CONTROL_KEY = 'key must hold no control character';
+const QUESTION_SHAPE = 'question needs questions each with a question and options';
+
+const rows = [
+  ['a well-formed one-question ask', ask(), null],
+  ['null', null, 'request must be an object'],
+  ['an array', [], 'request must be an object'],
+  ['an answer op', { op: 'answer', key: 'k' }, 'only ask is accepted'],
+  ['a missing key', withoutField('key'), 'key must be a non-empty string'],
+  ['an empty key', ask({ key: '' }), 'key must be a non-empty string'],
+  ['a key forging a heartbeat line', ask({ key: 'k\n2999-01-01T00:00:00.000Z heartbeat open=1\n' }), CONTROL_KEY],
+  ['a key holding NUL', ask({ key: 'k\u0000' }), CONTROL_KEY],
+  ['a key holding DEL', ask({ key: 'k\u007f' }), CONTROL_KEY],
+  ['a key holding a C1 control', ask({ key: 'k\u0085' }), CONTROL_KEY],
+  ['a key holding U+2028', ask({ key: 'k\u{2028}' }), CONTROL_KEY],
+  ['a key holding U+2029', ask({ key: 'k\u{2029}' }), CONTROL_KEY],
+  ['kind order', ask({ kind: 'order' }), 'kind must be one of question'],
+  ['kind permission', ask({ kind: 'permission', body: { tool: 'Write', action: {} } }), 'kind must be one of question'],
+  ['a missing body', withoutField('body'), 'body must be an object'],
+  ['an array body', ask({ body: [] }), 'body must be an object'],
+  ['empty questions', ask({ body: { questions: [] } }), QUESTION_SHAPE],
+  ['missing questions', ask({ body: {} }), QUESTION_SHAPE],
+  ['empty options', ask({ body: { questions: [{ question: 'Q', options: [] }] } }), QUESTION_SHAPE],
+  ['non-array options', ask({ body: { questions: [{ question: 'Q', options: 'a' }] } }), QUESTION_SHAPE],
+  ['a null question', ask({ body: { questions: [null] } }), QUESTION_SHAPE],
+  ['an array question', ask({ body: { questions: [[]] } }), QUESTION_SHAPE],
+  ['a non-string question text', ask({ body: { questions: [{ question: 3, options: [{}] }] } }), QUESTION_SHAPE],
+];
+
+describe('requestProblem', () => {
+  for (const [name, request, expected] of rows) {
+    it(`Given ${name}, When checked, Then the problem is ${expected ?? 'none'}`, () => {
+      // Arrange
+      const sut = requestProblem;
+      // Act
+      const result = sut(request);
+      // Assert
+      assert.equal(result, expected);
+    });
+  }
+});
+
+describe('oneLine', () => {
+  it('Given text holding a newline, a U+2028 and a NUL, When made one line, Then each becomes a space', () => {
+    // Arrange
+    const sut = oneLine;
+    // Act
+    const result = sut('a\nb\u{2028}c\x00d');
+    // Assert
+    assert.equal(result, 'a b c d');
+  });
+});
+
+const REFUSED = 'relay: refused to start: ';
+
+const sandbox = () => {
+  const roots = [];
+  const started = [];
+  const root = () => {
+    const path = mkdtempSync('/tmp/r-');
+    roots.push(path);
+    return path;
+  };
+  const layout = (laneRows = 'a proj one') => {
+    const dir = root();
+    const lanes = join(dir, 'lanes.tsv');
+    writeFileSync(lanes, laneRows);
+    return { dir, lanes, state: join(dir, 'state'), sockDir: join(dir, 'sock') };
+  };
+  const argvOf = ({ lanes, state, sockDir }, extra = []) => ['--lanes', lanes, '--sock-dir', sockDir, '--state', state, ...extra];
+  const start = async (argv, io = {}) => {
+    const stderr = [];
+    const result = await main(argv, { stderr: { write: (text) => stderr.push(text) }, ...io });
+    if (result.close) started.push(result);
+    return { result, stderr: stderr.join('') };
+  };
+  const cleanup = async () => {
+    await Promise.all(started.splice(0).map((daemon) => daemon.close()));
+    for (const path of roots.splice(0)) rmSync(path, { recursive: true, force: true });
+  };
+  return { layout, argvOf, start, cleanup };
+};
+
+describe('main refusals', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+
+  it('Given an unknown positional argument, When the daemon starts, Then it refuses with exit code 1', async () => {
+    // Arrange
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(['/nonexistent']);
+    // Assert
+    assert.equal(result.code, 1);
+    assert.match(stderr, /^relay: refused to start: .*\n$/);
+  });
+
+  it('Given no required option, When the daemon starts, Then it refuses naming the three options', async () => {
+    // Arrange
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut([]);
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}--lanes, --sock-dir and --state are required\n`);
+  });
+
+  it('Given an unreadable lane table, When the daemon starts, Then it refuses', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf({ ...layout, lanes: join(layout.dir, 'missing.tsv') }));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.match(stderr, /^relay: refused to start: ENOENT/);
+  });
+
+  it('Given an invalid lane table, When the daemon starts, Then it refuses with the table reason', async () => {
+    // Arrange
+    const layout = env.layout('only two');
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf(layout));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}lane table refused: row needs 3 fields: only two\n`);
+  });
+
+  it('Given no adapter flag and no config, When the daemon starts, Then it refuses because adapter slack requires --config', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf(layout));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}adapter slack requires --config\n`);
+    assert.equal(existsSync(layout.sockDir), false);
+  });
+
+  it('Given an unreadable config, When the daemon starts, Then it refuses with the config reason', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf(layout, ['--config', join(layout.dir, 'missing.json')]));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.match(stderr, /^relay: refused to start: config refused: /);
+  });
+
+  it('Given the adapter name zulip, When the daemon starts, Then it refuses because adapter zulip requires --config', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf(layout, ['--adapter', 'zulip']));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}adapter zulip requires --config\n`);
+  });
+
+  it('Given the adapter zulip and a config, When the daemon starts, Then it refuses with the config reason', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf(layout, ['--adapter', 'zulip', '--config', join(layout.dir, 'c.json')]));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}config refused: unknown adapter\n`);
+  });
+
+  it('Given a socket dir whose lane path exceeds 104 bytes, When the daemon starts, Then it refuses naming the lane and creates no socket dir', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sockDir = join(layout.dir, 'x'.repeat(100));
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf({ ...layout, sockDir }, ['--adapter', 'canned']));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}lane a: socket path is ${Buffer.byteLength(join(sockDir, 'a.sock'))} bytes, over 104\n`);
+    assert.equal(existsSync(sockDir), false);
+  });
+});
+
+const SOCKET_MODE = 0o600;
+
+const fakeAdapter = (overrides = {}) => {
+  const calls = { start: 0, stop: 0 };
+  const adapter = {
+    name: 'fake',
+    botId: undefined,
+    start: async () => {
+      calls.start += 1;
+    },
+    stop: async () => {
+      calls.stop += 1;
+    },
+    post: async (lane) => ({ id: 'p1', laneId: lane.id, at: new Date().toISOString() }),
+    candidates: async function* () {},
+    settle: async () => {},
+    notice: async () => {},
+    ...overrides,
+  };
+  return { adapter, calls, create: () => adapter };
+};
+
+const sendLine = (socketPath, request) =>
+  new Promise((resolve, reject) => {
+    const client = connect(socketPath);
+    let reply = '';
+    client.setEncoding('utf8');
+    client.on('error', reject);
+    client.on('data', (chunk) => {
+      reply += chunk;
+      if (reply.includes('\n')) {
+        client.destroy();
+        resolve(JSON.parse(reply));
+      }
+    });
+    client.write(`${JSON.stringify(request)}\n`);
+  });
+
+const questionAsk = (key = 'sid:q') => ({ op: 'ask', key, kind: 'question', body: { questions: [question] } });
+const logOf = (layout) => readFileSync(join(layout.state, 'relay.log'), 'utf8');
+
+describe('main with an injected adapter', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const cannedArgs = (layout) => env.argvOf(layout, ['--adapter', 'canned']);
+
+  it('Given an adapter whose start rejects, When the daemon starts, Then it refuses with the cause and opens no lane socket', async () => {
+    // Arrange
+    const layout = env.layout();
+    const fake = fakeAdapter({ start: async () => Promise.reject(new Error('chat down')) });
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(cannedArgs(layout), { createAdapter: fake.create });
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}chat down\n`);
+    assert.equal(existsSync(join(layout.sockDir, 'a.sock')), false);
+  });
+
+  it('Given an adapter factory that throws, When the daemon starts, Then it refuses with the cause', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(cannedArgs(layout), {
+      createAdapter: () => {
+        throw new Error('no such chat');
+      },
+    });
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(stderr, `${REFUSED}no such chat\n`);
+  });
+
+  it('Given two lanes, When the daemon has started, Then each socket exists with mode 0600 and relay.log has one listening line for two lanes', async () => {
+    // Arrange
+    const layout = env.layout('a proj one\nb proj two');
+    const fake = fakeAdapter();
+    const sut = env.start;
+    // Act
+    const { result } = await sut(cannedArgs(layout), { createAdapter: fake.create });
+    // Assert
+    assert.equal(result.code, 0);
+    for (const id of ['a', 'b']) assert.equal(statSync(join(layout.sockDir, `${id}.sock`)).mode & 0o777, SOCKET_MODE);
+    const listening = logOf(layout).split('\n').filter((line) => line.includes(' listening '));
+    assert.equal(listening.length, 1);
+    assert.match(listening[0], new RegExp(`listening adapter=canned lanes=2 sock-dir=${layout.sockDir} pid=${process.pid}$`));
+    assert.equal(statSync(layout.sockDir).mode & 0o777, 0o700);
+  });
+
+  it('Given an adapter whose post rejects, When an ask arrives, Then the client gets ask failed with the cause', async () => {
+    // Arrange
+    const layout = env.layout();
+    const fake = fakeAdapter({ post: async () => Promise.reject(new Error('chat down')) });
+    await env.start(cannedArgs(layout), { createAdapter: fake.create });
+    const sut = sendLine;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), questionAsk());
+    // Assert
+    assert.deepEqual(result, { ok: false, reason: 'ask failed: chat down' });
+  });
+
+  it('Given an invalid request, When it arrives, Then the client gets the problem and the log records the refusal', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    const sut = sendLine;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), { op: 'answer', key: 'k' });
+    // Assert
+    assert.deepEqual(result, { ok: false, reason: 'only ask is accepted' });
+    assert.match(logOf(layout), / refused-request reason=only ask is accepted\n/);
+  });
+
+  it('Given a line that is not JSON, When it arrives, Then the client gets not JSON', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    const sut = (socketPath) =>
+      new Promise((resolve) => {
+        const client = connect(socketPath);
+        client.setEncoding('utf8');
+        client.on('data', (chunk) => resolve(JSON.parse(chunk)));
+        client.write('not json\n');
+      });
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'));
+    // Assert
+    assert.deepEqual(result, { ok: false, reason: 'not JSON' });
+  });
+
+  it('Given an adapter error holding a heartbeat line, When the refusal is logged, Then relay.log gains no line of its own', async () => {
+    // Arrange
+    const layout = env.layout();
+    const forged = new Error('chat down\n2999-01-01T00:00:00.000Z heartbeat open=1');
+    await env.start(cannedArgs(layout), { createAdapter: fakeAdapter({ post: async () => Promise.reject(forged) }).create });
+    const sut = sendLine;
+    // Act
+    await sut(join(layout.sockDir, 'a.sock'), questionAsk());
+    // Assert
+    assert.doesNotMatch(logOf(layout), /^2999-/m);
+    assert.match(logOf(layout), / refused-request reason=ask failed: chat down 2999-01-01T00:00:00.000Z heartbeat open=1\n/);
+  });
+
+  it('Given lane b whose socket path is a non-empty directory, When the daemon starts, Then it refuses naming lane b, removes lane a socket and stops the adapter', async () => {
+    // Arrange
+    const layout = env.layout('a proj one\nb proj two');
+    mkdirSync(join(layout.sockDir, 'b.sock', 'inner'), { recursive: true });
+    const fake = fakeAdapter();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(cannedArgs(layout), { createAdapter: fake.create });
+    // Assert
+    assert.equal(result.code, 1);
+    assert.match(stderr, /^relay: refused to start: lane b: .+\n$/);
+    assert.equal(existsSync(join(layout.sockDir, 'a.sock')), false);
+    assert.equal(fake.calls.stop, 1);
+  });
+
+  it('Given a stale socket file from a previous run, When the daemon starts, Then the lane is served', async () => {
+    // Arrange
+    const layout = env.layout();
+    mkdirSync(layout.sockDir, { recursive: true });
+    writeFileSync(join(layout.sockDir, 'a.sock'), 'stale');
+    const sut = env.start;
+    // Act
+    const { result } = await sut(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    // Assert
+    assert.equal(result.code, 0);
+    assert.deepEqual(await sendLine(join(layout.sockDir, 'a.sock'), { op: 'x' }), { ok: false, reason: 'only ask is accepted' });
+  });
+
+  it('Given a started daemon, When close is called, Then every lane socket is gone and the adapter is stopped', async () => {
+    // Arrange
+    const layout = env.layout('a proj one\nb proj two');
+    const fake = fakeAdapter();
+    const { result } = await env.start(cannedArgs(layout), { createAdapter: fake.create });
+    const sut = result.close;
+    // Act
+    await sut();
+    // Assert
+    for (const id of ['a', 'b']) assert.equal(existsSync(join(layout.sockDir, `${id}.sock`)), false);
+    assert.equal(fake.calls.stop, 1);
+  });
+});
+
+const POLL_DEADLINE_MS = 5000;
+const POLL_STEP_MS = 20;
+const SHORT_GRACE_MS = 100;
+const SLOW_POST_MS = 500;
+
+const waitFor = async (condition) => {
+  const deadline = Date.now() + POLL_DEADLINE_MS;
+  while (Date.now() < deadline) {
+    if (condition()) return true;
+    await new Promise((resolve) => setTimeout(resolve, POLL_STEP_MS));
+  }
+  return false;
+};
+
+describe('main with injected timers', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+
+  it('Given an adapter slow to post, When the client drops during the post, Then the ask is orphaned and expires after the grace', async () => {
+    // Arrange
+    const layout = env.layout();
+    const slow = fakeAdapter({
+      post: async (lane) => {
+        await new Promise((resolve) => setTimeout(resolve, SLOW_POST_MS));
+        return { id: 'p1', laneId: lane.id, at: new Date().toISOString() };
+      },
+    });
+    const timers = {
+      setTimeout: (callback, ms, ...rest) => setTimeout(callback, ms === EXPIRY_GRACE_S * 1000 ? SHORT_GRACE_MS : ms, ...rest),
+      clearTimeout,
+      setInterval,
+      clearInterval,
+    };
+    await env.start(env.argvOf(layout, ['--adapter', 'canned']), { createAdapter: slow.create, timers });
+    const client = connect(join(layout.sockDir, 'a.sock'));
+    client.on('error', () => {});
+    client.end(`${JSON.stringify(questionAsk('sid:dropped'))}\n`);
+    // Act
+    const expired = await waitFor(() => existsSync(join(layout.state, 'relay.log')) && logOf(layout).includes(' expired key=sid:dropped'));
+    // Assert
+    assert.equal(expired, true);
+    const log = logOf(layout);
+    assert.ok(log.indexOf(' post key=sid:dropped ') < log.indexOf(' orphaned key=sid:dropped'));
+  });
+});
