@@ -35,6 +35,7 @@ const EXPECTED = new Set([
   'docs/contributing/specs/opencode-poc-record.md',
   'docs/contributing/specs/pi-poc-record.md',
   'docs/contributing/specs/policy.md',
+  'docs/contributing/specs/relay.md',
   'docs/contributing/specs/run-record.md',
   'docs/contributing/specs/telemetry.md',
   'docs/contributing/specs/vcs.md',
