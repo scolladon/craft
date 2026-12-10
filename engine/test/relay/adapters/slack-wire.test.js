@@ -54,6 +54,40 @@ describe('slack render', () => {
     assert.equal(escapeMrkdwn('<a&b>'), '&lt;a&amp;b&gt;');
   });
 
+  const mrkdwnObjects = (node) => {
+    if (Array.isArray(node)) return node.flatMap(mrkdwnObjects);
+    if (node === null || typeof node !== 'object') return [];
+    const nested = Object.values(node).flatMap(mrkdwnObjects);
+    return node.type === 'mrkdwn' ? [node, ...nested] : nested;
+  };
+  const SESSION_TEXT = '@here @channel see #general http://example.test';
+
+  it('Given question and option text holding bare mentions, a channel name and a link, When an ask is rendered, Then every mrkdwn object is verbatim so Slack parses none of them', () => {
+    // Arrange
+    const sut = renderSlackAsk;
+    const ask = askOf(questionPayload([question(SESSION_TEXT, [SESSION_TEXT, 'B'], true)]));
+
+    // Act
+    const result = mrkdwnObjects(sut(LANE, ask));
+
+    // Assert
+    assert.equal(result.filter((object) => object.text.includes('@here')).length, 2);
+    assert.deepEqual(result.map((object) => object.verbatim), result.map(() => true));
+  });
+
+  it('Given question and answer text holding bare mentions, When settled is rendered, Then every mrkdwn object is verbatim', () => {
+    // Arrange
+    const sut = renderSlackSettled;
+    const ask = askOf(questionPayload([question(SESSION_TEXT, ['A'])]));
+
+    // Act
+    const result = mrkdwnObjects(sut(LANE, ask, { answered: [{ value: SESSION_TEXT, authorName: '<@U-1>' }] }));
+
+    // Assert
+    assert.equal(result.length, 2);
+    assert.deepEqual(result.map((object) => object.verbatim), [true, true]);
+  });
+
   it('Given a single-select question, When rendered, Then each option is a button with a truncated text and the full label as value', () => {
     // Arrange
     const sut = renderSlackAsk;

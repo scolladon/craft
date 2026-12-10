@@ -14,7 +14,8 @@ export const escapeMrkdwn = (text) =>
   String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 const title = (lane) => `${lane.project} · ${lane.task}`;
-const mrkdwn = (text) => ({ type: 'mrkdwn', text });
+// verbatim: without it Slack turns a bare @here, a channel name or a URL in model text into a live mention or link.
+const mrkdwn = (text) => ({ type: 'mrkdwn', text, verbatim: true });
 const section = (text) => ({ type: 'section', text: mrkdwn(text) });
 const plain = (text) => ({ type: 'plain_text', text });
 
