@@ -168,6 +168,36 @@ describe('runHook', () => {
     assert.equal(sut.stderr.out, 'relay-hook: unparseable reply; falling back to the session prompt\n');
   });
 
+  it('Given a daemon reply that is the JSON value null, When the hook runs, Then it prints nothing and the reason on stderr', async () => {
+    // Arrange
+    const sut = await askWith('null-reply.sock', (socket) => {
+      socket.on('data', () => socket.end('null\n'));
+    });
+
+    // Act
+    const result = await within(sut.done);
+
+    // Assert
+    assert.equal(result, 'resolved');
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, 'relay-hook: unparseable reply; falling back to the session prompt\n');
+  });
+
+  it('Given a daemon reply that is an empty line, When the hook runs, Then it prints nothing and the reason on stderr', async () => {
+    // Arrange
+    const sut = await askWith('empty-line.sock', (socket) => {
+      socket.on('data', () => socket.write('\n'));
+    });
+
+    // Act
+    const result = await within(sut.done);
+
+    // Assert
+    assert.equal(result, 'resolved');
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, 'relay-hook: unparseable reply; falling back to the session prompt\n');
+  });
+
   for (const [label, reply] of [
     ['missing', { ok: true }],
     ['null', { ok: true, answers: null }],

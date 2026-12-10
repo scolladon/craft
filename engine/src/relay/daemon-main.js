@@ -34,6 +34,7 @@ export const requestProblem = (request) => {
   if (request.op !== 'ask') return 'only ask is accepted';
   if (!isNonEmptyString(request.key)) return 'key must be a non-empty string';
   if (CONTROL_CHARACTER.test(request.key)) return 'key must hold no control character';
+  // equivalent mutant (join separator becomes empty): ASK_KINDS is frozen with one entry, and a one-entry join has no separator.
   if (!ASK_KINDS.includes(request.kind)) return `kind must be one of ${ASK_KINDS.join(',')}`;
   return bodyProblem(request);
 };
@@ -56,6 +57,7 @@ const OPTIONS = {
 };
 
 // The longest delay a timer takes: past it the runtime falls back to one millisecond.
+// equivalent mutant (2 ** 31 + 1 for 2 ** 31 - 1): both 2147483647 and 2147483649 floor to 2147483 once divided by 1000.
 const MAX_TIMER_S = Math.floor((2 ** 31 - 1) / 1000);
 
 // A flag that is not the number it must be would reach a timer or an option index as NaN.
@@ -125,6 +127,7 @@ const defaultCreateAdapter = (name, { config, lanes, log, args }) => {
   return createCannedAdapter({
     delayS: args['canned-delay-s'],
     choice: args['canned-choice'],
+    // equivalent mutant (empty encoding reads a Buffer): JSON.parse stringifies the Buffer with the same utf-8 decoding.
     script: scriptPath ? JSON.parse(readFileSync(scriptPath, 'utf8')) : {},
   });
 };
@@ -182,12 +185,12 @@ const firstLineReader = (onLine) => {
 export const handle = (context) => (socket) => {
   const onData = firstLineReader((line) => {
     socket.off('data', onData);
-    socket.resume();
     if (line !== null) return serve(context, socket, line);
     refuseRequest(socket, 'request too large', context.log);
     socket.destroySoon();
   });
   context.sockets.add(socket);
+  // equivalent mutant (empty encoding): the stream decoder maps an empty name to utf8.
   socket.setEncoding('utf8');
   socket.on('data', onData);
   socket.on('close', () => context.sockets.delete(socket));

@@ -5,6 +5,7 @@ import { isObject, parseJson } from './json.js';
 const requestOf = (payload) => {
   try {
     return { op: 'ask', key: dedupeKey(payload), kind: 'question', body: askBody(payload) };
+    // equivalent mutant (empty catch block): a function that falls off its end returns undefined, as the removed statement did.
   } catch {
     return undefined;
   }
@@ -33,6 +34,7 @@ const exchange = ({ connect, socketPath, request }, onReplyLine, fallBack) => {
   const finish = firstOutcomeOf(socket);
   let buffer = '';
   // Decoded as a stream: a character split across two chunks must not be mangled.
+  // equivalent mutant (empty encoding): the stream decoder maps an empty name to utf8.
   socket.setEncoding('utf8');
   socket.on('error', (error) => finish(() => fallBack(`daemon unreachable (${error.code})`)));
   socket.on('connect', () => socket.write(`${JSON.stringify(request)}\n`));

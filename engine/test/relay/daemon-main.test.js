@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -40,6 +40,7 @@ const rows = [
   ['non-array options', ask({ body: { questions: [{ question: 'Q', options: 'a' }] } }), QUESTION_SHAPE],
   ['a null question', ask({ body: { questions: [null] } }), QUESTION_SHAPE],
   ['an array question', ask({ body: { questions: [[]] } }), QUESTION_SHAPE],
+  ['a valid question followed by a null one', ask({ body: { questions: [question, null] } }), QUESTION_SHAPE],
   ['a non-string question text', ask({ body: { questions: [{ question: 3, options: [{}] }] } }), QUESTION_SHAPE],
 ];
 
@@ -165,6 +166,33 @@ describe('main refusals', () => {
     // Assert
     assert.equal(result.code, 1);
     assert.equal(stderr, `${REFUSED}--lanes, --sock-dir and --state are required\n`);
+  });
+
+  for (const missing of ['--lanes', '--sock-dir', '--state']) {
+    it(`Given only ${missing} missing, When the daemon starts, Then it refuses naming the three options`, async () => {
+      // Arrange
+      const layout = env.layout();
+      const argv = env.argvOf(layout);
+      const at = argv.indexOf(missing);
+      argv.splice(at, 2);
+      const sut = env.start;
+      // Act
+      const { result, stderr } = await sut(argv);
+      // Assert
+      assert.equal(result.code, 1);
+      assert.equal(stderr, `${REFUSED}--lanes, --sock-dir and --state are required\n`);
+    });
+  }
+
+  it('Given every required option and a stray positional argument, When the daemon starts, Then it refuses and creates no socket dir', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result } = await sut(env.argvOf(layout, ['--adapter', 'canned', 'stray']));
+    // Assert
+    assert.equal(result.code, 1);
+    assert.equal(existsSync(layout.sockDir), false);
   });
 
   it('Given an unreadable lane table, When the daemon starts, Then it refuses', async () => {
@@ -755,5 +783,185 @@ describe('handle', () => {
     // Assert
     assert.equal(whileOpen, true);
     assert.equal(context.sockets.size, 0);
+  });
+});
+
+describe('main start-up side effects', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const cannedArgs = (layout) => env.argvOf(layout, ['--adapter', 'canned']);
+
+  it('Given a state dir under missing parents, When the daemon has started, Then the state dir exists with mode 0700', async () => {
+    // Arrange
+    const layout = env.layout();
+    const state = join(layout.dir, 'parent', 'state');
+    const sut = env.start;
+    // Act
+    const { result } = await sut(cannedArgs({ ...layout, state }), { createAdapter: fakeAdapter().create });
+    // Assert
+    assert.equal(result.code, 0);
+    assert.equal(statSync(state).mode & 0o777, 0o700);
+  });
+
+  it('Given a socket dir under missing parents, When the daemon has started, Then the socket dir exists', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sockDir = join(layout.dir, 'parent', 'sock');
+    const sut = env.start;
+    // Act
+    const { result } = await sut(cannedArgs({ ...layout, sockDir }), { createAdapter: fakeAdapter().create });
+    // Assert
+    assert.equal(result.code, 0);
+    assert.equal(statSync(sockDir).mode & 0o777, 0o700);
+  });
+
+  it('Given a socket dir that already exists with mode 0755, When the daemon has started, Then it is narrowed to mode 0700', async () => {
+    // Arrange
+    const layout = env.layout();
+    mkdirSync(layout.sockDir);
+    chmodSync(layout.sockDir, 0o755);
+    const sut = env.start;
+    // Act
+    const { result } = await sut(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    // Assert
+    assert.equal(result.code, 0);
+    assert.equal(statSync(layout.sockDir).mode & 0o777, 0o700);
+  });
+
+  it('Given a started daemon, When it has logged, Then relay.log has mode 0600', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    await sut(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    // Assert
+    assert.equal(statSync(join(layout.state, 'relay.log')).mode & 0o777, 0o600);
+  });
+
+  it('Given a lane socket path held by a symlink loop, When the daemon starts, Then it refuses naming the lane and stops the adapter', async () => {
+    // Arrange
+    const layout = env.layout();
+    mkdirSync(layout.sockDir);
+    symlinkSync('a.sock', join(layout.sockDir, 'a.sock'));
+    const fake = fakeAdapter();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(cannedArgs(layout), { createAdapter: fake.create });
+    // Assert
+    assert.equal(result.code, 1);
+    assert.match(stderr, /^relay: refused to start: lane a: .+\n$/);
+    assert.equal(fake.calls.stop, 1);
+  });
+
+  it('Given an adapter without a stop and a lane that cannot listen, When the daemon starts, Then it still refuses naming the lane', async () => {
+    // Arrange
+    const layout = env.layout();
+    mkdirSync(join(layout.sockDir, 'a.sock', 'inner'), { recursive: true });
+    const fake = fakeAdapter({ stop: undefined });
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(cannedArgs(layout), { createAdapter: fake.create });
+    // Assert
+    assert.equal(result.code, 1);
+    assert.match(stderr, /^relay: refused to start: lane a: .+\n$/);
+  });
+
+  it('Given a heartbeat flag of 7 seconds, When the daemon starts, Then the heartbeat interval is 7000 ms', async () => {
+    // Arrange
+    const layout = env.layout();
+    const intervals = [];
+    const timers = { setTimeout, clearTimeout, setInterval: (callback, ms) => intervals.push(ms), clearInterval: () => {} };
+    const sut = env.start;
+    // Act
+    await sut(env.argvOf(layout, ['--adapter', 'canned', '--heartbeat-s', '7']), { createAdapter: fakeAdapter().create, timers });
+    // Assert
+    assert.deepEqual(intervals, [7000]);
+  });
+
+  it('Given a client that drops while its ask waits for an answer, When the connection closes, Then the ask is logged orphaned', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    const client = connect(join(layout.sockDir, 'a.sock'));
+    client.write(`${JSON.stringify(questionAsk('sid:left'))}\n`);
+    await waitFor(() => existsSync(join(layout.state, 'relay.log')) && logOf(layout).includes(' post key=sid:left '));
+    // Act
+    client.destroy();
+    const orphaned = await waitFor(() => logOf(layout).includes(' orphaned key=sid:left'));
+    // Assert
+    assert.equal(orphaned, true);
+  });
+});
+
+describe('main default adapters', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+
+  it('Given a canned delay of 7 seconds, When an ask arrives, Then the canned adapter waits 7000 ms', async () => {
+    // Arrange
+    const layout = env.layout();
+    const realSetTimeout = globalThis.setTimeout;
+    const delays = [];
+    globalThis.setTimeout = (callback, ms, ...rest) => {
+      delays.push(ms);
+      return realSetTimeout(callback, ms === 7000 ? 0 : ms, ...rest);
+    };
+    try {
+      await env.start(env.argvOf(layout, ['--adapter', 'canned', '--canned-delay-s', '7']));
+      // Act
+      await sendLine(join(layout.sockDir, 'a.sock'), pickAsk('sid:delay'));
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
+    // Assert
+    assert.ok(delays.includes(7000));
+  });
+
+  it('Given the slack adapter and a valid config, When the daemon starts, Then the slack adapter is built with that config', async () => {
+    // Arrange
+    const layout = env.layout();
+    const configDir = join(layout.dir, 'cfg');
+    mkdirSync(configDir, { mode: 0o700 });
+    const config = join(configDir, 'relay.json');
+    writeFileSync(config, JSON.stringify({ appToken: 'xapp-test', botToken: 'xoxb-test', allowList: ['U1'] }), { mode: 0o600 });
+    const realFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), authorization: init.headers.Authorization });
+      throw new Error('recorded chat call');
+    };
+    let outcome;
+    try {
+      // Act
+      outcome = await env.start(env.argvOf(layout, ['--config', config]));
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    // Assert
+    assert.equal(outcome.result.code, 1);
+    assert.match(outcome.stderr, /recorded chat call/);
+    assert.match(calls[0].url, /^https:\/\/slack\.com\/api\//);
+    assert.match(calls[0].authorization, /^Bearer xo?x[ab]p?-test$/);
+  });
+});
+
+describe('handle one request per connection', () => {
+  it('Given a first line already served, When a second line arrives on the same connection, Then it is not served', async () => {
+    // Arrange
+    const socket = Object.assign(new EventEmitter(), { destroyed: false, setEncoding() {}, resume() {}, end() {}, write() {}, destroySoon() {} });
+    const asked = [];
+    const relay = { ask: async (lane, request) => asked.push(request.key) };
+    const lines = [];
+    const context = { relay, lane: { id: 'a' }, log: (line) => lines.push(line), sockets: new Set() };
+    const sut = handle(context);
+    sut(socket);
+    // Act
+    socket.emit('data', `${JSON.stringify(pickAsk('sid:first'))}\n`);
+    socket.emit('data', `${JSON.stringify(pickAsk('sid:second'))}\n`);
+    await new Promise((resolve) => setImmediate(resolve));
+    // Assert
+    assert.deepEqual(asked, ['sid:first']);
+    assert.deepEqual(lines, []);
+    assert.equal(socket.listenerCount('data'), 0);
   });
 });
