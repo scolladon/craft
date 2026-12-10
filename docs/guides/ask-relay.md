@@ -81,7 +81,7 @@ scripts/relay.sh stop
 
 The daemon's default adapter is `slack`. Without `config.json` it refuses to start (`relay: refused to start: adapter slack requires --config`). No token is read from the environment.
 
-`start` passes its other arguments to the daemon. `--heartbeat-s` must be a positive number, `--canned-delay-s` zero or more, both at most 2147483 seconds, and `--canned-choice` a positive integer. Anything else is refused at start.
+`start` passes `--config <relay-home>/config.json` only when that file exists. Its other arguments go to the daemon. `--heartbeat-s` must be a positive number, `--canned-delay-s` zero or more, both at most 2147483 seconds, and `--canned-choice` a positive integer. Anything else is refused at start.
 
 ## Launch a relayed session
 
@@ -144,6 +144,7 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | Lanes are fixed at daemon start | A new lane needs a restart, which forgets every open question. |
 | No restart after a reboot | The daemon and its sessions are gone until started again by hand. |
 | Questions go to a public channel | Every member of the workspace can read them. |
+| A relayed session cannot carry other settings | `relay.sh session` refuses `--settings`, so a variable that must reach a background session through a settings file (for example `CRAFT_DRIVER_STATE`, see `docs/contributing/specs/driver.md`) cannot be passed through the launcher. |
 | A second person answering | Never tried live. |
 | A relayed session loads user settings only | The repository's own `.claude/settings*.json` (permissions, hooks) does not apply. |
 | An unanswered question | It falls back to the session after 24 h. |

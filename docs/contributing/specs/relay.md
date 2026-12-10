@@ -31,7 +31,7 @@ The daemon talks to a chat service through one port. An adapter implements:
 |---|---|
 | `post` | publish a question to the lane's thread |
 | `candidates` | yield answers as they arrive, with author ids |
-| `settle` | mark a post answered, expired or withdrawn |
+| `settle` | mark a post answered or expired (`{answered}` or `{expired: true}`) |
 | `notice` | send a short note into the thread (for example `already answered by <name>`) |
 | `botId` | the adapter's own author id, so its own posts are dropped |
 | `start`, `stop` | optional: open and close the connection |
@@ -54,7 +54,8 @@ Reply: `{"ok":true,"answers":…,"authors":…}` or `{"ok":false,"reason":"<reas
 
 - The daemon accepts `op:"ask"` only, and `kind:"question"` only.
 - A first line over 1 MiB (`MAX_REQUEST_BYTES`) is refused with `request too large` and the connection is dropped.
-- `relay-session` writes the settings inside a fresh private directory under `sessions/` and moves the file into place, so a file or symlink planted beforehand is replaced, never written through.
+- `relay-session` forces `sessions/` to mode 0700, writes the settings inside a fresh private directory under it and moves the file into place, so a file or symlink planted beforehand is replaced, never written through. It refuses a hook path holding `"`, `$`, a backtick, a backslash or a control character.
+- Other refusals, each as `{"ok":false,"reason":…}`: `not JSON`, `request must be an object`, `only ask is accepted`, `key must be a non-empty string`, `key must hold no control character`, `kind must be one of question`, `body must be an object`, `question needs questions each with a question and options`, `ask failed: <message>`.
 - The key is `session_id:` followed by the first 16 hex digits of the sha256 of the body. A key holding a control character, U+2028 or U+2029 is refused.
 - The daemon scopes the key to the lane and the body hash. The lane comes from the socket, never from a request field.
 - A repeated ask while one is pending reattaches to it.
