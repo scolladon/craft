@@ -38,7 +38,7 @@ The daemon talks to a chat service through one port. An adapter implements:
 
 Adapters: `slack` (default) and `canned`. The canned adapter answers by itself with no person and exists for dry runs. It reads no config: `--config` is ignored beside `--adapter canned`.
 
-The Slack adapter posts every text object with `verbatim: true`, so Slack turns no question text or label into a mention or a link. After a lost connection it retries, doubling the wait from 5 s up to 5 min, and a `hello` resets the wait. A frame it cannot read is logged and dropped.
+The Slack adapter posts every text object of its blocks with `verbatim: true`, so Slack turns no question text or label into a mention or a link in the message. The plain fallback `text` Slack uses for notifications carries the first question, escaped; how Slack treats it was never checked live. After a lost connection it retries, doubling the wait from 5 s up to 5 min, and a `hello` resets the wait. A frame it cannot read is logged and dropped.
 
 ## Wire
 
@@ -54,6 +54,7 @@ Reply: `{"ok":true,"answers":…,"authors":…}` or `{"ok":false,"reason":"<reas
 
 - The daemon accepts `op:"ask"` only, and `kind:"question"` only.
 - A first line over 1 MiB (`MAX_REQUEST_BYTES`) is refused with `request too large` and the connection is dropped.
+- `relay-session` writes the settings inside a fresh private directory under `sessions/` and moves the file into place, so a file or symlink planted beforehand is replaced, never written through.
 - The key is `session_id:` followed by the first 16 hex digits of the sha256 of the body. A key holding a control character, U+2028 or U+2029 is refused.
 - The daemon scopes the key to the lane and the body hash. The lane comes from the socket, never from a request field.
 - A repeated ask while one is pending reattaches to it.

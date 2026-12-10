@@ -81,7 +81,7 @@ scripts/relay.sh stop
 
 The daemon's default adapter is `slack`. Without `config.json` it refuses to start (`relay: refused to start: adapter slack requires --config`). No token is read from the environment.
 
-`start` passes its other arguments to the daemon. `--heartbeat-s` must be a positive number, `--canned-delay-s` zero or more, `--canned-choice` a positive integer. Anything else is refused at start.
+`start` passes its other arguments to the daemon. `--heartbeat-s` must be a positive number, `--canned-delay-s` zero or more, both at most 2147483 seconds, and `--canned-choice` a positive integer. Anything else is refused at start.
 
 ## Launch a relayed session
 
@@ -111,7 +111,7 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 - No token is read from the environment, even when token-shaped variables are set.
 - The hook prints nothing on any failure and exits 0, so the session falls back to its own prompt. It writes one reason line on stderr: `relay-hook: <reason>; falling back to the session prompt`.
 - The permission prompt that follows a timeout is not relayed. A session waiting on a permission request waits until someone attaches to it.
-- Question text and option labels are posted verbatim: Slack turns none of it into a mention or a link.
+- In the message itself, question text and option labels are posted verbatim: Slack turns none of it into a mention or a link there.
 - Only allow-listed members can answer. An answer from anyone else, the bot included, is dropped. The first answer to a question wins.
 - The daemon keeps no journal. A restart forgets every open question and replays nothing.
 - The lane comes from the socket the request arrived on. A lane named inside the request is ignored.
@@ -148,4 +148,5 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | A relayed session loads user settings only | The repository's own `.claude/settings*.json` (permissions, hooks) does not apply. |
 | An unanswered question | It falls back to the session after 24 h. |
 | The host sleeps | The relay and the session pause with it. |
+| The notification preview was never checked live | Slack builds it from a plain fallback text holding the first question. Whether Slack links a bare URL or a mention in that preview is not verified. |
 | The log is never rotated | `state/relay.log` and `state/daemon.out` grow until you truncate them: about 60 KB a day when idle. |
