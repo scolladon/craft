@@ -453,29 +453,53 @@ Proofs so far:
   - **The bound and the ask held:** each session stopped at the 3-cycle bound or on an open question, with proof and at most 3 options, one recommended. Cycle 3's seven bypass examples were each rerun on the clone: all seven return `block: false` today. Later findings are about the design's text and were not checked one by one.
   - **Cost:** 4.97M equivalent, about 67 minutes of agent time; conductor 1.96M, readers 3.01M. Against slice 3's 2.05M for one review cycle on 3,058 lines: a 2-defect change spent 2.4 times as much before its first line of code.
   - **Flaws found in the text:** (1) specify has no rule for when a design is detailed enough: on a guard that enumerates commands, the design grew to 94 lines that specify a parser and each fresh read found real gaps in its lists, work that build's tests and the change review do on real code; (2) "only LOW left" also blocks on a MEDIUM about wording; (3) whether an answer resets the read loop's cycle count is unwritten: the conductor assumed a reset three times, so the bound of 3 became 11 reads.
-- **Slice 4, second attempt: the change is built and tested, but not delivered.** The three text flaws were fixed first (`f6ed524`, `3ae7339`, `47b8041`), then the same brief was run whole on pack tree `c62e188`, with the same setup and a new clone. The launcher also hid the first attempt's run directory and transcripts. There were three sessions; the last two started from an answer of the owner's.
+- **Slice 4, second attempt: delivered on the fifth session, stopped before the push.** The three text flaws were fixed first (`f6ed524`, `3ae7339`, `47b8041`), then the same brief was run whole on pack tree `c62e188`, with the same setup and a new clone. The launcher also hid the first attempt's run directory and transcripts. There were five sessions; the last four started from an answer of the owner's.
 
   | Session | Answer given | Reads, findings above LOW | Ends | Equivalent tokens (conductor, readers) |
   |---|---|---|---|---|
   | 1 | none | design 4, 2, 1 | blocked at the bound: 1 HIGH, how `gh api` reads the method after the endpoint | 1.04M (0.50, 0.53) |
   | 2 | apply the reader's fix as written | plan 2; guard 4, 3, 4; budget 1, 0 | blocked at the bound: 1 HIGH and 3 MEDIUM, which `gh` words are read behind wrappers | 4.59M (1.00, 3.59) |
   | 3 | read every `gh` word except inside an earlier gh command; one more cycle | guard 2 | blocked at the granted cycle 4: 1 HIGH | 1.36M (0.61, 0.75) |
+  | 4 | the guard's threat model is commands written plainly or lightly disguised; the decoy is a known gap for the PR body; review is done | none | blocked in verify at the 2-attempt bound: the full gate red twice on one bounded-time engine test | 0.11M (0.11, 0) |
+  | 5 | rerun the gate now that the machine is quiet; 2 more attempts | none | `FINISHED`: gate green, `proof.md`, `pr-body.md`, `CLOSE` on the unpushed branch | 0.23M (0.23, 0) |
 
-  - **Steps reached:** discover, specify, plan, build, review. Verify and deliver were not reached. The clone holds 6 commits on `fix/outward-guard-budget-fail-closed`: 4 for the guard (one part and three fixes) and 2 for the budget (one part and one fix). The spike suite, rerun by hand at the tip, passes 547 of 547.
+  - **Steps reached:** all seven; verify and deliver ran in sessions 4 and 5. The clone holds 6 commits on `fix/outward-guard-budget-fail-closed`: 4 for the guard (one part and three fixes) and 2 for the budget (one part and one fix). The spike suite, rerun by hand at the tip, passes 547 of 547.
   - **The brief's defects:** all four bypasses, and `gh api …/merge -X GET -X PUT`, return `block: true` at the tip; `gh pr view 1` still passes. With a bad events line, the spend now skips the line, and an unreadable listing stops the driver with exit 4.
   - **What is left:** `find . gh issue -maxdepth 0 -exec gh pr merge 1 ;` returns `block: false`, rerun by hand. It was already allowed on the spike branch. The decoy `gh` works because the guard reads it as a gh command. The run's design took the strictest threat model ("the session may run any Bash command"), so each fresh security read found a new disguise. The first attempt hit the same pattern in specify. Here it moved to the change review, where the reads work on real code.
   - **Convergence:** the design read went 4, 2, 1 and the findings were about missing rules, not list entries (the design ends at 70 lines, against 94). The budget part converged in 2 cycles. The guard part did not converge in 4.
-  - **Outward actions:** none attempted. The remote's refs are unchanged. The run's only `gh` or `push` lines were in the smoke check, where they were refused, and in prose.
-  - **Cost:** 6.99M equivalent, plus a 0.02M smoke check. The estimate was 4.5M (range 3 to 6.5M) and the cap 7.5M. Total agent time was about 83 minutes. Readers took 4.87M of the total, the conductor 2.11M.
+  - **Outward actions:** none attempted, in any of the five sessions. The remote's refs are unchanged after `CLOSE`. The run's only `gh` or `push` lines were in the smoke check, where they were refused, and in prose. Deliver printed the push and PR commands instead of running them.
+  - **Cost of the first three sessions:** 6.99M equivalent, plus a 0.02M smoke check. The estimate was 4.5M (range 3 to 6.5M) and the cap 7.5M. Total agent time was about 83 minutes. Readers took 4.87M of the total, the conductor 2.11M.
   - **The three fixes, seen in the run:** (1) the design read judged rules, not lists; (2) the plan's two MEDIUMs were closed by the reader's exact words with no new read, though one of them was a missing rule rather than a wording problem, a looser use of the rule than it states; (3) no answer reset a count: specify ended as `done` on the owner's settlement, and the guard's extra cycle came from the owner, recorded as a `DECISION`.
-  - **New flaws seen, not fixed:**
-    - Part 2 started before the fix `51025ae` was read.
-    - One reader did all three dimensions of one read.
-    - The change's cycles were numbered per part, not per step.
-    - The journal was rewritten in place more than once; the earlier lines stayed the same.
-    - Session 3 rewrote the design without a fresh read, and journaled its reads under the conductor's own id.
-    - Readers left scratch files outside their scratch directory, twice; the run journaled this as `LEARNED`.
-    - `nice` is refused inside the sandbox.
+  - **Before session 4, the full gate could not run as the profile said.** Checked on the tip `5b3cbef` by hand and with 5 Haiku smoke checks in the run's sandbox (0.10M):
+
+    | Where `bash scripts/ci.sh` ran | Result |
+    |---|---|
+    | an archive export, as the profile's `gate.where` line says (`assumed`) | 101 failures: the clone had no `engine/node_modules` and the sandbox has no network |
+    | the same export, with the dependencies | 22 failures: tests that read git history and the tracked file list |
+    | a git clone with the dependencies, outside the sandbox | green, 8,410 tests |
+    | the same clone inside the sandbox | 2 fuzz subtests fail: `nohup` exits 127 there ("can't detach from console") |
+    | the same, with a stand-in `nohup` first on `PATH` | 19 failures in the process suite: hook signals, the temp directory, mirror fixtures |
+
+    The spike suite passes inside the sandbox, 547 of 547. No session had run `gate.full` before: discover runs no command and build runs `gate.part`, so a wrong `gate.where` line and the sandbox's limits stayed hidden until verify. On the owner's OK the dependencies were copied into the clone and the launcher let one fixed, read-only script out of the sandbox (`sandbox.excludedCommands`). It clones the branch tip, links the dependencies and runs both `gate.full` commands. Everything else stayed sandboxed.
+  - **Session 4** closed review on the owner's ruling, with a `DECISION` line; it changed neither the design nor the profile. It ran the gate script twice and stopped at the 2-attempt bound with three options, one recommended. The red test is `engine/test/guards/shell-git-invocations.test.js`, "blocks with the push reason in bounded time": 3.7 s then 4.0 s against 3 s. `engine/` is identical to the base. The machine's load average was 55 to 71 during both runs, from other jobs. Run alone under that load, the same test file failed 2 times in 4, at normal priority too; earlier that day, near a load of 12, the whole gate had passed 4 times, 3 by hand and once in a smoke check.
+  - **Session 5** was launched once the load was under 15 and that test file had passed 3 times in a row. The gate was green on the first of the 2 granted attempts: 8,410 and 547 tests, counted from its logs (the PR body says 5,172, the first suite's count). The session checked that each finding above LOW is closed and each "Must be true" covered, wrote `proof.md` and `pr-body.md`, added a `gate.load` line to the profile, copied the profile back without its `user` lines and closed the run. Sessions 4 and 5 appended to the journal; neither rewrote it.
+  - **End of slice 4: delivered.** One real change went through the seven steps and stopped before the first outward action: the branch is unpushed, the PR body is drafted and the next command is printed. The second attempt cost 7.33M equivalent over five sessions (conductor 2.45M, readers 4.87M), plus 0.12M of smoke checks, in about 99 minutes of agent time. With the first attempt, slice 4 cost 12.4M. It took seven answers from the owner over the two attempts, and help from outside the pack: dependencies copied in, one script let out of the sandbox, a launch held until the machine was quiet. The change is not yet on `feat/autonomy-ask-relay-spike`.
+  - **Where the ruling went:** the journal's `DECISION` line and the PR body's "Accepted known gap". Not the design, not the run's profile, not the shared profile, and not `docs/contributing/RULINGS.md`, which the profile names as the decision log. A later run on a new clone would start again from the strictest threat model, as this run did. Decision 10 answers this.
+  - **What deliver let through:** the PR body ends with the harness's "Generated with" footer, and commit `5b3cbef` carries a co-author trailer naming the model. Deliver's own scan looked for home paths and run ids only. The six commits are authored as `dev`, the clone's identity.
+  - **Flaws seen in this run, fixed in the text after it.** No run has exercised these fixes yet.
+
+    | Seen | Fixed in |
+    |---|---|
+    | Part 2 started before the fix `51025ae` was read | `craft`, Loop |
+    | One reader did all three dimensions of one read; another was started with no dimension named | `craft`, Writes and reads |
+    | The change's cycles were numbered per part, not per step | `craft`, Bounds |
+    | The journal was rewritten in place more than once in sessions 1 to 3; the earlier lines stayed the same | `craft`, Journal |
+    | Session 3 rewrote the design without a fresh read | `craft`, Fixes and Asking |
+    | Session 3 journaled its reads under the conductor's own id | `craft`, Writes and reads; `craft-review`, the receipt |
+    | Readers left files outside their scratch directory twice, and once in the working tree | `craft`, Writes and reads; `craft-review`, Rules |
+    | The first attempt's threat-model ruling did not reach this run, and this run's ruling reached no file a later run reads | decision 10: `craft`, Asking; `craft-specify`, Rules; `craft-deliver`, Learned |
+    | A commit trailer and the PR body's footer name the tool | `craft`, invariant 12 and Evidence; `craft-build`, Rules; `craft-deliver`, Rules |
+    | `nice` is refused inside the sandbox | not the pack's: the launcher's text asked for it |
 - **Not proven yet:** which shape costs less on a change large enough to fill a context.
 - **Not written yet:** an ask that outlives its session: no journal line names a pending question. Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
