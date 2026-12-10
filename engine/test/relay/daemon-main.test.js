@@ -483,8 +483,9 @@ describe('main with injected timers', () => {
 describe('main numeric flags', () => {
   const env = sandbox();
   afterEach(env.cleanup);
-  const HEARTBEAT = '--heartbeat-s must be a positive number';
-  const DELAY = '--canned-delay-s must be zero or a positive number';
+  const MAX_TIMER_S = 2147483;
+  const HEARTBEAT = `--heartbeat-s must be a positive number, at most ${MAX_TIMER_S}`;
+  const DELAY = `--canned-delay-s must be zero or a positive number, at most ${MAX_TIMER_S}`;
   const CHOICE = '--canned-choice must be a positive integer';
   const rows = [
     ['--heartbeat-s=abc', HEARTBEAT],
@@ -492,6 +493,8 @@ describe('main numeric flags', () => {
     ['--heartbeat-s=-1', HEARTBEAT],
     ['--heartbeat-s=', HEARTBEAT],
     ['--heartbeat-s=Infinity', HEARTBEAT],
+    [`--heartbeat-s=${MAX_TIMER_S + 1}`, HEARTBEAT],
+    [`--canned-delay-s=${MAX_TIMER_S + 1}`, DELAY],
     ['--canned-delay-s=soon', DELAY],
     ['--canned-delay-s=-1', DELAY],
     ['--canned-delay-s= ', DELAY],
@@ -512,6 +515,16 @@ describe('main numeric flags', () => {
       assert.equal(existsSync(layout.sockDir), false);
     });
   }
+
+  it('Given a heartbeat and a canned delay exactly at the timer bound, When the daemon starts, Then it starts', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf(layout, ['--adapter', 'canned', `--heartbeat-s=${MAX_TIMER_S}`, `--canned-delay-s=${MAX_TIMER_S}`]));
+    // Assert
+    assert.equal(result.code, 0, stderr);
+  });
 });
 
 const PICK = { question: 'Pick?', options: ['A', 'B'], multiSelect: false };
@@ -633,6 +646,29 @@ describe('main serving', () => {
     assert.match(logOf(layout), / refused-request reason=request too large\n/);
   });
 
+  it('Given a client that keeps writing after an over-bound first line, When the daemon has refused it, Then the daemon drops the connection', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    const client = connect({ path: join(layout.sockDir, 'a.sock'), allowHalfOpen: true });
+    const dropped = new Promise((resolve) => {
+      client.on('error', () => resolve('dropped'));
+      client.on('close', () => resolve('dropped'));
+    });
+    const flood = setInterval(() => client.write('x'.repeat(1024)), POLL_STEP_MS);
+    const deadline = new Promise((resolve) => setTimeout(() => resolve('still open'), POLL_DEADLINE_MS).unref());
+    try {
+      // Act
+      client.write('x'.repeat(MAX_REQUEST_BYTES + 1));
+      const result = await Promise.race([dropped, deadline]);
+      // Assert
+      assert.equal(result, 'dropped');
+    } finally {
+      clearInterval(flood);
+      client.destroy();
+    }
+  });
+
   it('Given a first line exactly at the request bound, When it arrives, Then it is read as a line, not refused as too large', async () => {
     // Arrange
     const layout = env.layout();
@@ -654,11 +690,15 @@ describe('main serving', () => {
     client.write(`${JSON.stringify(questionAsk('sid:waiting'))}\n`);
     await waitFor(() => existsSync(join(layout.state, 'relay.log')) && logOf(layout).includes(' post key=sid:waiting '));
     const deadline = new Promise((resolve) => setTimeout(() => resolve('still pending'), POLL_DEADLINE_MS).unref());
-    // Act
-    const result = await Promise.race([sut().then(() => 'closed'), deadline]);
-    // Assert
-    assert.equal(result, 'closed');
-    assert.equal(await Promise.race([clientClosed, deadline]), 'client closed');
+    try {
+      // Act
+      const result = await Promise.race([sut().then(() => 'closed'), deadline]);
+      // Assert
+      assert.equal(result, 'closed');
+      assert.equal(await Promise.race([clientClosed, deadline]), 'client closed');
+    } finally {
+      client.destroy();
+    }
   });
 });
 

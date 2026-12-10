@@ -278,7 +278,9 @@ describe('relay.sh', () => {
       const waiting = spawn('node', ['-e', ASK_SCRIPT, sockOf('a'), 'sid:waiting'], {
         stdio: 'ignore',
       })
-      const closed = new Promise(resolve => waiting.once('exit', resolve))
+      const closed = new Promise(resolve =>
+        waiting.once('exit', (code, signal) => resolve({ code, signal }))
+      )
       try {
         assert.ok(untilLogged(/ post key=sid:waiting /))
 
@@ -290,7 +292,7 @@ describe('relay.sh', () => {
         assert.match(result.stdout, /relay: stopped/)
         assert.ok(waitUntilDead(pid))
         assert.equal(existsSync(pidFile()), false)
-        return closed
+        return closed.then(exit => assert.deepEqual(exit, { code: 0, signal: null }))
       } finally {
         if (waiting.exitCode === null) setTimeout(() => waiting.kill('SIGKILL'), 5000).unref()
       }

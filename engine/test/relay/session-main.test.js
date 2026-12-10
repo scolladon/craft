@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { isAbsolute, join } from 'node:path';
@@ -162,7 +162,7 @@ describe('relay-session', () => {
         env: { RELAY_SOCKET: join(home, 'sock', 'a.sock') },
         hooks: { PreToolUse: [{ matcher: 'AskUserQuestion', hooks: [{ type: 'command', command: `"${HOOK}"`, timeout: 86400 }] }] },
       });
-      assert.equal(existsSync(`${settingsFile()}.tmp`), false);
+      assert.deepEqual(readdirSync(join(home, 'sessions')), ['a.settings.json']);
     });
 
     it('Given a pre-existing wider settings file, When rewritten, Then it ends mode 0600', async () => {
@@ -180,13 +180,13 @@ describe('relay-session', () => {
       assert.equal(statSync(settingsFile()).mode & 0o777, 0o600);
     });
 
-    it('Given a symlink planted at the temp path, When the settings are written, Then its target is untouched and the settings file is a regular file', async () => {
+    it('Given a symlink planted at the settings path, When the settings are written, Then its target is untouched and the settings file is a regular file', async () => {
       // Arrange
       const sut = main;
       const victim = join(home, 'victim');
       mkdirSync(join(home, 'sessions'), { mode: 0o700 });
       writeFileSync(victim, 'untouched');
-      symlinkSync(victim, `${settingsFile()}.tmp`);
+      symlinkSync(victim, settingsFile());
 
       // Act
       const result = await sut(['a'], io, { hookPath: HOOK });
@@ -210,6 +210,20 @@ describe('relay-session', () => {
       // Assert
       assert.equal(result, 0);
       assert.equal(statSync(join(home, 'sessions')).mode & 0o777, 0o700);
+    });
+
+    it('Given a settings path that cannot be replaced, When the settings are written, Then the error is rethrown and no staging directory is left', async () => {
+      // Arrange
+      const sut = main;
+      mkdirSync(join(settingsFile(), 'occupied'), { recursive: true });
+
+      // Act
+      const result = sut(['a'], io, { hookPath: HOOK });
+
+      // Assert
+      await assert.rejects(result);
+      assert.deepEqual(readdirSync(join(home, 'sessions')), ['a.settings.json']);
+      assert.equal(io.stderr.text, '');
     });
 
     it('Given a failure that is not a refusal, When the settings are written, Then the error is rethrown and nothing is reported as a refusal', async () => {

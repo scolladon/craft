@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { connect as netConnect } from 'node:net';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ export const DEFAULT_HOOK_PATH = fileURLToPath(new URL('../../bin/relay-hook.js'
 
 const SESSIONS_DIR_MODE = 0o700;
 const SETTINGS_FILE_MODE = 0o600;
-const EXCLUSIVE_CREATE = 'wx';
+const STAGING_PREFIX = '.staging-';
 const LIVENESS_TIMEOUT_MS = 1000;
 const REFUSED_EXIT = 2;
 const UNQUOTABLE = /["$`\\\p{Cc}]/u;
@@ -77,13 +77,18 @@ const probeSocket = async (connect, socketPath, id, timeoutMs) => {
 const writeSettings = (relayHome, id, settings) => {
   const dir = join(relayHome, 'sessions');
   const file = join(dir, `${id}.settings.json`);
-  const temp = `${file}.tmp`;
   mkdirSync(dir, { recursive: true, mode: SESSIONS_DIR_MODE });
   chmodSync(dir, SESSIONS_DIR_MODE);
-  // A leftover temp may be a symlink: it is removed, and the exclusive flag refuses whatever reappears.
-  rmSync(temp, { force: true });
-  writeFileSync(temp, JSON.stringify(settings), { mode: SETTINGS_FILE_MODE, flag: EXCLUSIVE_CREATE });
-  renameSync(temp, file);
+  // Written inside a fresh private directory, then moved into place: nothing planted beforehand
+  // can be written through, and the move replaces a symlink at the destination instead of following it.
+  const staging = mkdtempSync(join(dir, STAGING_PREFIX));
+  try {
+    const staged = join(staging, 'settings.json');
+    writeFileSync(staged, JSON.stringify(settings), { mode: SETTINGS_FILE_MODE });
+    renameSync(staged, file);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
   return file;
 };
 

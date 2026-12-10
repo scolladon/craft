@@ -55,10 +55,13 @@ const OPTIONS = {
   'canned-script': { type: 'string' },
 };
 
+// The longest delay a timer takes: past it the runtime falls back to one millisecond.
+const MAX_TIMER_S = Math.floor((2 ** 31 - 1) / 1000);
+
 // A flag that is not the number it must be would reach a timer or an option index as NaN.
 const NUMERIC_FLAGS = Object.freeze({
-  'heartbeat-s': { accepts: (seconds) => seconds > 0, wanted: 'a positive number' },
-  'canned-delay-s': { accepts: (seconds) => seconds >= 0, wanted: 'zero or a positive number' },
+  'heartbeat-s': { accepts: (seconds) => seconds > 0 && seconds <= MAX_TIMER_S, wanted: `a positive number, at most ${MAX_TIMER_S}` },
+  'canned-delay-s': { accepts: (seconds) => seconds >= 0 && seconds <= MAX_TIMER_S, wanted: `zero or a positive number, at most ${MAX_TIMER_S}` },
   'canned-choice': { accepts: (index) => Number.isInteger(index) && index > 0, wanted: 'a positive integer' },
 });
 
