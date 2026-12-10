@@ -278,3 +278,167 @@ describe('parseSlackEnvelope', () => {
     assert.deepEqual(result, [{ kind: 'hello' }, { kind: 'disconnect' }]);
   });
 });
+
+describe('slack render shapes', () => {
+  const mrkdwn = (text) => ({ type: 'mrkdwn', text, verbatim: true });
+
+  it('Given a single-select question, When rendered, Then the exact blocks are produced', () => {
+    // Arrange
+    const sut = renderSlackAsk;
+    const ask = askOf(questionPayload([question('Q?', ['A'])]));
+
+    // Act
+    const result = sut(LANE, ask);
+
+    // Assert
+    assert.deepEqual(result, {
+      text: 'craft · task one: Q?',
+      blocks: [
+        { type: 'section', text: mrkdwn('Q?') },
+        {
+          type: 'actions',
+          block_id: 'q0',
+          elements: [{ type: 'button', action_id: 'q0.opt0', text: { type: 'plain_text', text: 'A' }, value: 'A' }],
+        },
+        { type: 'context', elements: [mrkdwn('reply in thread for free text')] },
+      ],
+    });
+  });
+
+  it('Given a multi-select question, When rendered, Then the exact controls are produced and Submit carries no value', () => {
+    // Arrange
+    const sut = renderSlackAsk;
+    const ask = askOf(questionPayload([question('Q?', ['A'], true)]));
+
+    // Act
+    const result = sut(LANE, ask);
+
+    // Assert
+    assert.deepEqual(result.blocks[1], {
+      type: 'actions',
+      block_id: 'q0',
+      elements: [
+        { type: 'checkboxes', action_id: 'q0.checks', options: [{ text: mrkdwn('A'), value: 'A' }] },
+        { type: 'button', action_id: 'q0.submit', text: { type: 'plain_text', text: 'Submit' } },
+      ],
+    });
+  });
+
+  it('Given winners including a null, When settled is rendered, Then null winners are skipped and lines are joined with a semicolon', () => {
+    // Arrange
+    const sut = renderSlackSettled;
+    const ask = askOf(questionPayload([question('Q?', ['A'])]));
+    const first = { value: 'A', authorName: '<@U-1>' };
+    const second = { value: 'B', authorName: '<@U-2>' };
+
+    // Act
+    const result = sut(LANE, ask, { answered: [first, null, second] });
+
+    // Assert
+    assert.deepEqual(result, {
+      text: 'craft · task one: answered by <@U-1>: A; answered by <@U-2>: B',
+      blocks: [
+        { type: 'section', text: mrkdwn('Q?') },
+        { type: 'section', text: mrkdwn('answered by <@U-1>: A') },
+        { type: 'section', text: mrkdwn('answered by <@U-2>: B') },
+      ],
+    });
+  });
+});
+
+describe('parseSlackEnvelope boundaries', () => {
+  const ACK = { kind: 'ack-only', envelopeId: 'env-1' };
+
+  it('Given action ids with a prefix, a suffix or a non-digit index, When parsed, Then each is ack-only', () => {
+    // Arrange
+    const sut = parseSlackEnvelope;
+    const ids = ['xq0.opt0', 'q0.opt0x', 'qA.opt0', 'q0.optA', 'q0.opt', 'xq0.submit', 'q0.submitx', 'qA.submit', 'q0.checks'];
+
+    // Act
+    const result = ids.map((id) => sut(interactive({ action_id: id, value: 'v' }), BOT));
+
+    // Assert
+    assert.deepEqual(result, ids.map(() => ACK));
+  });
+
+  it('Given two-digit indexes, When parsed, Then the whole number is read', () => {
+    // Arrange
+    const sut = parseSlackEnvelope;
+    const state = { values: { q12: { 'q12.checks': { selected_options: [{ value: 'A' }] } } } };
+
+    // Act
+    const option = sut(interactive({ action_id: 'q12.opt34', value: 'A' }), BOT);
+    const submit = sut(interactive({ action_id: 'q12.submit' }, { state }), BOT);
+
+    // Assert
+    assert.equal(option.candidate.questionIndex, 12);
+    assert.equal(submit.candidate.questionIndex, 12);
+    assert.deepEqual(submit.candidate.value, ['A']);
+  });
+
+  const submitWith = (state) => interactive({ action_id: 'q0.submit' }, state === undefined ? {} : { state });
+
+  it('Given a submit whose state is missing at each level, When parsed, Then the value is an empty list', () => {
+    // Arrange
+    const sut = parseSlackEnvelope;
+    const states = [undefined, {}, { values: {} }, { values: { q0: {} } }, { values: { q0: { 'q0.checks': {} } } }];
+
+    // Act
+    const result = states.map((state) => sut(submitWith(state), BOT).candidate.value);
+
+    // Assert
+    assert.deepEqual(result, states.map(() => []));
+  });
+
+  it('Given an events_api envelope without payload or event, When parsed, Then it is ack-only', () => {
+    // Arrange
+    const sut = parseSlackEnvelope;
+    const envelopes = [
+      { envelope_id: 'env-1', type: 'events_api' },
+      { envelope_id: 'env-1', type: 'events_api', payload: {} },
+    ];
+
+    // Act
+    const result = envelopes.map((envelope) => sut(envelope, BOT));
+
+    // Assert
+    assert.deepEqual(result, envelopes.map(() => ACK));
+  });
+
+  it('Given an event that is not a message, When parsed, Then it is ack-only', () => {
+    // Arrange
+    const sut = parseSlackEnvelope;
+
+    // Act
+    const result = sut(message({ type: 'reaction_added' }), BOT);
+
+    // Assert
+    assert.deepEqual(result, { kind: 'ack-only', envelopeId: 'env-2' });
+  });
+
+  it('Given an unknown envelope type carrying a valid message payload, When parsed, Then it is ack-only', () => {
+    // Arrange
+    const sut = parseSlackEnvelope;
+    const envelope = { ...message({}), type: 'slash_commands' };
+
+    // Act
+    const result = sut(envelope, BOT);
+
+    // Assert
+    assert.deepEqual(result, { kind: 'ack-only', envelopeId: 'env-2' });
+  });
+});
+
+describe('parseSlackEnvelope without actions', () => {
+  it('Given an interactive envelope with no actions, When parsed, Then it is ack-only', () => {
+    // Arrange
+    const sut = parseSlackEnvelope;
+    const envelope = { envelope_id: 'env-1', type: 'interactive', payload: { type: 'view_submission' } };
+
+    // Act
+    const result = sut(envelope, BOT);
+
+    // Assert
+    assert.deepEqual(result, { kind: 'ack-only', envelopeId: 'env-1' });
+  });
+});

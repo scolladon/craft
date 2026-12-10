@@ -8,7 +8,6 @@ const BUTTON_TEXT_MAX = 75;
 const MS_PER_S = 1000;
 const OPTION_ACTION = /^q(\d+)\.opt\d+$/;
 const SUBMIT_ACTION = /^q(\d+)\.submit$/;
-const CHECKS_ACTION = /^q\d+\.checks$/;
 const FREE_TEXT_HINT = 'reply in thread for free text';
 
 export const escapeMrkdwn = (text) =>
