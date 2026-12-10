@@ -15,19 +15,12 @@ const nowIso = () => new Date().toISOString();
 export const createCannedAdapter = ({ delayS, choice, script = {} }) => {
   let nextId = 1;
 
-  const candidate = (questionIndex, value) => ({
-    questionIndex,
-    value,
-    authorId: AUTHOR,
-    authorName: AUTHOR,
-    at: nowIso(),
-  });
+  const candidate = (questionIndex, value) => ({ questionIndex, value, authorId: AUTHOR, authorName: AUTHOR });
 
   const candidatesOf = ({ body }) =>
     body.questions.map((q, index) => candidate(index, scriptedOrIndexed(q, { script, choice })));
 
   return {
-    name: 'canned',
     botId: undefined,
     post: async (lane, { kind, body }) => ({ id: `canned-${nextId++}`, laneId: lane.id, at: nowIso(), kind, body }),
     candidates: async function* (postRef) {

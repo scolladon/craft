@@ -298,6 +298,24 @@ describe('relay', () => {
     assert.ok(lines.some((l) => l.includes('invalid-value author=u1')));
   });
 
+  it('Given a multi-select question, When a submit with no box checked arrives and a real selection follows, Then the empty one is logged invalid-value and the real one is delivered', async () => {
+    // Arrange
+    const { sut, push, lines } = setup();
+    const w = waiter();
+    const multi = { key: 'sid:m', kind: 'question', body: { questions: [{ question: 'Which?', options: ['A', 'B'], multiSelect: true }] } };
+    await sut.ask(lane, multi, w);
+
+    // Act
+    await push({ questionIndex: 0, value: [], authorId: 'u1', authorName: 'ann' });
+    const afterEmpty = w.replies.length;
+    await push({ questionIndex: 0, value: ['A', 'B'], authorId: 'u2', authorName: 'bob' });
+
+    // Assert
+    assert.equal(afterEmpty, 0);
+    assert.ok(lines.some((l) => l.includes('invalid-value author=u1 key=sid:m')));
+    assert.deepEqual(w.replies, [{ ok: true, answers: { 'Which?': ['A', 'B'] }, authors: { 'Which?': 'bob' } }]);
+  });
+
   it('Given a resolved oneQuestion, When the same key is asked again, Then it is posted afresh', async () => {
     // Arrange
     const { sut, calls, push } = setup();
@@ -456,6 +474,54 @@ describe('relay', () => {
     // Assert
     assert.deepEqual(calls.notice, [EXPIRED_NOTICE, EXPIRED_NOTICE]);
     assert.equal(asker.replies.length, 0);
+  });
+
+  it('Given an orphaned ask in its grace, When the relay closes, Then the grace timer is cancelled', async () => {
+    // Arrange
+    const { sut, timers } = setup();
+    const asker = closableWaiter();
+    await sut.ask(lane, oneQuestion, asker);
+    asker.close();
+    const armed = timers.live().length;
+
+    // Act
+    sut.close();
+
+    // Assert
+    assert.equal(armed, 1);
+    assert.deepEqual(timers.live(), []);
+  });
+
+  it('Given a closed relay, When a waiter disconnects afterwards, Then nothing is logged and no grace timer is armed', async () => {
+    // Arrange
+    const { sut, timers, lines } = setup();
+    const asker = closableWaiter();
+    await sut.ask(lane, oneQuestion, asker);
+    sut.close();
+    const loggedBefore = lines.length;
+
+    // Act
+    asker.close();
+
+    // Assert
+    assert.equal(lines.length, loggedBefore);
+    assert.deepEqual(timers.live(), []);
+  });
+
+  it('Given a closed relay, When a candidate still arrives, Then it is neither delivered nor logged', async () => {
+    // Arrange
+    const { sut, push, lines } = setup();
+    const w = waiter();
+    await sut.ask(lane, oneQuestion, w);
+    sut.close();
+    const loggedBefore = lines.length;
+
+    // Act
+    await push({ questionIndex: 0, value: 'allow', authorId: 'boss', authorName: 'chief' });
+
+    // Assert
+    assert.deepEqual(w.replies, []);
+    assert.equal(lines.length, loggedBefore);
   });
 
   it('Given startHeartbeat, When the interval fires twice, Then the log has two heartbeat lines with the open count', async () => {

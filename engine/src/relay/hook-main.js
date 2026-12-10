@@ -1,15 +1,5 @@
 import { askBody, dedupeKey, isRelayable, toAskHookOutput } from './answer-mapping.js';
-
-const parseJson = (text) => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
-
-const hasAnswers = (reply) =>
-  reply.answers !== null && typeof reply.answers === 'object' && !Array.isArray(reply.answers);
+import { isObject, parseJson } from './json.js';
 
 // A payload the mapping cannot read yields no request, so the hook falls back before it connects.
 const requestOf = (payload) => {
@@ -23,7 +13,7 @@ const requestOf = (payload) => {
 const replyProblem = (reply) => {
   if (reply === undefined || reply === null) return 'unparseable reply';
   if (reply.ok !== true) return `daemon refused: ${reply.reason}`;
-  if (!hasAnswers(reply)) return 'reply without answers';
+  if (!isObject(reply.answers)) return 'reply without answers';
   return null;
 };
 
@@ -42,6 +32,8 @@ const exchange = ({ connect, socketPath, request }, onReplyLine, fallBack) => {
   const socket = connect(socketPath);
   const finish = firstOutcomeOf(socket);
   let buffer = '';
+  // Decoded as a stream: a character split across two chunks must not be mangled.
+  socket.setEncoding('utf8');
   socket.on('error', (error) => finish(() => fallBack(`daemon unreachable (${error.code})`)));
   socket.on('connect', () => socket.write(`${JSON.stringify(request)}\n`));
   socket.on('close', () => finish(() => fallBack('daemon closed without a reply')));

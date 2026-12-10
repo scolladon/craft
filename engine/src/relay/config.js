@@ -1,18 +1,18 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { isObject } from './json.js';
 
 const GROUP_OTHER = 0o077;
 
 const refuse = reason => new Error(`config refused: ${reason}`);
 
 const isText = value => typeof value === 'string' && value !== '';
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const prefixed = prefix => value => isText(value) && value.startsWith(prefix);
 const isStringMap = value => isObject(value) && Object.values(value).every(isText);
 const isNonEmptyList = value => Array.isArray(value) && value.length > 0;
 
+// Only chat adapters carry a config: the canned adapter reads none.
 const SCHEMAS = {
-  canned: { allowList: isNonEmptyList },
   slack: {
     appToken: prefixed('xapp-'),
     botToken: prefixed('xoxb-'),
@@ -51,7 +51,7 @@ function parse(path) {
 
 function validate(raw, adapterName) {
   if (!isObject(raw)) throw refuse('config is not an object');
-  const optional = OPTIONAL[adapterName] ?? [];
+  const optional = OPTIONAL[adapterName];
   for (const [key, isValid] of Object.entries(SCHEMAS[adapterName])) {
     if (optional.includes(key) && raw[key] === undefined) continue;
     if (!isValid(raw[key])) {

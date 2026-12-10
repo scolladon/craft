@@ -33,7 +33,9 @@ const questionCount = ({ body }) => body.questions.length;
 
 const isValidValue = (request, { questionIndex, value }) => {
   const options = request.body.questions[questionIndex]?.options ?? [];
-  return [value].flat().every((label) => options.includes(label));
+  const labels = [value].flat();
+  // An empty selection is no answer: it must not settle the question ahead of a real one.
+  return labels.length > 0 && labels.every((label) => options.includes(label));
 };
 
 const interpretText = (request, text) => {
@@ -60,6 +62,7 @@ const GLOBAL_TIMERS = { setTimeout, clearTimeout, setInterval, clearInterval };
 export const createRelay = ({ adapter, authority, log, now = Date.now, timers = GLOBAL_TIMERS }) => {
   const entries = new Map();
   const policy = { ...authority, botId: adapter.botId };
+  let closed = false;
 
   // The same ask may already be open again under a newer post, which is not this entry's to close.
   const evict = (entry) => {
@@ -116,13 +119,11 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
   };
 
   const accept = async (entry, candidate, answer) => {
-    const { state, winner, notice } = settle(entry.state, toWinner(candidate, answer));
+    const { state, notice } = settle(entry.state, toWinner(candidate, answer));
     entry.state = state;
-    if (notice) {
-      log(`notice key=${entry.request.key} author=${candidate.authorId} text=${notice}`);
-      await notify(entry, notice);
-    }
-    return winner !== undefined;
+    if (!notice) return;
+    log(`notice key=${entry.request.key} author=${candidate.authorId} text=${notice}`);
+    await notify(entry, notice);
   };
 
   const answersOf = (entry, candidate) => {
@@ -130,35 +131,29 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
     return interpretText(entry.request, candidate.text);
   };
 
-  const onCandidate = async (entry, candidate) => {
-    const verdict = authorise(candidate.authorId, policy);
-    if (verdict === AUTHORITY.OWN) return;
-    if (verdict === AUTHORITY.IGNORED) {
-      log(`ignored author=${candidate.authorId} key=${entry.request.key}`);
-      return;
-    }
-    if (candidate.unroutable) {
-      await notify(entry, UNROUTABLE_NOTICE);
-      return;
-    }
+  const hear = async (entry, candidate) => {
+    if (candidate.unroutable) return notify(entry, UNROUTABLE_NOTICE);
     const answers = answersOf(entry, candidate);
-    if (answers === null) {
-      log(`invalid-value author=${candidate.authorId} key=${entry.request.key}`);
-      return;
-    }
-    if (answers.length === 0) {
-      await notify(entry, REPLY_GRAMMAR);
-      return;
-    }
+    if (answers === null) return log(`invalid-value author=${candidate.authorId} key=${entry.request.key}`);
+    if (answers.length === 0) return notify(entry, REPLY_GRAMMAR);
     const wasSettled = isSettled(entry.state);
     for (const answer of answers) await accept(entry, candidate, answer);
     if (!wasSettled && isSettled(entry.state)) await finish(entry);
+  };
+
+  // The relay's own posts are dropped silently; an author off the allow-list is dropped and logged.
+  const onCandidate = async (entry, candidate) => {
+    const verdict = authorise(candidate.authorId, policy);
+    if (verdict === AUTHORITY.IGNORED) log(`ignored author=${candidate.authorId} key=${entry.request.key}`);
+    if (verdict !== AUTHORITY.ALLOWED) return;
+    await hear(entry, candidate);
   };
 
   // Never ends on settle: later answers still get their notice.
   const consume = async (entry) => {
     try {
       for await (const candidate of adapter.candidates(entry.postRef, entry.postRef.at)) {
+        if (closed) return;
         await onCandidate(entry, candidate);
       }
     } catch (error) {
@@ -195,7 +190,7 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
     entry.waiters.add(waiter);
     waiter.onClose(() => {
       entry.waiters.delete(waiter);
-      if (entry.waiters.size > 0 || isSettled(entry.state)) return;
+      if (closed || entry.waiters.size > 0 || isSettled(entry.state)) return;
       log(`orphaned key=${request.key}`);
       armGrace(entry);
     });
@@ -206,5 +201,12 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
     return () => timers.clearInterval(timer);
   };
 
-  return { ask, startHeartbeat };
+  // Once closed, nothing logs or arms a timer any more: the caller's log and clock may be gone.
+  const close = () => {
+    closed = true;
+    for (const entry of entries.values()) cancelGrace(entry);
+    entries.clear();
+  };
+
+  return { ask, startHeartbeat, close };
 };

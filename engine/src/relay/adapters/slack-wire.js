@@ -5,6 +5,7 @@ import { MULTI_SELECT_SEPARATOR } from '../answer-mapping.js';
 import { EXPIRED_NOTICE, REPLY_GRAMMAR } from '../core.js';
 
 const BUTTON_TEXT_MAX = 75;
+const MS_PER_S = 1000;
 const OPTION_ACTION = /^q(\d+)\.opt\d+$/;
 const SUBMIT_ACTION = /^q(\d+)\.submit$/;
 const CHECKS_ACTION = /^q\d+\.checks$/;
@@ -67,7 +68,7 @@ export const renderSlackSettled = (lane, ask, outcome) => {
   };
 };
 
-const isoOf = (ts) => new Date(Number(ts) * 1000).toISOString();
+export const isoOfTs = (ts) => new Date(Number(ts) * MS_PER_S).toISOString();
 const ackOnly = (envelopeId) => ({ kind: 'ack-only', envelopeId });
 const authorOf = (id) => ({ authorId: id, authorName: `<@${id}>` });
 
@@ -93,7 +94,7 @@ const parseInteractive = (envelope) => {
     envelopeId: envelope.envelope_id,
     postTs,
     threadTs: payload.container.thread_ts ?? postTs,
-    candidate: { ...answer, ...authorOf(payload.user.id), at: isoOf(action.action_ts) },
+    candidate: { ...answer, ...authorOf(payload.user.id), at: isoOfTs(action.action_ts) },
   };
 };
 
@@ -108,7 +109,7 @@ const parseEvent = (envelope, botId) => {
     envelopeId: envelope.envelope_id,
     postTs: event.ts,
     threadTs: event.thread_ts,
-    candidate: { text: event.text, ...authorOf(event.user), at: isoOf(event.ts) },
+    candidate: { text: event.text, ...authorOf(event.user), at: isoOfTs(event.ts) },
   };
 };
 

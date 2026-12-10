@@ -62,8 +62,8 @@ export const createSubscribers = ({ name, now, log }) => {
   return {
     open,
     routeText,
-    add: (postRef, postId, since) => {
-      const subscriber = { postRef, postId, since, queue: [], seen: new Set(), lastId: postId, wake: () => {} };
+    add: (postRef, postId) => {
+      const subscriber = { postRef, postId, queue: [], seen: new Set(), lastId: postId, wake: () => {} };
       all.add(subscriber);
       return subscriber;
     },

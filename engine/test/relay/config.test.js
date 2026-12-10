@@ -1,29 +1,35 @@
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import { loadConfig } from '../../src/relay/config.js';
 
-const FIXTURES = {
-  canned: { allowList: ['u1'] },
-  slack: {
-    appToken: 'xapp-test',
-    botToken: 'xoxb-test',
-    projects: { craft: 'C1' },
-    allowList: ['U1'],
-  },
+const SLACK = {
+  appToken: 'xapp-test',
+  botToken: 'xoxb-test',
+  projects: { craft: 'C1' },
+  allowList: ['U1'],
 };
 
-const write = (content, { fileMode = 0o600, dirMode = 0o700 } = {}) => {
-  const dir = join(mkdtempSync(join(tmpdir(), 'cfg-')), 'conf');
-  mkdirSync(dir);
+const roots = [];
+
+const newRoot = () => {
+  const root = mkdtempSync(join(tmpdir(), 'cfg-'));
+  roots.push(root);
+  return root;
+};
+
+const writeUnder = (dir, content, { fileMode = 0o600, dirMode = 0o700 } = {}) => {
+  mkdirSync(dir, { recursive: true });
   chmodSync(dir, dirMode);
   const path = join(dir, 'secrets.json');
   writeFileSync(path, typeof content === 'string' ? content : JSON.stringify(content));
   chmodSync(path, fileMode);
   return path;
 };
+
+const write = (content, modes) => writeUnder(join(newRoot(), 'conf'), content, modes);
 
 const refusal = (path, adapter) => {
   try {
@@ -35,27 +41,20 @@ const refusal = (path, adapter) => {
 };
 
 describe('loadConfig', () => {
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
   it('Given a 0600 file in a 0700 dir, When loaded, Then the slack config is frozen', () => {
     // Arrange
     const sut = loadConfig;
 
     // Act
-    const result = sut(write(FIXTURES.slack), 'slack');
+    const result = sut(write(SLACK), 'slack');
 
     // Assert
     assert.equal(result.botToken, 'xoxb-test');
     assert.equal(Object.isFrozen(result), true);
-  });
-
-  it('Given each valid fixture, When loaded, Then it loads', () => {
-    // Arrange
-    const sut = loadConfig;
-
-    // Act
-    const result = Object.entries(FIXTURES).map(([adapter, fixture]) => sut(write(fixture), adapter));
-
-    // Assert
-    assert.equal(result.filter(Boolean).length, Object.keys(FIXTURES).length);
   });
 
   it('Given numeric ids, When loaded, Then allowList holds strings', () => {
@@ -63,7 +62,7 @@ describe('loadConfig', () => {
     const sut = loadConfig;
 
     // Act
-    const result = sut(write({ ...FIXTURES.slack, allowList: [7] }), 'slack');
+    const result = sut(write({ ...SLACK, allowList: [7] }), 'slack');
 
     // Assert
     assert.deepEqual(result.allowList, ['7']);
@@ -74,10 +73,10 @@ describe('loadConfig', () => {
     const sut = refusal;
 
     // Act
-    const result = sut(write(FIXTURES.slack, { fileMode: 0o644 }), 'slack');
+    const result = sut(write(SLACK, { fileMode: 0o644 }), 'slack');
 
     // Assert
-    assert.match(result, /^config refused: .*file/);
+    assert.equal(result, 'config refused: group/other-accessible file');
   });
 
   it('Given a 0600 file in a 0755 dir, When loaded, Then it is refused naming the dir', () => {
@@ -85,13 +84,13 @@ describe('loadConfig', () => {
     const sut = refusal;
 
     // Act
-    const result = sut(write(FIXTURES.slack, { dirMode: 0o755 }), 'slack');
+    const result = sut(write(SLACK, { dirMode: 0o755 }), 'slack');
 
     // Assert
-    assert.match(result, /^config refused: .*dir/);
+    assert.equal(result, 'config refused: group/other-accessible dir');
   });
 
-  it('Given invalid JSON, When loaded, Then it is refused', () => {
+  it('Given invalid JSON, When loaded, Then it is refused as unparseable', () => {
     // Arrange
     const sut = refusal;
 
@@ -99,30 +98,41 @@ describe('loadConfig', () => {
     const result = sut(write('{nope'), 'slack');
 
     // Assert
-    assert.match(result, /^config refused: /);
+    assert.equal(result, 'config refused: unparseable file');
   });
 
-  it('Given an unknown adapter, When loaded, Then it is refused', () => {
+  it('Given JSON that is not an object, When loaded, Then it is refused as not an object', () => {
     // Arrange
     const sut = refusal;
 
     // Act
-    const result = sut(write(FIXTURES.slack), 'irc');
+    const result = ['null', '[]', '"text"'].map((content) => sut(write(content), 'slack'));
 
     // Assert
-    assert.match(result, /^config refused: /);
+    assert.deepEqual(result, Array(3).fill('config refused: config is not an object'));
+  });
+
+  it('Given an adapter that carries no config, When loaded, Then it is refused as unknown', () => {
+    // Arrange
+    const sut = refusal;
+
+    // Act
+    const result = ['irc', 'canned'].map((adapter) => sut(write(SLACK), adapter));
+
+    // Assert
+    assert.deepEqual(result, ['config refused: unknown adapter', 'config refused: unknown adapter']);
   });
 
   it('Given slack without botToken, When loaded, Then it is refused naming the key', () => {
     // Arrange
     const sut = refusal;
-    const { botToken, ...rest } = FIXTURES.slack;
+    const { botToken, ...rest } = SLACK;
 
     // Act
     const result = sut(write(rest), 'slack');
 
     // Assert
-    assert.match(result, /botToken/);
+    assert.equal(result, 'config refused: missing or invalid key botToken');
   });
 
   it('Given a slack token with the wrong prefix, When loaded, Then the refusal never quotes it', () => {
@@ -130,40 +140,41 @@ describe('loadConfig', () => {
     const sut = refusal;
 
     // Act
-    const result = sut(write({ ...FIXTURES.slack, botToken: 'xoxb-test'.replace('xoxb', 'bad') }), 'slack');
+    const result = sut(write({ ...SLACK, botToken: 'xoxb-test'.replace('xoxb', 'bad') }), 'slack');
 
     // Assert
-    assert.match(result, /botToken/);
+    assert.equal(result, 'config refused: missing or invalid key botToken');
     assert.equal(result.includes('bad-test'), false);
   });
 
-  it('Given any refusal, When read, Then it never contains the secret', () => {
+  it('Given slack without an allowList, When loaded, Then the refusal names the key and never contains the secret', () => {
     // Arrange
     const sut = refusal;
-    const { allowList, ...rest } = FIXTURES.slack;
+    const { allowList, ...rest } = SLACK;
 
     // Act
     const result = sut(write(rest), 'slack');
 
     // Assert
+    assert.equal(result, 'config refused: missing or invalid key allowList');
     assert.equal(result.includes('xoxb-test'), false);
   });
 
-  it('Given canned with an empty allowList, When loaded, Then it is refused', () => {
+  it('Given slack with an empty allowList, When loaded, Then it is refused', () => {
     // Arrange
     const sut = refusal;
 
     // Act
-    const result = sut(write({ allowList: [] }), 'canned');
+    const result = sut(write({ ...SLACK, allowList: [] }), 'slack');
 
     // Assert
-    assert.match(result, /allowList/);
+    assert.equal(result, 'config refused: missing or invalid key allowList');
   });
 
   it('Given slack with no or empty projects, When loaded, Then it loads', () => {
     // Arrange
     const sut = refusal;
-    const { projects, ...rest } = FIXTURES.slack;
+    const { projects, ...rest } = SLACK;
 
     // Act
     const result = [rest, { ...rest, projects: {} }].map((config) => sut(write(config), 'slack'));
@@ -177,39 +188,34 @@ describe('loadConfig', () => {
     const sut = refusal;
 
     // Act
-    const result = sut(write({ ...FIXTURES.slack, projects: { craft: '' } }), 'slack');
+    const result = sut(write({ ...SLACK, projects: { craft: '' } }), 'slack');
 
     // Assert
-    assert.match(result, /projects/);
+    assert.equal(result, 'config refused: missing or invalid key projects');
   });
 
-  it('Given a missing file, When loaded, Then it is refused', () => {
+  it('Given a missing file, When loaded, Then it is refused as unreadable', () => {
     // Arrange
     const sut = refusal;
 
     // Act
-    const result = sut('/nonexistent/secrets.json', 'slack');
+    const result = sut(join(newRoot(), 'conf', 'secrets.json'), 'slack');
 
     // Assert
-    assert.match(result, /^config refused: /);
+    assert.equal(result, 'config refused: unreadable file');
   });
 
   it('Given a .git entry two levels above the config dir, When loaded, Then it is refused as inside a git work tree', () => {
     // Arrange
     const sut = refusal;
-    const root = mkdtempSync(join(tmpdir(), 'cfg-'));
+    const root = newRoot();
     writeFileSync(join(root, '.git'), 'gitdir: x\n');
-    const dir = join(root, 'a', 'conf');
-    mkdirSync(dir, { recursive: true });
-    chmodSync(dir, 0o700);
-    const path = join(dir, 'secrets.json');
-    writeFileSync(path, JSON.stringify(FIXTURES.slack));
-    chmodSync(path, 0o600);
+    const path = writeUnder(join(root, 'a', 'conf'), SLACK);
 
     // Act
     const result = sut(path, 'slack');
 
     // Assert
-    assert.match(result, /inside a git work tree/);
+    assert.equal(result, 'config refused: inside a git work tree');
   });
 });

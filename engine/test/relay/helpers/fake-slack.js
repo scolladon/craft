@@ -77,9 +77,11 @@ export const startFakeSlack = async () => {
   const nextTs = () => `${TS_BASE}.${String(sequence++).padStart(SEQUENCE_PAD, '0')}000`;
 
   let failingHistory = 0;
+  let failingOpens = 0;
 
   const answerOf = (method, form) => {
     if (method === 'auth.test') return { ok: true, user_id: 'U-BOT' };
+    if (method === 'apps.connections.open' && failingOpens-- > 0) return { ok: false, error: 'ratelimited' };
     if (method === 'apps.connections.open') return { ok: true, url: `ws://${LOOPBACK}:${port}/socket` };
     if (method === 'chat.postMessage') return { ok: true, ts: nextTs(), channel: form.channel };
     if (method === 'conversations.create') return { ok: true, channel: { id: `C-${form.name}` } };
@@ -130,12 +132,16 @@ export const startFakeSlack = async () => {
     calls,
     acks,
     sendEnvelope: send,
+    sendText: (text) => socket?.write(frame(OP_TEXT, Buffer.from(text))),
     dropSocket: () => socket?.destroy(),
     seedReplies: (messages) => {
       seeded = messages;
     },
     failHistory: (count) => {
       failingHistory = count;
+    },
+    failConnectionsOpen: (count) => {
+      failingOpens = count;
     },
     close: () =>
       new Promise((resolve) => {

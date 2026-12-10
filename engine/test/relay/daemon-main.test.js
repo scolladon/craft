@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
+import { EventEmitter } from 'node:events';
 import { afterEach, describe, it } from 'node:test';
 import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
-import { MAX_SOCKET_PATH_BYTES, main, oneLine, requestProblem, socketPathProblem } from '../../src/relay/daemon-main.js';
+import { MAX_REQUEST_BYTES, MAX_SOCKET_PATH_BYTES, handle, main, oneLine, requestProblem, socketPathProblem } from '../../src/relay/daemon-main.js';
 
 const question = { question: 'Which?', options: [{ label: 'a' }] };
 const ask = (overrides = {}) => ({ op: 'ask', key: 'k', kind: 'question', body: { questions: [question] }, ...overrides });
@@ -476,5 +477,243 @@ describe('main with injected timers', () => {
     assert.equal(expired, true);
     const log = logOf(layout);
     assert.ok(log.indexOf(' post key=sid:dropped ') < log.indexOf(' orphaned key=sid:dropped'));
+  });
+});
+
+describe('main numeric flags', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const HEARTBEAT = '--heartbeat-s must be a positive number';
+  const DELAY = '--canned-delay-s must be zero or a positive number';
+  const CHOICE = '--canned-choice must be a positive integer';
+  const rows = [
+    ['--heartbeat-s=abc', HEARTBEAT],
+    ['--heartbeat-s=0', HEARTBEAT],
+    ['--heartbeat-s=-1', HEARTBEAT],
+    ['--heartbeat-s=', HEARTBEAT],
+    ['--heartbeat-s=Infinity', HEARTBEAT],
+    ['--canned-delay-s=soon', DELAY],
+    ['--canned-delay-s=-1', DELAY],
+    ['--canned-delay-s= ', DELAY],
+    ['--canned-choice=0', CHOICE],
+    ['--canned-choice=1.5', CHOICE],
+    ['--canned-choice=first', CHOICE],
+  ];
+  for (const [flag, reason] of rows) {
+    it(`Given the flag ${JSON.stringify(flag)}, When the daemon starts, Then it refuses naming the flag and creates no socket dir`, async () => {
+      // Arrange
+      const layout = env.layout();
+      const sut = env.start;
+      // Act
+      const { result, stderr } = await sut(env.argvOf(layout, ['--adapter', 'canned', flag]));
+      // Assert
+      assert.equal(result.code, 1);
+      assert.equal(stderr, `${REFUSED}${reason}\n`);
+      assert.equal(existsSync(layout.sockDir), false);
+    });
+  }
+});
+
+const PICK = { question: 'Pick?', options: ['A', 'B'], multiSelect: false };
+const pickAsk = (key, extra = {}) => ({ op: 'ask', key, kind: 'question', body: { questions: [PICK] }, ...extra });
+
+describe('main with the canned adapter', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const cannedNow = (layout, extra = []) => env.argvOf(layout, ['--adapter', 'canned', '--canned-delay-s', '0', ...extra]);
+
+  it('Given choice 2, When an ask arrives, Then the client gets the second option from the canned author', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedNow(layout, ['--canned-choice', '2']));
+    const sut = sendLine;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), pickAsk('sid:choice'));
+    // Assert
+    assert.deepEqual(result, { ok: true, answers: { 'Pick?': 'B' }, authors: { 'Pick?': 'canned' } });
+  });
+
+  it('Given a script naming the question, When an ask arrives, Then the scripted value wins over the choice', async () => {
+    // Arrange
+    const layout = env.layout();
+    const script = join(layout.dir, 'script.json');
+    writeFileSync(script, JSON.stringify({ 'Pick?': 'A' }));
+    await env.start(cannedNow(layout, ['--canned-choice', '2', '--canned-script', script]));
+    const sut = sendLine;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), pickAsk('sid:script'));
+    // Assert
+    assert.deepEqual(result.answers, { 'Pick?': 'A' });
+  });
+
+  it('Given a chat config path beside the canned adapter, When an ask arrives, Then the dry run answers and the config is never read', async () => {
+    // Arrange
+    const layout = env.layout();
+    const { result: daemon, stderr } = await env.start(cannedNow(layout, ['--config', join(layout.dir, 'absent.json')]));
+    const sut = sendLine;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), pickAsk('sid:config'));
+    // Assert
+    assert.equal(daemon.code, 0, stderr);
+    assert.deepEqual(result.answers, { 'Pick?': 'A' });
+  });
+});
+
+const sendRaw = (socketPath, chunks) =>
+  new Promise((resolve) => {
+    const client = connect(socketPath);
+    let reply = '';
+    client.setEncoding('utf8');
+    // The daemon may drop the connection while this side still writes: the reply read so far is the result.
+    client.on('error', () => client.destroy());
+    // The daemon keeps an answered connection open: one full line is the reply.
+    client.on('data', (chunk) => {
+      reply += chunk;
+      if (reply.includes('\n')) client.destroy();
+    });
+    client.on('close', () => resolve(reply));
+    const writeNext = ([chunk, ...rest]) => {
+      if (chunk === undefined || client.destroyed) return;
+      client.write(chunk, () => setTimeout(() => writeNext(rest), POLL_STEP_MS));
+    };
+    writeNext(chunks);
+  });
+
+const answering = (posts = []) =>
+  fakeAdapter({
+    post: async (lane) => {
+      posts.push(lane.id);
+      return { id: `p${posts.length}`, laneId: lane.id, at: new Date().toISOString() };
+    },
+    candidates: async function* () {
+      yield { questionIndex: 0, value: 'A', authorId: 'canned', authorName: 'ann', at: new Date().toISOString() };
+    },
+  });
+
+describe('main serving', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const cannedArgs = (layout) => env.argvOf(layout, ['--adapter', 'canned']);
+
+  it('Given an ask naming lane b in its fields on the socket of lane a, When it is answered, Then the post went to lane a and the client gets the answer', async () => {
+    // Arrange
+    const layout = env.layout('a proj one\nb proj two');
+    const posts = [];
+    await env.start(cannedArgs(layout), { createAdapter: answering(posts).create });
+    const sut = sendLine;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), pickAsk('sid:forged', { lane: 'b', channel: 'b' }));
+    // Assert
+    assert.deepEqual(result, { ok: true, answers: { 'Pick?': 'A' }, authors: { 'Pick?': 'ann' } });
+    assert.deepEqual(posts, ['a']);
+  });
+
+  it('Given a request written in two chunks, When the newline arrives in the second, Then the whole line is served', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedArgs(layout), { createAdapter: answering().create });
+    const line = `${JSON.stringify(pickAsk('sid:two-chunks'))}\n`;
+    const half = Math.floor(line.length / 2);
+    const sut = sendRaw;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), [line.slice(0, half), line.slice(half)]);
+    // Assert
+    assert.deepEqual(JSON.parse(result).answers, { 'Pick?': 'A' });
+  });
+
+  it('Given a first line one byte over the request bound, When it arrives, Then the client gets request too large and the connection is closed', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    const sut = sendRaw;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), ['x'.repeat(MAX_REQUEST_BYTES + 1)]);
+    // Assert
+    assert.deepEqual(JSON.parse(result), { ok: false, reason: 'request too large' });
+    assert.match(logOf(layout), / refused-request reason=request too large\n/);
+  });
+
+  it('Given a first line exactly at the request bound, When it arrives, Then it is read as a line, not refused as too large', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    const sut = sendRaw;
+    // Act
+    const result = await sut(join(layout.sockDir, 'a.sock'), [`${'x'.repeat(MAX_REQUEST_BYTES)}\n`]);
+    // Assert
+    assert.deepEqual(JSON.parse(result), { ok: false, reason: 'not JSON' });
+  });
+
+  it('Given a client still waiting for its answer, When close is called, Then close resolves and the client sees its connection closed', async () => {
+    // Arrange
+    const layout = env.layout();
+    const { result: daemon } = await env.start(cannedArgs(layout), { createAdapter: fakeAdapter().create });
+    const sut = daemon.close;
+    const client = connect(join(layout.sockDir, 'a.sock'));
+    const clientClosed = new Promise((resolve) => client.on('close', () => resolve('client closed')));
+    client.write(`${JSON.stringify(questionAsk('sid:waiting'))}\n`);
+    await waitFor(() => existsSync(join(layout.state, 'relay.log')) && logOf(layout).includes(' post key=sid:waiting '));
+    const deadline = new Promise((resolve) => setTimeout(() => resolve('still pending'), POLL_DEADLINE_MS).unref());
+    // Act
+    const result = await Promise.race([sut().then(() => 'closed'), deadline]);
+    // Assert
+    assert.equal(result, 'closed');
+    assert.equal(await Promise.race([clientClosed, deadline]), 'client closed');
+  });
+});
+
+describe('handle', () => {
+  const fakeSocket = () => Object.assign(new EventEmitter(), { destroyed: false, setEncoding() {}, resume() {}, end() {}, write() {}, destroySoon() {} });
+  const contextWith = (relay) => {
+    const lines = [];
+    return { lines, context: { relay, lane: { id: 'a' }, log: (line) => lines.push(line), sockets: new Set() } };
+  };
+
+  it('Given a connection that errors, When the error is emitted, Then it is logged with its lane and nothing throws', () => {
+    // Arrange
+    const { lines, context } = contextWith({});
+    const socket = fakeSocket();
+    const sut = handle(context);
+    sut(socket);
+    // Act
+    socket.emit('error', new Error('reset by peer'));
+    // Assert
+    assert.deepEqual(lines, ['socket-error lane=a error=reset by peer']);
+  });
+
+  it('Given a waiter whose socket was destroyed before its answer, When the answer is delivered, Then it is logged undelivered and nothing is written', async () => {
+    // Arrange
+    const socket = fakeSocket();
+    const written = [];
+    socket.write = (text) => written.push(text);
+    const relay = {
+      ask: async (lane, request, waiter) => {
+        socket.destroyed = true;
+        waiter.deliver({ ok: true, answers: {} });
+      },
+    };
+    const { lines, context } = contextWith(relay);
+    const sut = handle(context);
+    sut(socket);
+    // Act
+    socket.emit('data', `${JSON.stringify(pickAsk('sid:gone'))}\n`);
+    await new Promise((resolve) => setImmediate(resolve));
+    // Assert
+    assert.deepEqual(lines, ['undelivered key=sid:gone (waiter gone; decision dropped)']);
+    assert.deepEqual(written, []);
+  });
+
+  it('Given an open connection, When it closes, Then it is no longer tracked for the daemon to drop', () => {
+    // Arrange
+    const { context } = contextWith({});
+    const socket = fakeSocket();
+    const sut = handle(context);
+    sut(socket);
+    const whileOpen = context.sockets.has(socket);
+    // Act
+    socket.emit('close');
+    // Assert
+    assert.equal(whileOpen, true);
+    assert.equal(context.sockets.size, 0);
   });
 });

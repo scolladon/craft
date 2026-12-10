@@ -169,6 +169,56 @@ describe('slack adapter', () => {
     assert.ok(logs.some((line) => line.startsWith('slack reconnect reason=')));
   });
 
+  const logLines = (prefix) => logs.filter((line) => line.startsWith(prefix));
+
+  it('Given a frame that is not JSON, When it arrives, Then it is logged as unreadable and a later reply is still yielded', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+
+    // Act
+    fake.sendText('not json');
+    fake.sendEnvelope(replyEnvelope('env-after', postRef.rootTs, '1700000600.000100', 'U-1', 'still here'));
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'still here');
+    assert.equal(logLines('slack envelope unreadable error=').length, 1);
+  });
+
+  it('Given an interactive envelope with no container, When it arrives, Then it is acked, logged as unreadable and a later reply is still yielded', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+    const odd = { type: 'interactive', envelope_id: 'env-odd', payload: { actions: [{ action_id: 'q0.opt1', value: 'B', action_ts: '1700000500.000100' }], user: { id: 'U-1' } } };
+
+    // Act
+    fake.sendEnvelope(odd);
+    fake.sendEnvelope(replyEnvelope('env-after', postRef.rootTs, '1700000600.000100', 'U-1', 'still here'));
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'still here');
+    assert.equal(logLines('slack envelope unreadable error=').length, 1);
+    await waitFor(() => fake.acks.length === 2);
+    assert.deepEqual(fake.acks.map((ack) => ack.envelope_id), ['env-odd', 'env-after']);
+  });
+
+  it('Given a thread reply on a thread no ask listens to, When it arrives, Then it is logged as ignored with its author', async () => {
+    // Arrange
+    const envelope = replyEnvelope('env-nobody', '1700000999.000000', '1700000999.000100', 'U-1');
+
+    // Act: the socket may still be connecting, so the envelope is offered until one is acked.
+    await waitFor(() => {
+      fake.sendEnvelope(envelope);
+      return fake.acks.length > 0;
+    });
+    await waitFor(() => logLines('slack text ignored').length > 0);
+
+    // Assert
+    assert.equal(logLines('slack text ignored')[0], 'slack text ignored author=U-1 (no ask)');
+  });
+
   it('Given a settled ask, When settled, Then chat.update rewrites the ask message with who answered what', async () => {
     // Arrange
     const postRef = await sut.post(LANE, ASK);
@@ -408,6 +458,69 @@ describe('slack adapter', () => {
 
     // Assert
     await waitFor(() => callsOf(fake, 'chat.postMessage').some((call) => call.form.text === 'already answered by <@U-1>'));
+  });
+});
+
+describe('slack adapter reconnection backoff', () => {
+  const MAX_DELAY_MS = 40;
+  let fake;
+  let logs;
+  let sut;
+
+  beforeEach(async () => {
+    fake = await startFakeSlack();
+    logs = [];
+    sut = createSlackAdapter({ config: CONFIG, lanes: LANES, log: (line) => logs.push(line), apiBase: fake.apiBase, reconnectDelayMs: 10, maxReconnectDelayMs: MAX_DELAY_MS });
+    await sut.start();
+  });
+
+  afterEach(async () => {
+    await sut.stop();
+    await fake.close();
+  });
+
+  const logLines = (prefix) => logs.filter((line) => line.startsWith(prefix));
+  const subscribe = async (postRef) => {
+    const stream = sut.candidates(postRef, postRef.at);
+    const first = stream.next();
+    await waitFor(() => callsOf(fake, 'conversations.replies').length > 0);
+    return { stream, first };
+  };
+
+
+  it('Given a reconnection that fails three times, When the socket drops, Then each retry waits twice as long up to the cap and a reply posted meanwhile is still yielded', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+    fake.seedReplies([{ ts: '1700000800.000100', user: 'U-1', text: 'after the outage', thread_ts: postRef.rootTs }]);
+    fake.failConnectionsOpen(3);
+
+    // Act
+    fake.dropSocket();
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'after the outage');
+    assert.deepEqual(logLines('slack reconnect reason='), ['slack reconnect reason=close retry-in-ms=10']);
+    assert.deepEqual(logLines('slack reconnect failed ').map((line) => line.split('retry-in-ms=')[1]), ['20', '40', '40']);
+  });
+
+  it('Given a connection recovered after a failed retry, When the socket drops again, Then the first retry waits the base delay again', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    await subscribe(postRef);
+    const catchUps = () => callsOf(fake, 'conversations.replies').length;
+    const beforeOutage = catchUps();
+    fake.failConnectionsOpen(1);
+    fake.dropSocket();
+    await waitFor(() => catchUps() > beforeOutage);
+
+    // Act
+    fake.dropSocket();
+    await waitFor(() => logLines('slack reconnect reason=').length === 2);
+
+    // Assert
+    assert.equal(logLines('slack reconnect reason=')[1], 'slack reconnect reason=close retry-in-ms=10');
   });
 });
 

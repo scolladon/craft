@@ -4,13 +4,13 @@
 
 import { createSubscribers } from './routing.js';
 import { createChannels, createOnce, slackFailure } from './slack-channels.js';
-import { parseSlackEnvelope, renderSlackAsk, renderSlackRoot, renderSlackSettled } from './slack-wire.js';
+import { isoOfTs, parseSlackEnvelope, renderSlackAsk, renderSlackRoot, renderSlackSettled } from './slack-wire.js';
 
 const DEFAULT_API_BASE = 'https://slack.com/api';
 const DEFAULT_RECONNECT_MS = 5000;
+const MAX_RECONNECT_MS = 300000;
+const BACKOFF_FACTOR = 2;
 const MS_PER_S = 1000;
-
-const iso = (ts) => new Date(Number(ts) * MS_PER_S).toISOString();
 
 export const createSlackAdapter = ({
   config,
@@ -20,6 +20,7 @@ export const createSlackAdapter = ({
   fetchImpl = fetch,
   WebSocketImpl = globalThis.WebSocket,
   reconnectDelayMs = DEFAULT_RECONNECT_MS,
+  maxReconnectDelayMs = MAX_RECONNECT_MS,
   now = Date.now,
 }) => {
   const threads = createOnce();
@@ -27,6 +28,7 @@ export const createSlackAdapter = ({
   let socket;
   let stopped = false;
   let timer;
+  let retryDelayMs = reconnectDelayMs;
 
   const call = async (method, fields, token = config.botToken) => {
     const response = await fetchImpl(`${apiBase}/${method}`, {
@@ -79,17 +81,31 @@ export const createSlackAdapter = ({
 
   const resumeSubscribers = () => {
     for (const subscriber of subscribers.open()) {
-      catchUpSafely(subscriber, iso(subscriber.lastId));
+      catchUpSafely(subscriber, isoOfTs(subscriber.lastId));
     }
   };
 
-  const onMessage = (ws) => (event) => {
-    const envelope = JSON.parse(event.data);
-    const parsed = parseSlackEnvelope(envelope, botId);
+  const onHello = () => {
+    retryDelayMs = reconnectDelayMs;
+    resumeSubscribers();
+  };
+
+  // Acked before it is read: an envelope this adapter cannot parse must not be sent again.
+  const onEnvelope = (ws, envelope) => {
     if (envelope.envelope_id) ws.send(JSON.stringify({ envelope_id: envelope.envelope_id }));
+    const parsed = parseSlackEnvelope(envelope, botId);
     if (parsed.kind === 'candidate') dispatch(parsed);
-    if (parsed.kind === 'hello') resumeSubscribers();
+    if (parsed.kind === 'hello') onHello();
     if (parsed.kind === 'disconnect') reconnect(ws, 'disconnect');
+  };
+
+  // One frame the adapter cannot read is logged and dropped: it must not end the daemon.
+  const onMessage = (ws) => (event) => {
+    try {
+      onEnvelope(ws, JSON.parse(event.data));
+    } catch (error) {
+      log(`slack envelope unreadable error=${error.message}`);
+    }
   };
 
   const open = async () => {
@@ -100,12 +116,18 @@ export const createSlackAdapter = ({
     ws.onclose = () => reconnect(ws, 'close');
   };
 
+  // Each attempt doubles the next wait up to the cap, so an outage is not polled at a fixed rate; a hello resets it.
+  const scheduleRetry = () => {
+    timer = setTimeout(retryOpen, retryDelayMs);
+    retryDelayMs = Math.min(retryDelayMs * BACKOFF_FACTOR, maxReconnectDelayMs);
+  };
+
   const retryOpen = async () => {
     try {
       await open();
     } catch (error) {
-      log(`slack reconnect failed error=${error.message}`);
-      timer = setTimeout(retryOpen, reconnectDelayMs);
+      log(`slack reconnect failed error=${error.message} retry-in-ms=${retryDelayMs}`);
+      scheduleRetry();
     }
   };
 
@@ -113,9 +135,9 @@ export const createSlackAdapter = ({
   const reconnect = (ws, reason) => {
     if (stopped || ws !== socket) return;
     socket = undefined;
-    log(`slack reconnect reason=${reason}`);
+    log(`slack reconnect reason=${reason} retry-in-ms=${retryDelayMs}`);
     ws.close();
-    timer = setTimeout(retryOpen, reconnectDelayMs);
+    scheduleRetry();
   };
 
   const catchUp = async (subscriber, since) => {
@@ -132,7 +154,6 @@ export const createSlackAdapter = ({
   };
 
   return {
-    name: 'slack',
     get botId() {
       return botId;
     },
@@ -155,7 +176,7 @@ export const createSlackAdapter = ({
     },
     notice,
     candidates: async function* (postRef, since) {
-      const subscriber = subscribers.add(postRef, Number(postRef.ts), since);
+      const subscriber = subscribers.add(postRef, Number(postRef.ts));
       try {
         await catchUpSafely(subscriber, since);
         while (!stopped && !subscriber.ended) {
@@ -170,7 +191,7 @@ export const createSlackAdapter = ({
       const { channel, rootTs } = await threadOf(lane);
       const { text, blocks } = renderSlackAsk(lane, ask);
       const { ts } = await call('chat.postMessage', { channel, thread_ts: rootTs, text, blocks: JSON.stringify(blocks) });
-      return { laneId: lane.id, channel, rootTs, ts, at: iso(ts), kind: ask.kind, body: ask.body };
+      return { laneId: lane.id, channel, rootTs, ts, at: isoOfTs(ts), kind: ask.kind, body: ask.body };
     },
   };
 };

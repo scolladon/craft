@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { createCannedAdapter } from './adapters/canned.js';
 import { createSlackAdapter } from './adapters/slack.js';
 import { loadConfig } from './config.js';
+import { isObject, parseJson } from './json.js';
 import { parseLaneTable } from './lanes.js';
 import { HEARTBEAT_S, createRelay } from './relay.js';
 
@@ -16,8 +17,6 @@ const CONTROL_CHARACTER = /[\p{Cc}\u{2028}\u{2029}]/u;
 export const oneLine = (text) => text.replace(new RegExp(CONTROL_CHARACTER, 'gu'), ' ');
 
 const isNonEmptyString = (value) => typeof value === 'string' && value !== '';
-
-const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isValidQuestion = (question) =>
   isObject(question) && typeof question.question === 'string' && Array.isArray(question.options) && question.options.length > 0;
@@ -39,22 +38,34 @@ export const requestProblem = (request) => {
   return bodyProblem(request);
 };
 
+const SLACK = 'slack';
+const CANNED = 'canned';
+const DEFAULT_CANNED_DELAY_S = 60;
+const DEFAULT_CANNED_CHOICE = 1;
+
 const OPTIONS = {
-  adapter: { type: 'string', default: 'slack' },
+  adapter: { type: 'string', default: SLACK },
   lanes: { type: 'string' },
   'sock-dir': { type: 'string' },
   state: { type: 'string' },
   config: { type: 'string' },
   'heartbeat-s': { type: 'string', default: String(HEARTBEAT_S) },
-  'canned-delay-s': { type: 'string', default: '60' },
-  'canned-choice': { type: 'string', default: '1' },
+  'canned-delay-s': { type: 'string', default: String(DEFAULT_CANNED_DELAY_S) },
+  'canned-choice': { type: 'string', default: String(DEFAULT_CANNED_CHOICE) },
   'canned-script': { type: 'string' },
 };
 
+// A flag that is not the number it must be would reach a timer or an option index as NaN.
+const NUMERIC_FLAGS = Object.freeze({
+  'heartbeat-s': { accepts: (seconds) => seconds > 0, wanted: 'a positive number' },
+  'canned-delay-s': { accepts: (seconds) => seconds >= 0, wanted: 'zero or a positive number' },
+  'canned-choice': { accepts: (index) => Number.isInteger(index) && index > 0, wanted: 'a positive integer' },
+});
+
 export const MAX_SOCKET_PATH_BYTES = 104;
+export const MAX_REQUEST_BYTES = 1024 * 1024;
 const OWNER_ONLY_DIR = 0o700;
 const OWNER_ONLY_FILE = 0o600;
-const CANNED = 'canned';
 
 export const socketPathProblem = (sockDir, lanes) => {
   for (const lane of lanes.values()) {
@@ -64,18 +75,27 @@ export const socketPathProblem = (sockDir, lanes) => {
   return null;
 };
 
+const numericFlag = (values, name) => {
+  const { accepts, wanted } = NUMERIC_FLAGS[name];
+  const number = values[name].trim() === '' ? Number.NaN : Number(values[name]);
+  if (!Number.isFinite(number) || !accepts(number)) throw new Error(`--${name} must be ${wanted}`);
+  return number;
+};
+
 const parseOptions = (argv) => {
   const { values } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: false });
   if (!values.lanes || !values['sock-dir'] || !values.state) {
     throw new Error('--lanes, --sock-dir and --state are required');
   }
-  return values;
+  const numbers = Object.fromEntries(Object.keys(NUMERIC_FLAGS).map((name) => [name, numericFlag(values, name)]));
+  return { ...values, ...numbers };
 };
 
+// The canned adapter answers by itself and reads no chat config, so a dry run never loads a token.
 const readAuthority = (args) => {
-  if (args.config) return loadConfig(args.config, args.adapter);
-  if (args.adapter !== CANNED) throw new Error(`adapter ${args.adapter} requires --config`);
-  return { allowList: [CANNED] };
+  if (args.adapter === CANNED) return { allowList: [CANNED] };
+  if (!args.config) throw new Error(`adapter ${args.adapter} requires --config`);
+  return loadConfig(args.config, args.adapter);
 };
 
 const readStartInputs = (argv) => {
@@ -97,11 +117,11 @@ const createLog = (state, now = Date.now) => (line) =>
 
 // Only slack and canned reach this point: readAuthority has already refused every other name.
 const defaultCreateAdapter = (name, { config, lanes, log, args }) => {
-  if (name === 'slack') return createSlackAdapter({ config, lanes, log });
+  if (name === SLACK) return createSlackAdapter({ config, lanes, log });
   const scriptPath = args['canned-script'];
   return createCannedAdapter({
-    delayS: Number(args['canned-delay-s']),
-    choice: Number(args['canned-choice']),
+    delayS: args['canned-delay-s'],
+    choice: args['canned-choice'],
     script: scriptPath ? JSON.parse(readFileSync(scriptPath, 'utf8')) : {},
   });
 };
@@ -125,21 +145,13 @@ const socketWaiter = (socket, request, log) => ({
   onClose: (listener) => (socket.destroyed ? listener() : socket.on('close', listener)),
 });
 
-const parseRequest = (line) => {
-  try {
-    return JSON.parse(line);
-  } catch {
-    return undefined;
-  }
-};
-
 const refuseRequest = (socket, reason, log) => {
   log(`refused-request reason=${reason}`);
   socket.end(`${JSON.stringify({ ok: false, reason })}\n`);
 };
 
 const serve = async ({ relay, lane, log }, socket, line) => {
-  const request = parseRequest(line);
+  const request = parseJson(line);
   const problem = request === undefined ? 'not JSON' : requestProblem(request);
   if (problem) return refuseRequest(socket, problem, log);
   try {
@@ -149,18 +161,33 @@ const serve = async ({ relay, lane, log }, socket, line) => {
   }
 };
 
+// Collects the first line only, and only up to the bound: null says the bound was passed.
+const firstLineReader = (onLine) => {
+  const parts = [];
+  let bytes = 0;
+  return (chunk) => {
+    const end = chunk.indexOf('\n');
+    const part = end < 0 ? chunk : chunk.slice(0, end);
+    parts.push(part);
+    bytes += Buffer.byteLength(part);
+    if (bytes > MAX_REQUEST_BYTES) return onLine(null);
+    if (end >= 0) onLine(parts.join(''));
+  };
+};
+
 // One request per connection: whatever a client writes after its first line is never read.
-const handle = (context) => (socket) => {
-  let buffer = '';
-  const onData = (chunk) => {
-    buffer += chunk;
-    if (!buffer.includes('\n')) return;
+export const handle = (context) => (socket) => {
+  const onData = firstLineReader((line) => {
     socket.off('data', onData);
     socket.resume();
-    serve(context, socket, buffer.slice(0, buffer.indexOf('\n')));
-  };
+    if (line !== null) return serve(context, socket, line);
+    refuseRequest(socket, 'request too large', context.log);
+    socket.destroySoon();
+  });
+  context.sockets.add(socket);
   socket.setEncoding('utf8');
   socket.on('data', onData);
+  socket.on('close', () => context.sockets.delete(socket));
   socket.on('error', (error) => context.log(`socket-error lane=${context.lane.id} error=${error.message}`));
 };
 
@@ -183,8 +210,9 @@ const listenOn = (context, sockDir) =>
 
 const closeServer = (server) => new Promise((resolve) => (server.listening ? server.close(() => resolve()) : resolve()));
 
-const listenAll = async (relay, { lanes }, sockDir, log) => {
-  const settled = await Promise.allSettled([...lanes.values()].map((lane) => listenOn({ relay, lane, log }, sockDir)));
+const listenAll = async (shared, { lanes, args }) => {
+  const listening = [...lanes.values()].map((lane) => listenOn({ ...shared, lane }, args['sock-dir']));
+  const settled = await Promise.allSettled(listening);
   const servers = settled.filter((outcome) => outcome.status === 'fulfilled').map((outcome) => outcome.value);
   const failure = settled.find((outcome) => outcome.status === 'rejected');
   if (!failure) return servers;
@@ -192,9 +220,9 @@ const listenAll = async (relay, { lanes }, sockDir, log) => {
   throw failure.reason;
 };
 
-const listenOrStopAdapter = async (relay, inputs, adapter, log) => {
+const listenOrStopAdapter = async (shared, inputs, adapter) => {
   try {
-    return await listenAll(relay, inputs, inputs.args['sock-dir'], log);
+    return await listenAll(shared, inputs);
   } catch (error) {
     await adapter.stop?.();
     throw error;
@@ -204,11 +232,15 @@ const listenOrStopAdapter = async (relay, inputs, adapter, log) => {
 const serveLanes = async (inputs, adapter, io, log) => {
   const { args, lanes, authority } = inputs;
   const relay = createRelay({ adapter, authority, log, now: io.now, timers: io.timers });
-  const servers = await listenOrStopAdapter(relay, inputs, adapter, log);
-  const stopHeartbeat = relay.startHeartbeat(Number(args['heartbeat-s']));
+  const sockets = new Set();
+  const servers = await listenOrStopAdapter({ relay, log, sockets }, inputs, adapter);
+  const stopHeartbeat = relay.startHeartbeat(args['heartbeat-s']);
   log(`listening adapter=${args.adapter} lanes=${lanes.size} sock-dir=${args['sock-dir']} pid=${process.pid}`);
+  // A waiting hook holds its connection for up to a day: closing drops those first, or the servers never close.
   return async () => {
     stopHeartbeat();
+    relay.close();
+    for (const socket of sockets) socket.destroy();
     await Promise.all(servers.map(closeServer));
     await adapter.stop?.();
   };

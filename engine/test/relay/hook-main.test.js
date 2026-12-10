@@ -281,13 +281,46 @@ describe('runHook', () => {
     const sut = run(JSON.stringify(payload), { RELAY_SOCKET: path });
 
     // Act
-    await sut.done;
+    const result = await within(sut.done);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     // Assert
+    assert.equal(result, 'resolved');
     assert.equal(connections, 0);
     assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, '');
+  });
+
+  it('Given stdin holding the JSON value null, When the hook runs, Then it prints nothing and the reason on stderr', async () => {
+    // Arrange
+    const sut = run('null', { RELAY_SOCKET: join(dir, 'x.sock') });
+
+    // Act
+    const result = await within(sut.done);
+
+    // Assert
+    assert.equal(result, 'resolved');
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, 'relay-hook: unparseable stdin; falling back to the session prompt\n');
+  });
+
+  it('Given a reply whose two-byte character is split across chunks, When the hook runs, Then the answer keeps the character', async () => {
+    // Arrange
+    const line = Buffer.from(`${JSON.stringify({ ok: true, answers: { 'Pick one?': 'caf\u00e9' } })}\n`);
+    const cut = line.indexOf(0xc3) + 1;
+    const sut = await askWith('split.sock', (socket) => {
+      socket.once('data', () => {
+        socket.write(line.subarray(0, cut));
+        setTimeout(() => socket.write(line.subarray(cut)), 50);
+      });
+    });
+
+    // Act
+    const result = await within(sut.done);
+
+    // Assert
+    assert.equal(result, 'resolved');
+    assert.equal(JSON.parse(sut.stdout.out).hookSpecificOutput.updatedInput.answers['Pick one?'], 'caf\u00e9');
   });
 
   it('Given a payload for another tool, When the hook runs, Then nothing is printed', async () => {

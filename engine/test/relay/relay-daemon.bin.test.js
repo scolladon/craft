@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 
 const DAEMON = fileURLToPath(new URL('../../bin/relay-daemon.js', import.meta.url));
 const CANNED_DELAY_S = 1;
-const RESOLVE_MARGIN_MS = 1500;
 const SOCKET_DEADLINE_MS = 15000;
 const REPLY_DEADLINE_MS = 15000;
 
@@ -69,10 +68,21 @@ const sendAndDrop = (socketPath, request) =>
     });
   });
 
+// A daemon that dies or never replies fails the test instead of hanging the file.
 const sendAndAwait = (socketPath, request) =>
-  new Promise((resolve) => {
+  new Promise((resolve, reject) => {
     const socket = connect(socketPath, () => socket.write(`${JSON.stringify(request)}\n`));
+    const deadline = setTimeout(() => {
+      socket.destroy();
+      reject(new Error(`no reply on ${socketPath} within ${REPLY_DEADLINE_MS} ms`));
+    }, REPLY_DEADLINE_MS);
+    deadline.unref();
+    socket.on('error', (error) => {
+      clearTimeout(deadline);
+      reject(error);
+    });
     socket.on('data', (chunk) => {
+      clearTimeout(deadline);
       socket.end();
       resolve(JSON.parse(String(chunk)));
     });
@@ -95,21 +105,21 @@ const runRefused = async (dir, extraArgs, env = process.env) => {
 };
 
 describe('relay daemon config', () => {
-  it('Given a 0644 config, When the daemon starts with --config, Then it exits non-zero with relay: refused to start on stderr and opens no lane socket', async () => {
+  it('Given a 0644 config, When the slack daemon starts with --config, Then it exits non-zero naming the file mode on stderr and opens no lane socket', async () => {
     // Arrange
     const sut = runRefused;
     const dir = mkdtempSync('/tmp/r-');
     const config = join(dir, 'secrets.json');
     try {
-      writeFileSync(config, JSON.stringify({ allowList: ['u1'] }));
+      writeFileSync(config, JSON.stringify({ appToken: 'xapp-test', botToken: 'xoxb-test', allowList: ['U1'] }));
       chmodSync(config, 0o644);
 
       // Act
-      const result = await sut(dir, ['--adapter', 'canned', '--config', config]);
+      const result = await sut(dir, ['--adapter', 'slack', '--config', config]);
 
       // Assert
       assert.equal(result.code, 1);
-      assert.match(result.stderr, /relay: refused to start/);
+      assert.match(result.stderr, /relay: refused to start: config refused: group\/other-accessible file/);
       assert.equal(existsSync(join(dir, 'sock', 'a.sock')), false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -180,7 +190,7 @@ describe('relay daemon', () => {
     // Arrange
     const sut = socketPath;
     await sendAndDrop(sut, sameAsk);
-    await wait(CANNED_DELAY_S * 1000 + RESOLVE_MARGIN_MS);
+    await untilLogged(dir, / settled-undelivered key=sid:same-action /);
 
     // Act
     const reply = await sendAndAwait(sut, sameAsk);
@@ -250,7 +260,7 @@ describe('relay daemon request handling', () => {
       // Act
       const notJson = await sendRawAndAwait(join(dir, 'sock', 'b.sock'), '{not json\n');
       const noKind = await sendRawAndAwait(join(dir, 'sock', 'b.sock'), `${JSON.stringify({ op: 'ask', key: 'x' })}\n`);
-      const result = await Promise.race([pendingAnswer, wait(REPLY_DEADLINE_MS).then(() => 'timeout')]);
+      const result = await Promise.race([pendingAnswer, wait(REPLY_DEADLINE_MS, 'timeout', { ref: false })]);
 
       // Assert
       const log = readFileSync(join(dir, 'state', 'relay.log'), 'utf8');
@@ -285,7 +295,7 @@ describe('relay daemon request handling', () => {
           resolve();
         });
       });
-      const result = await Promise.race([sendAndAwait(socketPath, questionAsk), wait(REPLY_DEADLINE_MS).then(() => 'timeout')]);
+      const result = await Promise.race([sendAndAwait(socketPath, questionAsk), wait(REPLY_DEADLINE_MS, 'timeout', { ref: false })]);
 
       // Assert
       const log = readFileSync(join(dir, 'state', 'relay.log'), 'utf8');
@@ -307,7 +317,7 @@ describe('relay daemon request handling', () => {
 
       // Act
       for (let client = 0; client < 50; client++) await sendAndDrop(socketPath, { op: 'nope' });
-      const result = await Promise.race([sendAndAwait(socketPath, questionAsk), wait(REPLY_DEADLINE_MS).then(() => 'timeout')]);
+      const result = await Promise.race([sendAndAwait(socketPath, questionAsk), wait(REPLY_DEADLINE_MS, 'timeout', { ref: false })]);
 
       // Assert
       assert.deepEqual(result.answers, { 'Pick?': 'A' });
@@ -320,13 +330,13 @@ describe('relay daemon request handling', () => {
 });
 
 describe('relay daemon start', () => {
-  it('Given a heartbeat of 1 s, When the daemon runs, Then relay.log gets a heartbeat line', async () => {
+  it('Given a short heartbeat, When the daemon runs, Then relay.log gets a heartbeat line', async () => {
     // Arrange
     const dir = mkdtempSync('/tmp/r-');
     let sut;
     try {
       // Act
-      sut = await startDaemon(dir, ['a craft task'], ['--heartbeat-s', '1']);
+      sut = await startDaemon(dir, ['a craft task'], ['--heartbeat-s', '0.2']);
 
       // Assert
       await untilLogged(dir, /^\S+Z heartbeat open=0$/m);
@@ -352,7 +362,7 @@ describe('relay daemon shutdown', () => {
 
         // Act
         sut.kill(signal);
-        const result = await Promise.race([exit, wait(REPLY_DEADLINE_MS).then(() => 'timeout')]);
+        const result = await Promise.race([exit, wait(REPLY_DEADLINE_MS, 'timeout', { ref: false })]);
 
         // Assert
         assert.deepEqual(result, { code: 0, sig: null });
