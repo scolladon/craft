@@ -1,0 +1,489 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { createSlackAdapter } from '../../../src/relay/adapters/slack.js';
+import { LATE_ANSWER_WINDOW_S } from '../../../src/relay/adapters/routing.js';
+import { startFakeSlack } from '../helpers/fake-slack.js';
+import { UNROUTABLE_NOTICE } from '../../../src/relay/core.js';
+import { createRelay } from '../../../src/relay/relay.js';
+
+const BOT_TOKEN = 'xoxb-fake-bot-token';
+const APP_TOKEN = 'xapp-fake-app-token';
+const CONFIG = { botToken: BOT_TOKEN, appToken: APP_TOKEN, projects: { craft: 'C1' }, allowList: ['U-1'] };
+const LANE = { id: 'a', project: 'craft', task: 'task one' };
+const LANES = new Map([[LANE.id, LANE]]);
+const ASK = { kind: 'question', body: { questions: [{ question: 'Pick?', multiSelect: false, options: ['A', 'B'] }] } };
+const WAIT_MS = 2000;
+const POLL_MS = 5;
+
+const waitFor = async (predicate) => {
+  const deadline = Date.now() + WAIT_MS;
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error('waitFor timed out');
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+};
+
+const within = (promise) =>
+  Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('no candidate yielded in time')), WAIT_MS))]);
+
+const callsOf = (fake, method) => fake.calls.filter((call) => call.method === method);
+
+describe('slack adapter', () => {
+  let fake;
+  let logs;
+  let sut;
+
+  beforeEach(async () => {
+    fake = await startFakeSlack();
+    logs = [];
+    sut = createSlackAdapter({ config: CONFIG, lanes: LANES, log: (line) => logs.push(line), apiBase: fake.apiBase, reconnectDelayMs: 10 });
+    await sut.start();
+  });
+
+  afterEach(async () => {
+    await sut.stop();
+    await fake.close();
+    for (const line of logs) assert.equal(line.includes(BOT_TOKEN) || line.includes(APP_TOKEN), false);
+  });
+
+  it('Given two asks on one lane, When posted, Then one thread root is created and both asks are thread replies to it, with the bot token, never the app token', async () => {
+    // Act
+    const first = await sut.post(LANE, ASK);
+    const second = await sut.post(LANE, ASK);
+
+    // Assert
+    const posts = callsOf(fake, 'chat.postMessage');
+    assert.equal(posts.length, 3);
+    assert.equal(posts[0].form.thread_ts, undefined);
+    assert.equal(posts[1].form.thread_ts, first.rootTs);
+    assert.equal(posts[2].form.thread_ts, first.rootTs);
+    assert.equal(second.rootTs, first.rootTs);
+    assert.equal(posts[1].form.channel, 'C1');
+    assert.ok(Array.isArray(JSON.parse(posts[1].form.blocks)));
+    for (const post of posts) assert.equal(post.authorization, `Bearer ${BOT_TOKEN}`);
+    assert.equal(callsOf(fake, 'apps.connections.open')[0].authorization, `Bearer ${APP_TOKEN}`);
+    assert.equal(sut.botId, 'U-BOT');
+  });
+
+  const subscribe = async (postRef) => {
+    const stream = sut.candidates(postRef, postRef.at);
+    const first = stream.next();
+    await waitFor(() => callsOf(fake, 'conversations.replies').length > 0);
+    return { stream, first };
+  };
+
+  const buttonEnvelope = (postTs, value = 'B') => ({
+    type: 'interactive',
+    envelope_id: 'env-button',
+    payload: { actions: [{ action_id: 'q0.opt1', value, action_ts: '1700000500.000100' }], container: { message_ts: postTs }, user: { id: 'U-1' } },
+  });
+
+  const replyEnvelope = (envelopeId, rootTs, ts, user, text = 'free text') => ({
+    type: 'events_api',
+    envelope_id: envelopeId,
+    payload: { event: { type: 'message', user, text, ts, thread_ts: rootTs } },
+  });
+
+  it('Given an interactive button envelope for the post, When it arrives, Then the candidate is yielded and the envelope is acked', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+
+    // Act
+    fake.sendEnvelope(buttonEnvelope(postRef.ts));
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.value, 'B');
+    assert.equal(result.value.questionIndex, 0);
+    assert.equal(result.value.authorId, 'U-1');
+    await waitFor(() => fake.acks.length > 0);
+    assert.deepEqual(fake.acks[0], { envelope_id: 'env-button' });
+  });
+
+  it('Given a thread reply from a user, When it arrives, Then a text candidate is yielded', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+
+    // Act
+    fake.sendEnvelope(replyEnvelope('env-reply', postRef.rootTs, '1700000600.000100', 'U-1'));
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'free text');
+    assert.equal(result.value.authorName, '<@U-1>');
+  });
+
+  it('Given a thread reply from the bot, When it arrives, Then nothing is yielded but the envelope is acked', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+
+    // Act
+    fake.sendEnvelope(replyEnvelope('env-bot', postRef.rootTs, '1700000600.000100', 'U-BOT'));
+    fake.sendEnvelope(replyEnvelope('env-user', postRef.rootTs, '1700000700.000100', 'U-1', 'real'));
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'real');
+    await waitFor(() => fake.acks.length === 2);
+    assert.deepEqual(fake.acks.map((ack) => ack.envelope_id), ['env-bot', 'env-user']);
+  });
+
+  it('Given a reply seeded in the thread before the subscription, When candidates starts, Then it is yielded once even if the same ts arrives live', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    fake.seedReplies([
+      { ts: postRef.ts, user: 'U-BOT', text: 'the ask itself', bot_id: 'B1' },
+      { ts: '1700000300.000100', user: 'U-1', text: 'early', thread_ts: postRef.rootTs },
+      { ts: '1700000310.000100', user: 'U-BOT', text: 'bot chatter', thread_ts: postRef.rootTs },
+    ]);
+
+    // Act
+    const { stream, first } = await subscribe(postRef);
+    const early = await within(first);
+    fake.sendEnvelope(replyEnvelope('env-dup', postRef.rootTs, '1700000300.000100', 'U-1', 'early'));
+    fake.sendEnvelope(replyEnvelope('env-new', postRef.rootTs, '1700000400.000100', 'U-1', 'later'));
+    const result = await within(stream.next());
+
+    // Assert
+    assert.equal(early.value.text, 'early');
+    assert.equal(result.value.text, 'later');
+  });
+
+  it('Given a live subscription, When the fake sends disconnect and the socket drops, Then the adapter reopens a connection and yields a reply posted while it was down', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+
+    // Act
+    fake.sendEnvelope({ type: 'disconnect', reason: 'refresh_requested' });
+    fake.dropSocket();
+    fake.seedReplies([{ ts: '1700000800.000100', user: 'U-1', text: 'while down', thread_ts: postRef.rootTs }]);
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'while down');
+    assert.equal(callsOf(fake, 'apps.connections.open').length, 2);
+    assert.ok(logs.some((line) => line.startsWith('slack reconnect reason=')));
+  });
+
+  it('Given a settled ask, When settled, Then chat.update rewrites the ask message with who answered what', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+
+    // Act
+    await sut.settle(postRef, { answered: [{ authorName: '<@U-1>', value: 'B' }] });
+
+    // Assert
+    const [update] = callsOf(fake, 'chat.update');
+    assert.equal(update.form.ts, postRef.ts);
+    assert.equal(update.form.channel, 'C1');
+    assert.ok(update.form.text.includes('answered by <@U-1>: B'));
+    assert.ok(Array.isArray(JSON.parse(update.form.blocks)));
+  });
+
+  it('Given a notice, When sent, Then it is a thread reply under the root', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+
+    // Act
+    await sut.notice(postRef, 'heads up');
+
+    // Assert
+    const last = callsOf(fake, 'chat.postMessage').at(-1);
+    assert.equal(last.form.text, 'heads up');
+    assert.equal(last.form.thread_ts, postRef.rootTs);
+    assert.equal(last.form.blocks, undefined);
+  });
+
+  const ANSWERED = { answered: [{ authorName: '<@U-1>', value: 'A' }] };
+  const repliesCount = () => callsOf(fake, 'conversations.replies').length;
+  const noticesSent = () => callsOf(fake, 'chat.postMessage').map((call) => call.form.text).filter((text) => text === UNROUTABLE_NOTICE);
+
+  const unroutable = (ts) => ({ unroutable: true, authorId: 'U-1', authorName: '<@U-1>', at: new Date(Number(ts) * 1000).toISOString() });
+
+  const openAsk = async (ask) => {
+    const postRef = await sut.post(LANE, ask);
+    const before = repliesCount();
+    const received = [];
+    const pump = async () => {
+      for await (const candidate of sut.candidates(postRef, postRef.at)) received.push(candidate);
+    };
+    pump().catch((error) => received.push(error));
+    await waitFor(() => repliesCount() > before);
+    return { postRef, received };
+  };
+
+  const sendText = async (rootTs, text, ts = '1700000600.000100') => {
+    const acked = fake.acks.length;
+    fake.sendEnvelope(replyEnvelope('env-text', rootTs, ts, 'U-1', text));
+    await waitFor(() => fake.acks.length > acked);
+  };
+
+  it('Given two open questions, When an allowed author types 1, Then the newest ask gets an unroutable candidate and the adapter posts nothing itself', async () => {
+    // Arrange
+    const older = await openAsk(ASK);
+    const newest = await openAsk(ASK);
+
+    // Act
+    await sendText(older.postRef.rootTs, '1');
+
+    // Assert
+    await waitFor(() => newest.received.length > 0);
+    assert.deepEqual([older.received, newest.received], [[], [unroutable('1700000600.000100')]]);
+    assert.equal(noticesSent().length, 0);
+  });
+
+  it('Given an open question and a newer settled ask, When text arrives, Then it is routed to the open question', async () => {
+    // Arrange
+    const question = await openAsk(ASK);
+    const newer = await openAsk(ASK);
+    await sut.settle(newer.postRef, ANSWERED);
+
+    // Act
+    await sendText(question.postRef.rootTs, 'B because');
+
+    // Assert
+    await waitFor(() => question.received.length === 1);
+    assert.equal(question.received[0].text, 'B because');
+    assert.deepEqual(newer.received, []);
+  });
+
+  it('Given only a settled ask on the thread, When text arrives within the late window, Then it reaches that ask so its author can be told', async () => {
+    // Arrange
+    const settled = await openAsk(ASK);
+    await sut.settle(settled.postRef, ANSWERED);
+
+    // Act
+    await sendText(settled.postRef.rootTs, 'too late');
+
+    // Assert
+    await waitFor(() => settled.received.length === 1);
+    assert.equal(settled.received[0].text, 'too late');
+  });
+
+  it('Given a history read that fails once right after posting, When a reply arrives, Then the ask still hears it', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    fake.failHistory(1);
+    const asked = sut.candidates(postRef, postRef.at);
+    const pending = asked.next();
+    pending.catch(() => {});
+    await waitFor(() => logs.some((line) => line.startsWith('slack catch-up failed')));
+
+    // Act
+    await sendText(postRef.rootTs, 'B');
+    const result = await within(pending);
+
+    // Assert
+    assert.equal(result.value.text, 'B');
+  });
+
+  it('Given two open asks, When text typed while the socket was down is caught up, Then the newest gets one unroutable candidate', async () => {
+    // Arrange
+    const question = await openAsk(ASK);
+    const newest = await openAsk(ASK);
+    fake.seedReplies([{ ts: '1700000800.000100', user: 'U-1', text: '1', thread_ts: question.postRef.rootTs }]);
+    const before = repliesCount();
+
+    // Act
+    fake.dropSocket();
+    await waitFor(() => repliesCount() >= before + 2);
+
+    // Assert
+    await waitFor(() => newest.received.length > 0);
+    assert.deepEqual([question.received, newest.received], [[], [unroutable('1700000800.000100')]]);
+  });
+
+  it('Given 30 settled subscribers, When the socket reconnects, Then no catch-up call is made for them', async () => {
+    // Arrange
+    for (let index = 0; index < 30; index++) await sut.settle((await openAsk(ASK)).postRef, ANSWERED);
+    const before = repliesCount();
+    const connections = callsOf(fake, 'apps.connections.open').length;
+
+    // Act
+    fake.dropSocket();
+    await waitFor(() => callsOf(fake, 'apps.connections.open').length > connections);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    // Assert
+    assert.equal(repliesCount(), before);
+  });
+
+  it('Given a settled post within the late window, When its button is pressed, Then the press still reaches its ask', async () => {
+    // Arrange
+    const settled = await openAsk(ASK);
+    await sut.settle(settled.postRef, ANSWERED);
+
+    // Act
+    fake.sendEnvelope(buttonEnvelope(settled.postRef.ts));
+
+    // Assert
+    await waitFor(() => settled.received.length === 1);
+    assert.equal(settled.received[0].value, 'B');
+  });
+
+  it('Given a post settled longer ago than the late window, When its button is pressed, Then its candidates have ended and nothing is yielded', async () => {
+    // Arrange
+    let clock = 0;
+    const late = createSlackAdapter({ config: CONFIG, lanes: LANES, log: () => {}, apiBase: fake.apiBase, now: () => clock });
+    await late.start();
+    const postRef = await late.post(LANE, ASK);
+    const pending = late.candidates(postRef, postRef.at).next();
+    await waitFor(() => repliesCount() > 0);
+    await late.settle(postRef, ANSWERED);
+    clock = LATE_ANSWER_WINDOW_S * 1000 + 1;
+
+    // Act
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fake.sendEnvelope(buttonEnvelope(postRef.ts));
+    const result = await within(pending);
+    await late.stop();
+
+    // Assert
+    assert.deepEqual(result, { value: undefined, done: true });
+  });
+
+  // A relay over the adapter, recording the ref of each post it makes.
+  const relayOverAdapter = () => {
+    const postRefs = [];
+    const relayLog = [];
+    const post = async (...args) => {
+      const postRef = await sut.post(...args);
+      postRefs.push(postRef);
+      return postRef;
+    };
+    const relay = createRelay({ adapter: { ...sut, post }, authority: { allowList: ['U-1'] }, log: (line) => relayLog.push(line) });
+    return { relay, postRefs, relayLog };
+  };
+
+  const relayWithTwoAsks = async () => {
+    const { relay, postRefs, relayLog } = relayOverAdapter();
+    const replies = [];
+    for (const key of ['k1', 'k2']) await relay.ask(LANE, { key, ...ASK }, { deliver: (reply) => replies.push(reply), onClose: () => {} });
+    await waitFor(() => repliesCount() > 1);
+    return { rootTs: postRefs[0].rootTs, replies, relayLog };
+  };
+
+  it('Given a relay with two asks open, When an allowed author types text, Then exactly one notice is posted and no answer is taken', async () => {
+    // Arrange
+    const { rootTs, replies } = await relayWithTwoAsks();
+
+    // Act
+    await sendText(rootTs, '1');
+
+    // Assert
+    await waitFor(() => noticesSent().length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(noticesSent().length, 1);
+    assert.deepEqual(replies, []);
+  });
+
+  it('Given a relay with two asks open, When an unlisted author types text, Then no notice is posted', async () => {
+    // Arrange
+    const { rootTs, relayLog } = await relayWithTwoAsks();
+
+    // Act
+    fake.sendEnvelope(replyEnvelope('env-stranger', rootTs, '1700000600.000100', 'U-STRANGER', '1'));
+
+    // Assert
+    await waitFor(() => relayLog.some((line) => line.startsWith('ignored author=U-STRANGER')));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(noticesSent().length, 0);
+  });
+
+  it('Given a relay over the adapter and an answered ask, When another allowed user presses its button, Then the already answered notice is posted', async () => {
+    // Arrange
+    const { relay, postRefs } = relayOverAdapter();
+    await relay.ask(LANE, { key: 'k', ...ASK }, { deliver: () => {}, onClose: () => {} });
+    await waitFor(() => repliesCount() > 0);
+    const [{ ts }] = postRefs;
+    fake.sendEnvelope(buttonEnvelope(ts));
+    await waitFor(() => callsOf(fake, 'chat.update').length === 1);
+
+    // Act
+    fake.sendEnvelope(buttonEnvelope(ts, 'A'));
+
+    // Assert
+    await waitFor(() => callsOf(fake, 'chat.postMessage').some((call) => call.form.text === 'already answered by <@U-1>'));
+  });
+});
+
+describe('slack adapter channels', () => {
+  const ONE = { id: 'a', project: 'other', task: 'one' };
+  const TWO = { id: 'b', project: 'other', task: 'two' };
+  const LANES_OF_OTHER = new Map([ONE, TWO].map((lane) => [lane.id, lane]));
+  let fake;
+  let sut;
+
+  beforeEach(async () => {
+    fake = await startFakeSlack();
+    sut = createSlackAdapter({ config: CONFIG, lanes: LANES_OF_OTHER, log: () => {}, apiBase: fake.apiBase });
+    await sut.start();
+  });
+
+  afterEach(async () => {
+    await sut.stop();
+    await fake.close();
+  });
+
+  it('Given a project with no channel, When the adapter starts, Then none is created before the first ask', () => {
+    // Assert
+    assert.equal(callsOf(fake, 'conversations.create').length, 0);
+  });
+
+  it('Given two lanes of one new project, When both ask at once, Then they share one new channel with a thread each', async () => {
+    // Act
+    const [first, second] = await Promise.all([sut.post(ONE, ASK), sut.post(TWO, ASK)]);
+
+    // Assert
+    assert.equal(callsOf(fake, 'conversations.create').length, 1);
+    assert.equal(first.channel, 'C-other');
+    assert.equal(second.channel, 'C-other');
+    assert.notEqual(first.rootTs, second.rootTs);
+    for (const post of callsOf(fake, 'chat.postMessage')) assert.equal(post.form.channel, 'C-other');
+  });
+
+  it('Given one lane, When it asks twice at once, Then both asks share one thread', async () => {
+    // Act
+    const [first, second] = await Promise.all([sut.post(ONE, ASK), sut.post(ONE, ASK)]);
+
+    // Assert
+    assert.equal(first.rootTs, second.rootTs);
+  });
+
+});
+
+describe('slack adapter refusals', () => {
+  it('Given a lane whose project cannot name a channel, When started, Then it refuses', async () => {
+    // Arrange
+    const fake = await startFakeSlack();
+    const lanes = new Map([['b', { id: 'b', project: 'My.App', task: 't' }]]);
+    const sut = createSlackAdapter({ config: CONFIG, lanes, log: () => {}, apiBase: fake.apiBase });
+
+    try {
+      // Act
+      const result = sut.start();
+
+      // Assert
+      await assert.rejects(result, /slack lane b: project My.App cannot name a Slack channel/);
+    } finally {
+      await sut.stop();
+      await fake.close();
+    }
+  });
+
+  it('Given Slack answering not ok, When started, Then the error names the method and reason and never a token', async () => {
+    // Arrange
+    const fetchImpl = async () => ({ json: async () => ({ ok: false, error: 'invalid_auth' }) });
+    const sut = createSlackAdapter({ config: CONFIG, lanes: LANES, log: () => {}, fetchImpl });
+
+    // Act
+    const result = await sut.start().catch((error) => error);
+
+    // Assert
+    assert.equal(result.message, 'slack auth.test failed: invalid_auth');
+  });
+});
