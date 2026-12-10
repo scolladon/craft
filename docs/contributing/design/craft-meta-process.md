@@ -253,6 +253,7 @@ Fixed exit criteria, whatever fills a port:
 ### Review
 
 - Design and plan: one fresh reader each. Change: one fresh, read-only reader per dimension, in parallel when the harness can. Default dimensions: code, security, tests, performance.
+- A started reader takes one dimension, given by name. Only a reader session, on a harness that cannot start a fresh context, does the dimensions in turn.
 - A finding is `{file, line, severity, finding, proof, fix?}`. No proof, no finding.
 - A reader returns a receipt: its dimension, the files it read, its findings. Zero findings with a receipt is a valid result; no receipt is a failed read.
 - The conductor proves a finding before fixing it, and applies the fix as a build commit.
