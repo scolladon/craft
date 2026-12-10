@@ -69,6 +69,7 @@ const readBody = (request) =>
 export const startFakeSlack = async () => {
   const calls = [];
   const acks = [];
+  const closes = [];
   let seeded = [];
   let sequence = FIRST_SEQUENCE;
   let socket = null;
@@ -99,6 +100,7 @@ export const startFakeSlack = async () => {
       for (let next = decode(pending); next; next = decode(pending)) {
         pending = next.rest;
         if (next.opcode === OP_CLOSE) {
+          closes.push(sock.remotePort);
           sock.end(frame(OP_CLOSE, Buffer.alloc(0)));
           return;
         }
@@ -131,6 +133,7 @@ export const startFakeSlack = async () => {
     apiBase: `http://${LOOPBACK}:${port}/api`,
     calls,
     acks,
+    closes,
     sendEnvelope: send,
     sendText: (text) => socket?.write(frame(OP_TEXT, Buffer.from(text))),
     dropSocket: () => socket?.destroy(),

@@ -28,6 +28,15 @@ const within = (promise) =>
 
 const callsOf = (fake, method) => fake.calls.filter((call) => call.method === method);
 
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The socket may still be connecting: an unreadable-type envelope is offered until one is acked.
+const connected = (fake) =>
+  waitFor(() => {
+    fake.sendEnvelope({ type: 'probe', envelope_id: 'env-probe' });
+    return fake.acks.length > 0;
+  });
+
 describe('slack adapter', () => {
   let fake;
   let logs;
@@ -396,6 +405,132 @@ describe('slack adapter', () => {
     assert.deepEqual(result, { value: undefined, done: true });
   });
 
+  it('Given a disconnect envelope alone, When it arrives, Then the old socket is closed, one new connection is opened and the loss is logged once as a disconnect', async () => {
+    // Arrange
+    await connected(fake);
+    const connections = callsOf(fake, 'apps.connections.open').length;
+
+    // Act
+    fake.sendEnvelope({ type: 'disconnect', reason: 'refresh_requested' });
+    await waitFor(() => callsOf(fake, 'apps.connections.open').length > connections);
+    await waitFor(() => fake.closes.length > 0);
+    await pause(100);
+
+    // Assert
+    assert.deepEqual(logLines('slack reconnect reason='), ['slack reconnect reason=disconnect retry-in-ms=10']);
+    assert.equal(callsOf(fake, 'apps.connections.open').length, connections + 1);
+    assert.equal(fake.closes.length, 1);
+  });
+
+  it('Given an open ask and a reply on another thread, When both it and a reply on the ask thread arrive, Then only the second is yielded and the first is logged as ignored', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const { first } = await subscribe(postRef);
+    await connected(fake);
+
+    // Act
+    fake.sendEnvelope(replyEnvelope('env-elsewhere', '1700000999.000000', '1700000999.000100', 'U-1', 'elsewhere'));
+    fake.sendEnvelope(replyEnvelope('env-here', postRef.rootTs, '1700000999.000200', 'U-1', 'here'));
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'here');
+    assert.deepEqual(logLines('slack text ignored'), ['slack text ignored author=U-1 (no ask)']);
+  });
+
+  it('Given two open asks, When the button of the older one is pressed, Then only the older one hears it', async () => {
+    // Arrange
+    const older = await openAsk(ASK);
+    const newest = await openAsk(ASK);
+
+    // Act
+    fake.sendEnvelope(buttonEnvelope(older.postRef.ts));
+    await waitFor(() => older.received.length === 1);
+    await pause(50);
+
+    // Assert
+    assert.deepEqual(newest.received, []);
+  });
+
+  it('Given a caller-supplied start time, When the catch-up reads the thread, Then it asks for the ask thread from that time in epoch seconds', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+
+    // Act
+    sut.candidates(postRef, '2023-11-14T22:13:20.000Z').next();
+    await waitFor(() => repliesCount() > 0);
+
+    // Assert
+    assert.deepEqual(callsOf(fake, 'conversations.replies')[0].form, { channel: 'C1', ts: postRef.rootTs, oldest: '1700000000' });
+  });
+
+  // The older ask is open on the thread; the newer one is subscribed after the history is seeded.
+  const catchUpOfNewestAsk = async (historyOf) => {
+    const older = await openAsk(ASK);
+    const newestRef = await sut.post(LANE, ASK);
+    fake.seedReplies(historyOf(older.postRef, newestRef));
+    const before = repliesCount();
+    const received = [];
+    (async () => {
+      for await (const candidate of sut.candidates(newestRef, newestRef.at)) received.push(candidate);
+    })();
+    await waitFor(() => repliesCount() > before);
+    await pause(50);
+    return received;
+  };
+
+  it('Given a human message stamped exactly like the newest ask, When its catch-up runs, Then that message is not taken as an answer', async () => {
+    // Act
+    const received = await catchUpOfNewestAsk((older, newest) => [{ ts: newest.ts, user: 'U-1', text: 'same stamp', thread_ts: newest.rootTs }]);
+
+    // Assert
+    assert.deepEqual(received, []);
+  });
+
+  it('Given a human message older than the newest ask, When its catch-up runs, Then that message is not taken as an answer', async () => {
+    // Act
+    const received = await catchUpOfNewestAsk((older, newest) => [{ ts: older.ts.replace(/000$/, '500'), user: 'U-1', text: 'before it', thread_ts: newest.rootTs }]);
+
+    // Assert
+    assert.deepEqual(received, []);
+  });
+
+  it('Given bot chatter before a human reply in the thread history, When the catch-up runs, Then the reply is yielded and no catch-up failure is logged', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    fake.seedReplies([
+      { ts: '1700000310.000100', user: 'U-BOT', text: 'bot chatter', thread_ts: postRef.rootTs },
+      { ts: '1700000320.000100', user: 'U-1', text: 'after the bot', thread_ts: postRef.rootTs },
+    ]);
+
+    // Act
+    const { first } = await subscribe(postRef);
+    const result = await within(first);
+
+    // Assert
+    assert.equal(result.value.text, 'after the bot');
+    assert.deepEqual(logLines('slack catch-up failed'), []);
+  });
+
+  it('Given an ask whose candidates ended, When the socket reconnects, Then only the asks still listening are caught up again', async () => {
+    // Arrange
+    const ended = await sut.post(LANE, ASK);
+    const { stream, first } = await subscribe(ended);
+    fake.sendEnvelope(buttonEnvelope(ended.ts));
+    await within(first);
+    await stream.return();
+    await openAsk(ASK);
+    const before = repliesCount();
+
+    // Act
+    fake.dropSocket();
+    await waitFor(() => repliesCount() > before);
+    await pause(50);
+
+    // Assert
+    assert.equal(repliesCount(), before + 1);
+  });
+
   // A relay over the adapter, recording the ref of each post it makes.
   const relayOverAdapter = () => {
     const postRefs = [];
@@ -598,5 +733,112 @@ describe('slack adapter refusals', () => {
 
     // Assert
     assert.equal(result.message, 'slack auth.test failed: invalid_auth');
+  });
+});
+
+describe('slack adapter stop', () => {
+  const RETRY_MS = 300;
+  let fake;
+  let logs;
+  let sut;
+
+  beforeEach(async () => {
+    fake = await startFakeSlack();
+    logs = [];
+    sut = createSlackAdapter({ config: CONFIG, lanes: LANES, log: (line) => logs.push(line), apiBase: fake.apiBase, reconnectDelayMs: RETRY_MS });
+    await sut.start();
+  });
+
+  afterEach(async () => {
+    await sut.stop();
+    await fake.close();
+  });
+
+  it('Given a stopped adapter, When its socket closes, Then it does not reconnect', async () => {
+    // Arrange
+    await connected(fake);
+    const connections = callsOf(fake, 'apps.connections.open').length;
+
+    // Act
+    await sut.stop();
+    await waitFor(() => fake.closes.length > 0);
+    await pause(100);
+
+    // Assert
+    assert.deepEqual(logs, []);
+    assert.equal(callsOf(fake, 'apps.connections.open').length, connections);
+  });
+
+  it('Given a reconnection waiting to retry, When the adapter stops, Then the retry never happens', async () => {
+    // Arrange
+    await connected(fake);
+    const connections = callsOf(fake, 'apps.connections.open').length;
+    fake.dropSocket();
+    await waitFor(() => logs.length > 0);
+
+    // Act
+    await sut.stop();
+    await pause(RETRY_MS + 100);
+
+    // Assert
+    assert.equal(callsOf(fake, 'apps.connections.open').length, connections);
+  });
+
+  it('Given a candidates stream waiting for an answer, When the adapter stops, Then the stream ends', async () => {
+    // Arrange
+    const postRef = await sut.post(LANE, ASK);
+    const pending = sut.candidates(postRef, postRef.at).next();
+    await waitFor(() => callsOf(fake, 'conversations.replies').length > 0);
+
+    // Act
+    await sut.stop();
+    const result = await within(pending);
+
+    // Assert
+    assert.deepEqual(result, { value: undefined, done: true });
+  });
+});
+
+describe('slack adapter requests', () => {
+  const recording = () => {
+    const requests = [];
+    const fetchImpl = async (url, options) => {
+      requests.push({ url, options });
+      return { json: async () => ({ ok: false, error: 'invalid_auth' }) };
+    };
+    return { requests, fetchImpl };
+  };
+
+  it('Given no API base, When started, Then the Slack Web API is called with a form-encoded POST carrying the bot token', async () => {
+    // Arrange
+    const { requests, fetchImpl } = recording();
+    const sut = createSlackAdapter({ config: CONFIG, lanes: LANES, log: () => {}, fetchImpl });
+
+    // Act
+    await sut.start().catch(() => {});
+
+    // Assert
+    const [{ url, options }] = requests;
+    assert.equal(url, 'https://slack.com/api/auth.test');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(options.headers, { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: `Bearer ${BOT_TOKEN}` });
+  });
+
+  it('Given a lane whose project cannot name a channel, When started, Then the refusal keeps the channel error as its cause', async () => {
+    // Arrange
+    const fake = await startFakeSlack();
+    const lanes = new Map([['b', { id: 'b', project: 'My.App', task: 't' }]]);
+    const sut = createSlackAdapter({ config: CONFIG, lanes, log: () => {}, apiBase: fake.apiBase });
+
+    try {
+      // Act
+      const error = await sut.start().catch((failure) => failure);
+
+      // Assert
+      assert.equal(error.cause.message, 'project My.App cannot name a Slack channel');
+    } finally {
+      await sut.stop();
+      await fake.close();
+    }
   });
 });

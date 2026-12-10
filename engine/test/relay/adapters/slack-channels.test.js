@@ -12,9 +12,12 @@ const TAKEN = {
 };
 const listing = (...channels) => ({ ...TAKEN, 'conversations.list': () => ({ channels }) });
 
+const RUNAWAY_CALLS = 50;
+
 const build = (answers, config = CONFIG) => {
   const calls = [];
   const call = async (method, fields) => {
+    if (calls.length >= RUNAWAY_CALLS) throw new Error('the Slack calls never end');
     calls.push({ method, fields });
     return answers[method]?.(fields) ?? {};
   };
@@ -109,6 +112,30 @@ describe('slack channels', () => {
 
     // Assert
     assert.equal(result, 'C-OLD');
+  });
+
+  it('Given a taken name, When the channels are listed, Then public channels are requested in pages of 200 and the cursor is sent only from the second page', async () => {
+    // Arrange
+    const pages = {
+      first: { channels: [], response_metadata: { next_cursor: 'second' } },
+      second: { channels: [{ id: 'C-OLD', name: 'other', is_member: true }] },
+    };
+    let pagesServed = 0;
+    const listPage = ({ cursor }) => {
+      if (++pagesServed > Object.keys(pages).length) throw new Error('the listing never ends');
+      return pages[cursor ?? 'first'];
+    };
+    const { calls, sut } = build({ ...TAKEN, 'conversations.list': listPage });
+
+    // Act
+    await sut.of('other');
+
+    // Assert
+    const listings = calls.filter(({ method }) => method === 'conversations.list').map(({ fields }) => fields);
+    assert.deepEqual(listings, [
+      { types: 'public_channel', limit: '200' },
+      { types: 'public_channel', limit: '200', cursor: 'second' },
+    ]);
   });
 
   for (const [title, channels, reason] of [
