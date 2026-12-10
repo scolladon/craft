@@ -110,7 +110,7 @@ Slack (channel per project, thread per lane) <── post / answer ──> daemo
 | Spike `spike/autonomy/relay/` | Shipped | Delta |
 |---|---|---|
 | `hook.mjs` | `engine/src/relay/hook-main.js` + `engine/bin/relay-hook.js` | `runHook({stdin, env, stdout, stderr, connect})`; permission branch removed; try/catch around both `JSON.parse` calls (S3) |
-| `daemon.mjs` | `engine/src/relay/daemon-main.js` + `engine/bin/relay-daemon.js` | top-level script → `main(argv, io)`; Zulip, `--canned-permission`, `clearPending` removed; `ASK_KINDS = ['question']`; socket-path bound (F2); server `error` refuses start |
+| `daemon.mjs` | `engine/src/relay/daemon-main.js` + `engine/bin/relay-daemon.js` | top-level script → `main(argv, io)`; Zulip, `--canned-permission`, `clearPending` removed; `ASK_KINDS = ['question']`; `--adapter` defaults to `slack` (the spike's default was `canned`), so the canned adapter runs only on an explicit flag; socket-path bound (F2); server `error` refuses start |
 | `relay.mjs` | `engine/src/relay/relay.js` | `writePending`, `openByLane`, permission branches removed |
 | `core.mjs` | `engine/src/relay/core.js` | `owner` branch, `parseDecision`, `PERMISSION_GRAMMAR` removed |
 | `answer-mapping.mjs` | `engine/src/relay/answer-mapping.js` | `toPermissionHookOutput`, permission body and key removed; `isRelayable` keeps the `PreToolUse`-only rule for `AskUserQuestion` and returns false for every other tool |
@@ -156,7 +156,7 @@ repository (S2b):
 
 | Command | Behaviour | Exit |
 |---|---|---|
-| `start [--adapter slack\|canned] [canned flags]` | refuse on live pid; `nohup node relay-daemon.js --adapter <a> --config … --lanes … --sock-dir … --state …`; wait ≤ 10 s for every lane socket; else print the tail of `daemon.out` | 0 started, 1 refused or failed |
+| `start [--adapter slack\|canned] [canned flags]` | adapter `slack` unless the flag says otherwise; refuse on live pid; `nohup node relay-daemon.js --adapter <a> --config … --lanes … --sock-dir … --state …`; wait ≤ 10 s for every lane socket; else print the tail of `daemon.out` | 0 started, 1 refused or failed |
 | `stop` | TERM to the recorded pid if its command names `relay-daemon.js`; remove the pid file | 0 stopped or not running |
 | `status` | pid alive or not; last `heartbeat` and `listening` lines of `relay.log` | 0 running, 1 not |
 | `session <lane> [claude args…]` | `relay-session.js <lane>` prints the settings path; `exec claude --bg --setting-sources user --settings <path> "$@"` | `claude`'s exit, or 2 refused |
