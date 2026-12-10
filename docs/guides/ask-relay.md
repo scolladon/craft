@@ -104,7 +104,7 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 ## Security model
 
 - A lane socket accepts one verb, `ask`. Any other request is refused.
-- The tokens are read once, at daemon start, from `config.json`. The session never sees them.
+- The tokens are read once, at daemon start, from `config.json`. They are never passed to a session: not through its environment, its settings or the hook.
 - The daemon refuses a config file that is readable by group or others, one whose directory is, and one under a directory holding a `.git` entry.
 - No token is read from the environment, even when token-shaped variables are set.
 - The hook prints nothing on any failure and exits 0, so the session falls back to its own prompt. It writes one reason line on stderr: `relay-hook: <reason>; falling back to the session prompt`.
