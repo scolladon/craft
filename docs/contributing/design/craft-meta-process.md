@@ -195,7 +195,7 @@ Bounds:
 | a lane | one serial replay | blocked |
 | a run | the budget, when a person stated one | blocked |
 
-A blocked step is entered again only after new input: an answer, or a changed tree.
+A blocked step is entered again only after new input: an answer, or a changed tree. A bound counts per step, across sessions and answers: an answer never resets it. At the bound, the answer either settles each finding left, and the step is done, or grants a stated number of further cycles.
 
 ### Sizing a run
 

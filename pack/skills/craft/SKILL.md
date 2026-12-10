@@ -155,3 +155,5 @@ Size the run once specify is `done`, from the design's Size part, and journal on
 | a run | the budget, when a person stated one | `blocked` |
 
 Count from the journal: `GATE … red` lines for attempts, the cycle number of `READ` lines for cycles. Enter a blocked step again only after new input: an answer, or a changed tree.
+
+A bound counts per step, across sessions and answers: an answer never resets it, and the next read takes the next cycle number. A step blocked at its bound is entered again only on an answer that settles each finding left (fixed as the answer says, accepted, or deferred), and is then `done`; or on an answer that grants a stated number of further cycles. Journal either as a `DECISION` line.
