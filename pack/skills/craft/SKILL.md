@@ -72,6 +72,8 @@ stop when: blocked · closed · --stop-after step and a step just ended
            · the next unit is a read you may not do
 ```
 
+**One unit at a time.** Finish a unit and journal it before you pick the next. A read is finished when each kept dimension has its `READ` line. Its readers may run side by side, but no part and no fix starts beside them: a fix commit is read before the next part is built.
+
 **Writes and reads.** Each unit of work is a write or a read. A read is done by a context that wrote none of what it reads.
 
 - You can start a fresh context: start one for each read, give it `../craft-review/SKILL.md`, the paths to read and its dimension. It writes its findings file and nothing else; you journal its `READ` line. You stay the writer.

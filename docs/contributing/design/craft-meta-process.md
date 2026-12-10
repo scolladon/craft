@@ -257,6 +257,7 @@ Fixed exit criteria, whatever fills a port:
 - A reader returns a receipt: its dimension, the files it read, its findings. Zero findings with a receipt is a valid result; no receipt is a failed read.
 - The conductor proves a finding before fixing it, and applies the fix as a build commit.
 - Every commit made after a read is read again by a fresh reader, on its delta: a fix, behaviour added late, a verify fix, a learned test.
+- A commit that waits for its read is read before the next part is built: no builder starts beside its readers.
 - A finding proven benign is recorded and not raised again.
 - A design read judges rules, the threat model and examples, not whether a list of cases is complete: build's tests and the change review judge that on real code.
 - Converged when only LOW findings remain; at most 3 cycles.
