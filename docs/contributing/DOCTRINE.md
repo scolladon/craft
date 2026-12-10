@@ -86,3 +86,9 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Rule:** Run the probe or the census first, let its outcome pick the route, and record the versions measured.
 - **Evidence:** R-399, R-686, R-324
 - **Counter-cases:** none
+
+## D-15 — A writer ships with its reader
+- **Trigger:** Code produces an output (a file, a marker, a field) that nothing in the shipped tree reads.
+- **Rule:** Cut the writer, and bring it back together with its reader.
+- **Evidence:** R-749
+- **Counter-cases:** none
