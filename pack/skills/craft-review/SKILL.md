@@ -42,6 +42,8 @@ The four first rows are the default set for a change. When the profile's `review
 | MEDIUM | works, but will mislead or break under a likely change; a required part missing or vague |
 | LOW | taste; costs nothing to leave |
 
+Wording in a design or a plan that can be read two ways is MEDIUM only when the two readings would build different behaviour or different checks; else it is LOW. Give its fix as the exact words to write.
+
 ## Rules
 
 - One dimension per read. Stay in it.

@@ -260,6 +260,7 @@ Fixed exit criteria, whatever fills a port:
 - A finding proven benign is recorded and not raised again.
 - A design read judges rules, the threat model and examples, not whether a list of cases is complete: build's tests and the change review judge that on real code.
 - Converged when only LOW findings remain; at most 3 cycles.
+- In a design or a plan, a wording that can be read two ways is MEDIUM only when the readings would build different behaviour or checks. Its fix gives the exact words; writing them as given closes it without another read.
 - A fix for a HIGH or CRITICAL security finding is a blocking ask before it is committed.
 
 ### Context map

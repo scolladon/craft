@@ -84,7 +84,7 @@ The journal says who wrote what: every line ends with `by <session id>`.
 
 **Evidence.** Check it with a command you run: the file exists, `git log`, the gate's exit code, `git status` unchanged after a reader. Never from a report. Git commands whose output you read pass `--no-ext-diff`.
 
-**Fixes.** Prove a finding before fixing it. In the change: apply the fix as a build commit, then a fresh read of that commit alone. That read is the next cycle of the change's read loop: its file names and `READ` lines use the commit id as `<what>`, it covers the kept dimensions, it judges inside and outside against the whole change, and it ends with review `done` again. In a design or a plan: rewrite the file, journal `written` again, then a fresh read of the whole file.
+**Fixes.** Prove a finding before fixing it. In the change: apply the fix as a build commit, then a fresh read of that commit alone. That read is the next cycle of the change's read loop: its file names and `READ` lines use the commit id as `<what>`, it covers the kept dimensions, it judges inside and outside against the whole change, and it ends with review `done` again. In a design or a plan: rewrite the file, journal `written` again, then a fresh read of the whole file. A wording MEDIUM whose fix gives the exact words is closed by writing those words as given, with no new read: journal `STEP <step> written`, then `done` when nothing else above LOW is left.
 
 **Workspace.** Before the first build, create the branch or worktree the profile's `workspace` names. A started context never does.
 
