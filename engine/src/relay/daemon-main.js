@@ -95,9 +95,9 @@ const prepareDirectories = ({ state, 'sock-dir': sockDir }) => {
 const createLog = (state, now = Date.now) => (line) =>
   appendFileSync(join(state, 'relay.log'), `${new Date(now()).toISOString()} ${oneLine(line)}\n`, { mode: OWNER_ONLY_FILE });
 
+// Only slack and canned reach this point: readAuthority has already refused every other name.
 const defaultCreateAdapter = (name, { config, lanes, log, args }) => {
   if (name === 'slack') return createSlackAdapter({ config, lanes, log });
-  if (name !== CANNED) throw new Error(`unknown adapter ${name}`);
   const scriptPath = args['canned-script'];
   return createCannedAdapter({
     delayS: Number(args['canned-delay-s']),
