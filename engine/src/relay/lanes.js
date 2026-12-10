@@ -5,7 +5,7 @@ const refuse = (reason) => new Error(`lane table refused: ${reason}`);
 
 const parseRow = (line) => {
   const [id, project, ...task] = line.split(/\s+/);
-  if (task.length === 0 || [id, project].some((field) => !field)) {
+  if (task.length === 0) {
     throw refuse(`row needs ${MIN_FIELDS} fields: ${line}`);
   }
   if (!LANE_ID.test(id)) throw refuse(`invalid lane id ${id}`);

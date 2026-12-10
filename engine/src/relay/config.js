@@ -43,6 +43,7 @@ function assertOutsideRepository(path) {
 
 function parse(path) {
   try {
+    // equivalent mutant (no encoding): JSON.parse coerces the returned Buffer to a string with the same utf8 decoding
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
     throw refuse('unparseable file');

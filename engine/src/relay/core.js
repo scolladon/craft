@@ -46,7 +46,7 @@ function parseOne(text, question) {
     if (label !== undefined) return wrap(label);
   }
   if (multiSelect && INDEX_LIST.test(trimmed)) {
-    const labels = trimmed.split(',').map(part => options[Number(part.trim()) - 1]);
+    const labels = trimmed.split(',').map(part => options[Number(part) - 1]);
     if (labels.every(label => label !== undefined)) return labels;
   }
   const byName = options.find(label => label.toLowerCase() === trimmed.toLowerCase());

@@ -147,6 +147,17 @@ describe('loadConfig', () => {
     assert.equal(result.includes('bad-test'), false);
   });
 
+  it('Given a slack app token with the wrong prefix, When loaded, Then it is refused naming the key', () => {
+    // Arrange
+    const sut = refusal;
+
+    // Act
+    const result = sut(write({ ...SLACK, appToken: 'bad-test' }), 'slack');
+
+    // Assert
+    assert.equal(result, 'config refused: missing or invalid key appToken');
+  });
+
   it('Given slack without an allowList, When loaded, Then the refusal names the key and never contains the secret', () => {
     // Arrange
     const sut = refusal;

@@ -5,6 +5,7 @@ import {
   AUTHORITY,
   EXPIRED_NOTICE,
   REPLY_GRAMMAR,
+  UNROUTABLE_NOTICE,
   authorise,
   expire,
   isSettled,
@@ -145,6 +146,161 @@ describe('settle', () => {
 
     // Assert
     assert.equal(result, 'expired — answer in the session');
+  });
+});
+
+describe('core constants', () => {
+  it('Given the authority values, When read, Then they are the exact words', () => {
+    // Arrange
+    const sut = AUTHORITY;
+
+    // Act
+    const result = { ...sut };
+
+    // Assert
+    assert.deepEqual(result, { ALLOWED: 'allowed', IGNORED: 'ignored', OWN: 'own' });
+  });
+
+  it('Given the unroutable notice, When read, Then it is the exact sentence', () => {
+    // Arrange
+    const sut = UNROUTABLE_NOTICE;
+
+    // Act
+    const result = sut;
+
+    // Assert
+    assert.equal(result, 'Reply not taken: use the buttons, or answer when only one ask is open here.');
+  });
+});
+
+const ten = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+const tenMulti = [{ question: 'Q?', options: ten, multiSelect: true }];
+const tenQuestions = Array.from({ length: 10 }, (_, i) => ({ question: `Q${i}?`, options: ['A', 'B'], multiSelect: false }));
+const answersOf = (value) => ({ kind: 'answers', answers: [{ questionIndex: 0, value }] });
+
+describe('parseReply boundaries', () => {
+  for (const text of ['0x1', '1.0', 'x1', '1x']) {
+    it(`Given the non-index text ${text}, When parsed on a single-select, Then it stays free text`, () => {
+      // Arrange
+      const sut = parseReply;
+
+      // Act
+      const result = sut(text, one);
+
+      // Assert
+      assert.deepEqual(result, answersOf(text));
+    });
+  }
+
+  it('Given a two-digit index, When parsed, Then it maps to the tenth label', () => {
+    // Arrange
+    const sut = parseReply;
+
+    // Act
+    const result = sut('10', [{ question: 'Q?', options: ten, multiSelect: false }]);
+
+    // Assert
+    assert.deepEqual(result, answersOf('J'));
+  });
+
+  for (const [text, labels] of [
+    ['1,2', ['A', 'B']],
+    ['1 ,2', ['A', 'B']],
+    ['1, 2', ['A', 'B']],
+    ['1,2,3', ['A', 'B', 'C']],
+    ['10,1', ['J', 'A']],
+    ['1,10', ['A', 'J']],
+  ]) {
+    it(`Given the list ${text}, When parsed on a multi-select, Then it maps to the labels`, () => {
+      // Arrange
+      const sut = parseReply;
+
+      // Act
+      const result = sut(text, tenMulti);
+
+      // Assert
+      assert.deepEqual(result, answersOf(labels));
+    });
+  }
+
+  for (const text of ['0x1,2', '1,0x2', '1,2x', 'x1,2']) {
+    it(`Given the malformed list ${text}, When parsed on a multi-select, Then it stays free text`, () => {
+      // Arrange
+      const sut = parseReply;
+
+      // Act
+      const result = sut(text, tenMulti);
+
+      // Assert
+      assert.deepEqual(result, answersOf(text));
+    });
+  }
+
+  it('Given an index list, When parsed on a single-select, Then it stays free text', () => {
+    // Arrange
+    const sut = parseReply;
+
+    // Act
+    const result = sut('1,2', one);
+
+    // Assert
+    assert.deepEqual(result, answersOf('1,2'));
+  });
+
+  it('Given a label name on a multi-select, When parsed, Then it maps to the wrapped label', () => {
+    // Arrange
+    const sut = parseReply;
+
+    // Act
+    const result = sut('b', oneMulti);
+
+    // Assert
+    assert.deepEqual(result, answersOf(['B']));
+  });
+
+  for (const [title, text, questionIndex] of [
+    ['an indented line', '  Q1: A', 0],
+    ['a space before the colon', 'Q1 : A', 0],
+    ['no space after the colon', 'Q1:A', 0],
+    ['a two-digit question number', 'Q10: B', 9],
+  ]) {
+    it(`Given ${title}, When parsed, Then the answer lands on its question`, () => {
+      // Arrange
+      const sut = parseReply;
+
+      // Act
+      const result = sut(text, tenQuestions);
+
+      // Assert
+      assert.deepEqual(result, { kind: 'answers', answers: [{ questionIndex, value: text.endsWith('B') ? 'B' : 'A' }] });
+    });
+  }
+
+  for (const [title, text] of [
+    ['a prefix before Q', 'see Q1: A'],
+    ['a trailing carriage return', 'Q1: A\r'],
+  ]) {
+    it(`Given ${title}, When parsed on several questions, Then no line is an answer`, () => {
+      // Arrange
+      const sut = parseReply;
+
+      // Act
+      const result = sut(text, two);
+
+      // Assert
+      assert.deepEqual(result, { kind: 'invalid' });
+    });
+  }
+
+  it('Given a blank answer line and a filled one, When parsed, Then only the filled one answers', () => {
+    // Arrange
+    const sut = parseReply;
+
+    // Act
+    const result = sut('Q1:\nQ2: Y', two);
+
+    // Assert
+    assert.deepEqual(result, { kind: 'answers', answers: [{ questionIndex: 1, value: 'Y' }] });
   });
 });
 

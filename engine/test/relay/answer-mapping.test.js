@@ -160,4 +160,15 @@ describe('answer mapping', () => {
     // Assert
     assert.equal(result.hookSpecificOutput.updatedInput.answers['Pick one?'], 'something else');
   });
+
+  it('Given an answer, When mapped, Then the hook output names the PreToolUse event', () => {
+    // Arrange
+    const sut = toAskHookOutput;
+
+    // Act
+    const result = sut(askPayload(), { 'Pick one?': 'A' });
+
+    // Assert
+    assert.equal(result.hookSpecificOutput.hookEventName, 'PreToolUse');
+  });
 });
