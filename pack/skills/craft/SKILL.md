@@ -18,7 +18,7 @@ description: Deliver a software change as a loop of seven steps (discover, speci
 | discover | deduce how work is done here | a profile: every slot has a value and a source | the file exists; a gate is named |
 | specify | say what must be true, what is out, which docs the change makes wrong | `design.md`, read by a fresh reader | the read left only LOW findings; no blocking question is open |
 | plan | cut the design into parts that each land green | `plan.md`, read by a fresh reader | each part states claims, reads, registers, its failing check |
-| build | one part, one commit, failing check first | commits | you run `gate.part` on what is committed; the diff is inside the claim |
+| build | one part, one commit, failing check first | commits | you run `gate.part` on what is committed; the diff is inside the claim; the commit message has nothing added |
 | review | one fresh reader per dimension | `findings/`: only LOW left | each reader's receipt; every later commit read again |
 | verify | prove the whole change | `proof.md`: commands and results | you rerun `gate.full` |
 | deliver | hand over as the ship policy says | a PR, or the branch and a drafted PR body | the `CLOSE` line |
@@ -44,7 +44,7 @@ Three rules:
 9. Only the conductor asks.
 10. Every loop has a bound. At the bound, stop as blocked; do not guess.
 11. One writer per tree. A started context never changes shared git state and starts no context of its own.
-12. The change carries no trace of the run or the machine: no run id, step name, finding number or home path in code, tests, commits or docs.
+12. The change carries no trace of the run or the machine: no run id, step name, finding number or home path in code, tests, commits or docs, and no tool or model named in a commit.
 
 ## Start
 
@@ -84,7 +84,7 @@ stop when: blocked · closed · --stop-after step and a step just ended
 
 The journal says who wrote what: every line ends with `by <session id>`. A `READ` line ends with the id of the context that did the read, the same id as in its receipt.
 
-**Evidence.** Check it with a command you run: the file exists, `git log`, the gate's exit code, `git status` unchanged after a reader. Never from a report. Git commands whose output you read pass `--no-ext-diff`.
+**Evidence.** Check it with a command you run: the file exists, `git log`, the gate's exit code, `git status` unchanged after a reader. Never from a report. Git commands whose output you read pass `--no-ext-diff`. After each commit, yours or a started context's, read its whole message back: it is the message in the profile's `commit` form and nothing else. A line the harness added, such as a co-author or tool trailer, is removed before the commit is read.
 
 **Fixes.** Prove a finding before fixing it. In the change: apply the fix as a build commit, then a fresh read of that commit alone. That read is the next cycle of the change's read loop: its file names and `READ` lines use the commit id as `<what>`, it covers the kept dimensions, it judges inside and outside against the whole change, and it ends with review `done` again. In a design or a plan: rewrite the file, journal `written` again, then a fresh read of the whole file. A wording MEDIUM whose fix gives the exact words is closed by writing those words as given, with no new read: journal `STEP <step> written`, then `done` when nothing else above LOW is left.
 

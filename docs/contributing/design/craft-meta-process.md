@@ -40,7 +40,7 @@ Invariants of a run:
 10. Only the conductor asks. Every ask states its wait and what happens on silence.
 11. Every loop has a stated bound. At the bound the run is blocked and offers at most 3 options; it does not guess.
 12. One writer per tree. A worker never changes shared git state.
-13. The change carries no trace of the run or the machine: no run id, step name, finding number or home path in code, tests, commits or docs.
+13. The change carries no trace of the run or the machine: no run id, step name, finding number or home path in code, tests, commits or docs, and no tool or model named in a commit.
 
 Requirements of the pack:
 
@@ -87,7 +87,7 @@ Requirements of the pack:
 | discover | deduce how work is done here | a profile: every slot has a value and a source | the file; a gate exists |
 | specify | say what must be true, what is out, which docs the change makes wrong; batch the questions | `design.md`, read by a fresh reader | the reader left only LOW findings; no blocking question is open |
 | plan | cut the design into parts that each land green | `plan.md`, read by a fresh reader | each part states its claims, reads, registers and what its builder needs |
-| build | one part, one commit, failing check first | commits | `gate.part` green on what is committed; the diff is inside the claim |
+| build | one part, one commit, failing check first | commits | `gate.part` green on what is committed; the diff is inside the claim; the commit message has nothing added |
 | review | one fresh reader per dimension | `findings/`: only LOW left | each reader's receipt; every fix re-read |
 | verify | full gate on the final tree, the project's verify tools, every finding closed | `proof.md`: commands and results | it reruns `gate.full` itself |
 | deliver | hand over as the ship policy says | a PR, or the branch and a drafted PR body | the status line |

@@ -27,7 +27,7 @@ How tests are written and how structure is improved come from the profile (`test
 - Do not edit a shared file listed under `registers`; return the lines.
 - A problem found outside the change is returned with its proof (a command and its output). Do not fix it.
 - Never weaken or silence a check to get green: no skip, no ignore comment, no loosened assertion.
-- Leave no trace of the run or the machine: no run id, step name or home path in code, tests or the commit.
+- Leave no trace of the run or the machine: no run id, step name or home path in code, tests or the commit, and no trailer naming a tool or a model.
 - Stage explicit paths. Never change the branch, the stash or files you do not own.
 - After 2 failed attempts at green, stop and return what blocks, with at most 3 options.
 
