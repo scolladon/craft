@@ -724,6 +724,8 @@ describe('main serving', () => {
       // Assert
       assert.equal(result, 'closed');
       assert.equal(await Promise.race([clientClosed, deadline]), 'client closed');
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.doesNotMatch(logOf(layout), / orphaned key=sid:waiting/);
     } finally {
       client.destroy();
     }

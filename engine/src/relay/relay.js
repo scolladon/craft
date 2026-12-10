@@ -26,8 +26,7 @@ const MS_PER_S = 1000;
 // The client's key only says "the same ask again"; the relay scopes it to the lane the socket
 // binds and to the exact body, so no client can reattach to another lane's or another
 // action's open ask by sending its key.
-const scopedKey = (request, lane) =>
-  // equivalent mutant (hex digest read as a Buffer): the key is only compared for equality, and two different bodies share a key only if their SHA-256 digests decode to the same text, which no body can be built to do.
+export const scopedKey = (request, lane) =>
   `${lane.id}:${request.key}:${createHash('sha256').update(JSON.stringify(request.body)).digest('hex')}`;
 
 const questionCount = ({ body }) => body.questions.length;

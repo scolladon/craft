@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setTimeout as tick } from 'node:timers/promises';
 import { EXPIRED_NOTICE, REPLY_GRAMMAR, UNROUTABLE_NOTICE } from '../../src/relay/core.js';
-import { createRelay } from '../../src/relay/relay.js';
+import { createRelay, scopedKey } from '../../src/relay/relay.js';
 
 const NOW = () => Date.parse('2026-01-01T00:00:00.000Z');
 const AT = '2026-01-01T00:00:01.000Z';
@@ -94,6 +94,39 @@ const answerBoth = async (push) => {
   await push({ questionIndex: 0, value: 'A', authorId: 'u1', authorName: 'ann' });
   await push({ questionIndex: 1, value: 'Y', authorId: 'u2', authorName: 'bob' });
 };
+
+describe('scopedKey', () => {
+  const HEX_DIGEST = /^[0-9a-f]{64}$/;
+  const bodyOf = (question) => ({ questions: [{ question, options: ['A'], multiSelect: false }] });
+
+  it('Given a request on a lane, When its key is scoped, Then it is the lane id, the client key and the hex sha256 of the body', () => {
+    // Arrange
+    const sut = scopedKey;
+
+    // Act
+    const result = sut({ key: 'sid:k', body: bodyOf('Pick?') }, { id: 'a' });
+
+    // Assert
+    const [laneId, session, clientKey, digest] = result.split(':');
+    assert.deepEqual([laneId, session, clientKey], ['a', 'sid', 'k']);
+    assert.match(digest, HEX_DIGEST);
+  });
+
+  it('Given the same client key with two bodies and on two lanes, When scoped, Then the three keys differ', () => {
+    // Arrange
+    const sut = scopedKey;
+
+    // Act
+    const result = [
+      sut({ key: 'sid:k', body: bodyOf('Pick?') }, { id: 'a' }),
+      sut({ key: 'sid:k', body: bodyOf('Other?') }, { id: 'a' }),
+      sut({ key: 'sid:k', body: bodyOf('Pick?') }, { id: 'b' }),
+    ];
+
+    // Assert
+    assert.equal(new Set(result).size, 3);
+  });
+});
 
 describe('relay', () => {
   it('Given a two-question ask, When allowed candidates answer both, Then it posts once and delivers both answers with their authors', async () => {
