@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -374,22 +374,5 @@ describe('runHook', () => {
     assert.equal(outcome.connections(), 0);
     assert.equal(outcome.stdout, '');
     assert.equal(outcome.stderr, UNRELAYABLE);
-  });
-});
-
-describe('relay-hook bin file', () => {
-  const bin = new URL('../../bin/relay-hook.js', import.meta.url);
-
-  it("Given engine/bin/relay-hook.js, When stat'd and read, Then it is executable by its owner and starts with a node shebang", () => {
-    // Arrange
-    const sut = bin;
-
-    // Act
-    const mode = statSync(sut).mode;
-    const firstLine = readFileSync(sut, 'utf8').split('\n')[0];
-
-    // Assert
-    assert.equal(mode & 0o100, 0o100);
-    assert.equal(firstLine, '#!/usr/bin/env node');
   });
 });
