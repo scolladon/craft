@@ -40,7 +40,7 @@ A doctrine entry is added to the project's doctrine file when it has one, as par
 
 - Read `ship` and `ship.push` in the profile. A push, a PR, a merge or a message happens only when a person stated that policy or approves it now.
 - Otherwise stop before the first outward action: leave the branch and the drafted body, and say what the next command would be.
-- Before anything leaves the machine, read it again: no secret, no home path, and no trace of the run. The body says what was done in plain words; it names no run id, journal line, step skill, agent or tool of the run.
+- Before anything leaves the machine, read it again: no secret, no home path, and no trace of the run. The body says what was done in plain words; it names no run id, journal line, step skill, agent or tool of the run, and ends without a line the harness adds about itself. Read the commit messages the same way: each is its message and nothing else.
 - Journal `STEP deliver done`, then `CLOSE` as the last line.
 - Keep in the tree only what the profile's `keep` says.
 
