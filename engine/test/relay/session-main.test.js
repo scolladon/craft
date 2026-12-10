@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { isAbsolute, join } from 'node:path';
@@ -180,6 +180,54 @@ describe('relay-session', () => {
       assert.equal(statSync(settingsFile()).mode & 0o777, 0o600);
     });
 
+    it('Given a symlink planted at the temp path, When the settings are written, Then its target is untouched and the settings file is a regular file', async () => {
+      // Arrange
+      const sut = main;
+      const victim = join(home, 'victim');
+      mkdirSync(join(home, 'sessions'), { mode: 0o700 });
+      writeFileSync(victim, 'untouched');
+      symlinkSync(victim, `${settingsFile()}.tmp`);
+
+      // Act
+      const result = await sut(['a'], io, { hookPath: HOOK });
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(readFileSync(victim, 'utf8'), 'untouched');
+      assert.equal(lstatSync(settingsFile()).isFile(), true);
+      assert.equal(JSON.parse(readFileSync(settingsFile(), 'utf8')).env.RELAY_SOCKET, join(home, 'sock', 'a.sock'));
+    });
+
+    it('Given a pre-existing wider sessions dir, When the settings are written, Then the dir ends mode 0700', async () => {
+      // Arrange
+      const sut = main;
+      mkdirSync(join(home, 'sessions'));
+      chmodSync(join(home, 'sessions'), 0o755);
+
+      // Act
+      const result = await sut(['a'], io, { hookPath: HOOK });
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(statSync(join(home, 'sessions')).mode & 0o777, 0o700);
+    });
+
+    it('Given a failure that is not a refusal, When the settings are written, Then the error is rethrown and nothing is reported as a refusal', async () => {
+      // Arrange
+      const sut = main;
+      const connect = () => {
+        throw new Error('boom');
+      };
+
+      // Act
+      const result = sut(['a'], io, { hookPath: HOOK, connect });
+
+      // Assert
+      await assert.rejects(result, /^Error: boom$/);
+      assert.equal(io.stderr.text, '');
+      assert.equal(io.stdout.text, '');
+    });
+
     it('Given the default home dep, When no relay home is set, Then the lane table is read under the default home', async () => {
       // Arrange
       const sut = main;
@@ -190,7 +238,8 @@ describe('relay-session', () => {
 
       // Assert
       assert.equal(result, 2);
-      assert.equal(io.stderr.text.startsWith('relay-session: refused: '), true);
+      assert.equal(io.stderr.text.startsWith('relay-session: refused: lane table unreadable: '), true);
+      assert.equal(io.stderr.text.includes(join(home, 'nohome', '.config', 'craft-relay', 'lanes')), true);
     });
 
     const hookRows = [
@@ -291,14 +340,17 @@ describe('relay-session', () => {
       writeFileSync(join(other, 'sock', 'a.sock'), '');
       io.env = { CRAFT_RELAY_HOME: other };
 
-      // Act
-      const result = await sut(['a'], io, { hookPath: HOOK, probeTimeoutMs: 200 });
+      try {
+        // Act
+        const result = await sut(['a'], io, { hookPath: HOOK, probeTimeoutMs: 200 });
 
-      // Assert
-      assert.equal(result, 2);
-      assert.equal(io.stderr.text, refusal('lane a has no live socket: start the relay first'));
-      assert.equal(existsSync(join(other, 'sessions')), false);
-      rmSync(other, { recursive: true, force: true });
+        // Assert
+        assert.equal(result, 2);
+        assert.equal(io.stderr.text, refusal('lane a has no live socket: start the relay first'));
+        assert.equal(existsSync(join(other, 'sessions')), false);
+      } finally {
+        rmSync(other, { recursive: true, force: true });
+      }
     });
 
     it('Given lane a whose socket path does not exist, When the settings are written, Then it is refused as having no live socket', async () => {

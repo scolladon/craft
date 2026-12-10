@@ -13,17 +13,24 @@ STATE_DIR="$RELAY_HOME/state"
 PID_FILE="$STATE_DIR/daemon.pid"
 OUT_FILE="$STATE_DIR/daemon.out"
 LOG_FILE="$STATE_DIR/relay.log"
+DAEMON_ARGV=(--lanes "$LANES" --sock-dir "$SOCK_DIR" --state "$STATE_DIR")
+
+POLL_S=0.1
+START_WAIT_POLLS=100
+STOP_WAIT_POLLS=50
+FAILURE_TAIL_LINES=20
 
 usage() {
   echo "usage: relay.sh start [daemon flags...] | stop | status | session <lane> [--] [claude args...]" >&2
   exit 2
 }
 
-# Shared by start, stop and status: a recorded pid counts only while it is alive and runs the daemon.
+# Shared by start, stop and status: a recorded pid counts only while it is alive and runs this
+# relay home's daemon, so a pid file can never point stop at another process.
 is_relay_pid() {
   local pid="$1"
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-  [[ "$(ps -p "$pid" -o command= 2>/dev/null || true)" == *relay-daemon.js* ]]
+  [[ "$(ps -ww -p "$pid" -o command= 2>/dev/null || true)" == *"relay-daemon.js ${DAEMON_ARGV[*]}"* ]]
 }
 
 recorded_pid() {
@@ -44,10 +51,10 @@ sockets_ready() {
 
 wait_for_sockets() {
   local pid="$1"
-  for _ in $(seq 1 100); do
+  for _ in $(seq 1 "$START_WAIT_POLLS"); do
     kill -0 "$pid" 2>/dev/null || return 1
     if sockets_ready; then return 0; fi
-    sleep 0.1
+    sleep "$POLL_S"
   done
   return 1
 }
@@ -55,7 +62,7 @@ wait_for_sockets() {
 fail_start() {
   local pid="$1"
   echo "relay: failed to start" >&2
-  tail -n 20 "$OUT_FILE" >&2
+  tail -n "$FAILURE_TAIL_LINES" "$OUT_FILE" >&2
   kill "$pid" 2>/dev/null || true
   rm -f "$PID_FILE"
   exit 1
@@ -77,7 +84,7 @@ cmd_start() {
   if [ -f "$RELAY_HOME/config.json" ]; then
     config_args=(--config "$RELAY_HOME/config.json")
   fi
-  nohup node "$ENGINE_DIR/bin/relay-daemon.js" --lanes "$LANES" --sock-dir "$SOCK_DIR" --state "$STATE_DIR" ${config_args[@]+"${config_args[@]}"} "$@" </dev/null >"$OUT_FILE" 2>&1 &
+  nohup node "$ENGINE_DIR/bin/relay-daemon.js" "${DAEMON_ARGV[@]}" ${config_args[@]+"${config_args[@]}"} "$@" </dev/null >"$OUT_FILE" 2>&1 &
   local pid=$!
   echo "$pid" >"$PID_FILE"
   wait_for_sockets "$pid" || fail_start "$pid"
@@ -86,10 +93,11 @@ cmd_start() {
 
 wait_for_exit() {
   local pid="$1"
-  for _ in $(seq 1 50); do
+  for _ in $(seq 1 "$STOP_WAIT_POLLS"); do
     kill -0 "$pid" 2>/dev/null || return 0
-    sleep 0.1
+    sleep "$POLL_S"
   done
+  return 1
 }
 
 cmd_stop() {
@@ -105,9 +113,18 @@ cmd_stop() {
     return 0
   fi
   kill -TERM "$pid"
-  wait_for_exit "$pid"
+  # A daemon that outlives the wait stays recorded: forgetting it would let the next start run a second one.
+  if ! wait_for_exit "$pid"; then
+    echo "relay: still running (pid $pid)" >&2
+    exit 1
+  fi
   rm -f "$PID_FILE"
   echo "relay: stopped"
+}
+
+# Anchored on the timestamp: an event word inside a logged request key is not an event.
+last_event() {
+  { grep -E "^[^ ]+ $1 " "$LOG_FILE" 2>/dev/null || true; } | tail -n 1
 }
 
 cmd_status() {
@@ -118,8 +135,21 @@ cmd_status() {
     return 1
   fi
   echo "relay: running (pid $pid)"
-  { grep ' listening ' "$LOG_FILE" 2>/dev/null || true; } | tail -n 1
-  { grep ' heartbeat ' "$LOG_FILE" 2>/dev/null || true; } | tail -n 1
+  last_event listening
+  last_event heartbeat
+}
+
+# The launcher's settings flags must stay the only ones: a second value could widen what the session loads.
+refuse_settings_flags() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      --settings | --settings=* | --setting-sources | --setting-sources=*)
+        echo "relay: session arguments may not set --settings or --setting-sources" >&2
+        exit 2
+        ;;
+    esac
+  done
 }
 
 cmd_session() {
@@ -127,6 +157,7 @@ cmd_session() {
   [ -n "$lane" ] || usage
   shift
   if [ "${1:-}" = "--" ]; then shift; fi
+  refuse_settings_flags "$@"
   settings="$(CRAFT_RELAY_HOME="$RELAY_HOME" node "$ENGINE_DIR/bin/relay-session.js" "$lane")" || exit 2
   exec claude --bg --setting-sources user --settings "$settings" "$@"
 }

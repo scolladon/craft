@@ -19,6 +19,16 @@ const RELAY_SH = fileURLToPath(
 )
 const DAEMON_FLAGS = ['--adapter', 'canned', '--canned-delay-s', '1']
 const LANES = 'a craft task\nb craft t2\n'
+const QUESTION = { question: 'Pick?', options: ['A'], multiSelect: false }
+// Sends one ask for the key in argv and leaves once the daemon answers or closes the socket.
+const ASK_SCRIPT = `
+const { connect } = require('node:net')
+const [path, key] = process.argv.slice(1)
+const request = { op: 'ask', key, kind: 'question', body: { questions: [${JSON.stringify(QUESTION)}] } }
+const socket = connect(path, () => socket.write(JSON.stringify(request) + '\\n'))
+socket.on('data', () => socket.destroy())
+socket.on('close', () => process.exit(0))
+`
 
 describe('relay.sh', () => {
   let root
@@ -46,6 +56,37 @@ describe('relay.sh', () => {
   const writeLanes = content => {
     mkdirSync(home, { recursive: true })
     writeFileSync(join(home, 'lanes'), content)
+  }
+  const sockOf = lane => join(home, 'sock', `${lane}.sock`)
+  const ask = (lane, key) =>
+    spawnSync('node', ['-e', ASK_SCRIPT, sockOf(lane), key], {
+      encoding: 'utf8',
+      timeout: 30000,
+    })
+  const untilLogged = pattern => {
+    const log = join(home, 'state', 'relay.log')
+    const deadline = Date.now() + 15000
+    while (Date.now() < deadline) {
+      if (existsSync(log) && pattern.test(readFileSync(log, 'utf8'))) return true
+      spawnSync('sleep', ['0.1'])
+    }
+    return false
+  }
+  // A process that is not the daemon but whose command line is the one given.
+  const impostor = (commandLine, prelude = '') =>
+    spawn('bash', ['-c', `${prelude}exec -a "${commandLine}" sleep 30`], {
+      stdio: 'ignore',
+    })
+  const daemonCommandLine = () =>
+    `node x/relay-daemon.js --lanes ${join(home, 'lanes')} --sock-dir ${join(home, 'sock')} --state ${join(home, 'state')}`
+  const untilCommandLine = (pid, wanted) => {
+    const deadline = Date.now() + 10000
+    while (Date.now() < deadline) {
+      const shown = spawnSync('ps', ['-ww', '-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
+      if (shown.stdout.includes(wanted)) return true
+      spawnSync('sleep', ['0.1'])
+    }
+    return false
   }
   const waitUntilDead = pid => {
     const deadline = Date.now() + 10000
@@ -142,7 +183,10 @@ describe('relay.sh', () => {
       // Assert
       assert.equal(result.status, 1)
       assert.match(result.stderr, /relay: failed to start/)
-      assert.match(result.stderr, /relay: /)
+      assert.match(
+        result.stderr,
+        /relay: refused to start: lane table refused: row needs 3 fields: a p/
+      )
       assert.equal(existsSync(pidFile()), false)
     })
 
@@ -226,6 +270,75 @@ describe('relay.sh', () => {
       }
     })
 
+    it('Given a client still waiting for its answer, When relay.sh stop runs, Then the daemon exits, the client sees the close and the pid file is removed', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', '--adapter', 'canned', '--canned-delay-s', '600'])
+      const pid = recordedPid()
+      const waiting = spawn('node', ['-e', ASK_SCRIPT, sockOf('a'), 'sid:waiting'], {
+        stdio: 'ignore',
+      })
+      const closed = new Promise(resolve => waiting.once('exit', resolve))
+      try {
+        assert.ok(untilLogged(/ post key=sid:waiting /))
+
+        // Act
+        const result = run(['stop'])
+
+        // Assert
+        assert.equal(result.status, 0, result.stderr)
+        assert.match(result.stdout, /relay: stopped/)
+        assert.ok(waitUntilDead(pid))
+        assert.equal(existsSync(pidFile()), false)
+        return closed
+      } finally {
+        if (waiting.exitCode === null) setTimeout(() => waiting.kill('SIGKILL'), 5000).unref()
+      }
+    })
+
+    it('Given a daemon that outlives the stop wait, When relay.sh stop runs, Then it exits 1, says it is still running and keeps the pid file', () => {
+      // Arrange
+      writeLanes(LANES)
+      mkdirSync(join(home, 'state'), { recursive: true })
+      const stubborn = impostor(daemonCommandLine(), "trap '' TERM; ")
+      try {
+        writeFileSync(pidFile(), `${stubborn.pid}\n`)
+        assert.ok(untilCommandLine(stubborn.pid, 'relay-daemon.js'))
+
+        // Act
+        const result = run(['stop'])
+
+        // Assert
+        assert.equal(result.status, 1)
+        assert.match(result.stderr, new RegExp(`relay: still running \\(pid ${stubborn.pid}\\)`))
+        assert.equal(recordedPid(), stubborn.pid)
+        assert.ok(isAlive(stubborn.pid))
+      } finally {
+        stubborn.kill('SIGKILL')
+        rmSync(pidFile(), { force: true })
+      }
+    })
+
+    it('Given a live process whose command line names relay-daemon.js for another relay home, When relay.sh stop runs, Then it is not signalled and the pid file is removed', () => {
+      // Arrange
+      mkdirSync(join(home, 'state'), { recursive: true })
+      const bystander = impostor('vim /elsewhere/relay-daemon.js --lanes /other/lanes')
+      try {
+        writeFileSync(pidFile(), `${bystander.pid}\n`)
+        assert.ok(untilCommandLine(bystander.pid, 'relay-daemon.js'))
+
+        // Act
+        const result = run(['stop'])
+
+        // Assert
+        assert.equal(result.status, 0)
+        assert.match(result.stdout, /relay: removed a stale pid file/)
+        assert.ok(isAlive(bystander.pid))
+      } finally {
+        bystander.kill('SIGKILL')
+      }
+    })
+
     it('Given a pid file holding non-digits, When relay.sh stop runs, Then it removes the file and signals nothing', () => {
       // Arrange
       mkdirSync(join(home, 'state'), { recursive: true })
@@ -255,6 +368,23 @@ describe('relay.sh', () => {
       assert.equal(result.status, 0, result.stderr)
       assert.match(result.stdout, new RegExp(`relay: running \\(pid ${pid}\\)`))
       assert.match(result.stdout, / listening adapter=canned lanes=2 /)
+    })
+
+    it('Given request keys holding the words listening and heartbeat, When relay.sh status runs, Then it prints the daemon listening line and nothing built from a key', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', '--adapter', 'canned', '--canned-delay-s', '0'])
+      ask('a', 'k heartbeat open=999 FORGED')
+      ask('a', 'k2 listening adapter=FORGED lanes=9')
+      assert.ok(untilLogged(/key=k2 listening adapter=FORGED/))
+
+      // Act
+      const result = run(['status'])
+
+      // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, / listening adapter=canned lanes=2 /)
+      assert.equal(result.stdout.includes('FORGED'), false, result.stdout)
     })
 
     it('Given no relay, When relay.sh status runs, Then it exits 1 with not running', () => {
@@ -340,25 +470,30 @@ describe('relay.sh', () => {
       assert.equal(existsSync(argvFile), false)
     })
 
-    it('Given a caller-supplied --setting-sources after the separator, When relay.sh session runs, Then the launcher flags stay first in the argv', () => {
-      // Arrange
-      writeLanes(LANES)
-      run(['start', ...DAEMON_FLAGS])
+    for (const forbidden of [
+      ['--setting-sources', 'project'],
+      ['--setting-sources=user,project'],
+      ['--settings', 'other.json'],
+      ['--settings=other.json'],
+    ]) {
+      it(`Given the caller argument ${forbidden[0]}, When relay.sh session runs, Then it exits 2, writes no settings file and claude is never run`, () => {
+        // Arrange
+        writeLanes(LANES)
+        run(['start', ...DAEMON_FLAGS])
 
-      // Act
-      const result = run(['session', 'a', '--', '--setting-sources', 'project'])
+        // Act
+        const result = run(['session', 'a', '--', '-p', 'hi', ...forbidden])
 
-      // Assert
-      assert.equal(result.status, 0, result.stderr)
-      const argv = readFileSync(argvFile, 'utf8').trimEnd().split('\n')
-      assert.deepEqual(argv.slice(0, 4), [
-        '--bg',
-        '--setting-sources',
-        'user',
-        '--settings',
-      ])
-      assert.deepEqual(argv.slice(5), ['--setting-sources', 'project'])
-    })
+        // Assert
+        assert.equal(result.status, 2)
+        assert.match(
+          result.stderr,
+          /relay: session arguments may not set --settings or --setting-sources/
+        )
+        assert.equal(existsSync(join(home, 'sessions')), false)
+        assert.equal(existsSync(argvFile), false)
+      })
+    }
   })
 
   describe('usage', () => {
