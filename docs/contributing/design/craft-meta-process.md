@@ -258,6 +258,7 @@ Fixed exit criteria, whatever fills a port:
 - The conductor proves a finding before fixing it, and applies the fix as a build commit.
 - Every commit made after a read is read again by a fresh reader, on its delta: a fix, behaviour added late, a verify fix, a learned test.
 - A finding proven benign is recorded and not raised again.
+- A design read judges rules, the threat model and examples, not whether a list of cases is complete: build's tests and the change review judge that on real code.
 - Converged when only LOW findings remain; at most 3 cycles.
 - A fix for a HIGH or CRITICAL security finding is a blocking ask before it is committed.
 
