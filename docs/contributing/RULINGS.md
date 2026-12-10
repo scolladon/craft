@@ -754,3 +754,4 @@ infer it from `DOCTRINE.md` and the code.
 - R-748 [engine/src/relay/lanes.js, engine/src/relay/daemon-main.js] The lane table is fixed at daemon start, one daemon serving several sessions. Refused: One lane per daemon · A fixed table plus an add-only reload on `SIGHUP`. Adopted: DOCTRINE(D-8).
 - R-749 [engine/src/relay/**] The pending marker is dropped, since nothing shipped reads it. Refused: Keep it for a future driver.
 - R-750 [engine/src/relay/adapters/canned.js, engine/src/relay/daemon-main.js, scripts/relay.sh] The canned adapter ships in the daemon and runs only on an explicit `--adapter canned`. Refused: Test-only, injected in-process.
+- R-751 [scripts/relay.sh, engine/src/relay/session-main.js, docs/guides/ask-relay.md] The relay home defaults to `<home>/.config/craft-relay`, and `CRAFT_RELAY_HOME` overrides it. Refused: `<home>/.craft-relay`, the spike's directory · No default, `CRAFT_RELAY_HOME` required.
