@@ -17,14 +17,14 @@ describe('lane table', () => {
     ]);
   });
 
-  for (const [title, text, reason = /./] of [
-    ['a duplicate id', 'a p t\na p u'],
-    ['two ids on one project and task', 'a p t one\nb p t  one', /duplicate project\/task p t one/],
-    ['a two-field row', 'a p'],
-    ['an id that is not a file name', '../x p t'],
-    ['no rows', '# nothing\n'],
+  for (const [title, text, reason] of [
+    ['a duplicate id', 'a p t\na p u', 'duplicate lane id a'],
+    ['two ids on one project and task', 'a p t one\nb p t  one', 'duplicate project/task p t one'],
+    ['a two-field row', 'a p', 'row needs 3 fields: a p'],
+    ['an id that is not a file name', '../x p t', 'invalid lane id ../x'],
+    ['no rows', '# nothing\n', 'no rows'],
   ]) {
-    it(`Given ${title}, When parsed, Then it is refused`, () => {
+    it(`Given ${title}, When parsed, Then it is refused with its reason`, () => {
       // Arrange
       const sut = parseLaneTable;
 
@@ -32,8 +32,7 @@ describe('lane table', () => {
       const act = () => sut(text);
 
       // Assert
-      assert.throws(act, /lane table refused/);
-      assert.throws(act, reason);
+      assert.throws(act, { message: `lane table refused: ${reason}` });
     });
   }
 });

@@ -747,14 +747,26 @@ test('Given hooks/hooks.json, when parsed, then PreToolUse binds Bash to the quo
   ]);
 });
 
-test('Given hooks/hooks.json, when parsed, then no event binds an AskUserQuestion matcher', () => {
+const TOOL_EVENTS = ['PreToolUse', 'PostToolUse', 'PermissionRequest'];
+// A tool matcher is a regular expression over the tool name; an empty or missing one matches every tool.
+const bindsTool = (tool, { matcher }) => !matcher || new RegExp(`^(?:${matcher})$`).test(tool);
+
+test('Given hooks/hooks.json, when parsed, then no tool event binding matches AskUserQuestion', () => {
   const sut = readHooksConfig();
 
-  const result = Object.values(sut.hooks)
-    .flat()
-    .filter(binding => binding.matcher === 'AskUserQuestion');
+  const result = TOOL_EVENTS.flatMap(event =>
+    (sut.hooks[event] ?? []).filter(binding => bindsTool('AskUserQuestion', binding)).map(binding => `${event}:${binding.matcher}`),
+  );
 
   assert.deepStrictEqual(result, []);
+});
+
+test('Given tool matchers, when checked against AskUserQuestion, then an alternation, a wildcard and an empty or missing matcher bind it and Bash does not', () => {
+  const sut = bindsTool;
+
+  const result = ['Bash|AskUserQuestion', '.*', '', undefined, 'Bash'].map(matcher => sut('AskUserQuestion', { matcher }));
+
+  assert.deepStrictEqual(result, [true, true, true, true, false]);
 });
 
 for (const { event, script } of REGISTERED_HOOKS) {

@@ -50,6 +50,30 @@ describe('relay import boundary', () => {
     assert.deepEqual(result, []);
   });
 
+  it('Given source text with a static, a side-effect and a dynamic import, When specifiers are extracted, Then all three are found', () => {
+    // Arrange
+    const sut = extractSpecifiers;
+    const source = "import a from 'node:fs';\nimport './x.js';\nconst b = await import('../y.js');\n";
+
+    // Act
+    const result = sut(source);
+
+    // Assert
+    assert.deepEqual(result, ['node:fs', './x.js', '../y.js']);
+  });
+
+  it('Given specifiers reaching the engine, a package, a relay sibling and a built-in, When checked from a relay file, Then only the sibling and the built-in are allowed', () => {
+    // Arrange
+    const sut = isAllowed;
+    const file = join(RELAY_DIR, 'x.js');
+
+    // Act
+    const result = ['../cli-io.js', 'js-yaml', './lanes.js', 'node:fs'].map((specifier) => sut(file, specifier));
+
+    // Assert
+    assert.deepEqual(result, [false, false, true, true]);
+  });
+
   it('Given engine/src/relay, When enumerated, Then it holds at least one module', () => {
     // Arrange
     const sut = relaySources;
