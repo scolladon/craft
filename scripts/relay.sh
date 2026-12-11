@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Operate the ask relay daemon: start | stop | status | session <lane> [--] [claude args...]
+# Operate the ask relay daemon: start | stop | status | session <lane> [--driver-state <dir>] [--] [claude args...]
 set -euo pipefail
 umask 077
 
@@ -21,7 +21,7 @@ STOP_WAIT_POLLS=50
 FAILURE_TAIL_LINES=20
 
 usage() {
-  echo "usage: relay.sh start [daemon flags...] | stop | status | session <lane> [--] [claude args...]" >&2
+  echo "usage: relay.sh start [daemon flags...] | stop | status | session <lane> [--driver-state <dir>] [--] [claude args...]" >&2
   exit 2
 }
 
@@ -148,17 +148,47 @@ refuse_settings_flags() {
         echo "relay: session arguments may not set --settings or --setting-sources" >&2
         exit 2
         ;;
+      --driver-state | --driver-state=*)
+        echo "relay: --driver-state goes right after the lane, its directory as the next word" >&2
+        exit 2
+        ;;
     esac
   done
 }
 
+# The directory is checked by driver-state's own resolver, so a launch never records a path the driver would refuse.
+require_driver_state() {
+  local status=0
+  CRAFT_DRIVER_STATE="$1" bash "$SCRIPTS_DIR/driver-state.sh" active >/dev/null || status=$?
+  case "$status" in
+    0) ;;
+    1) echo "relay: --driver-state needs a directory" >&2; exit 2 ;;
+    *) exit 2 ;;
+  esac
+}
+
+readonly DROPPED_DRIVER_STATE_NOTE="relay: dropped CRAFT_DRIVER_STATE from the environment; pass --driver-state <dir> to drive this session"
+
 cmd_session() {
-  local lane="${1:-}" settings
+  local lane="${1:-}" settings inherited_state="${CRAFT_DRIVER_STATE:-}" driven=""
   [ -n "$lane" ] || usage
   shift
+  local -a session_args=("$lane")
+  if [ "${1:-}" = "--driver-state" ]; then
+    [ "$#" -ge 2 ] || usage
+    require_driver_state "$2"
+    session_args+=(--driver-state "$2")
+    driven="yes"
+    shift 2
+  fi
   if [ "${1:-}" = "--" ]; then shift; fi
   refuse_settings_flags "$@"
-  settings="$(CRAFT_RELAY_HOME="$RELAY_HOME" node "$ENGINE_DIR/bin/relay-session.js" "$lane")" || exit 2
+  settings="$(CRAFT_RELAY_HOME="$RELAY_HOME" node "$ENGINE_DIR/bin/relay-session.js" "${session_args[@]}")" || exit 2
+  if [ -n "$inherited_state" ] && [ -z "$driven" ]; then
+    echo "$DROPPED_DRIVER_STATE_NOTE" >&2
+  fi
+  # An exported value would otherwise reach the background service and every later session.
+  unset CRAFT_DRIVER_STATE
   exec claude --bg --setting-sources user --settings "$settings" "$@"
 }
 

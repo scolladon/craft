@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -19,6 +21,12 @@ const RELAY_SH = fileURLToPath(
 )
 const DAEMON_FLAGS = ['--adapter', 'canned', '--canned-delay-s', '1']
 const LANES = 'a craft task\nb craft t2\n'
+const NOTE =
+  'relay: dropped CRAFT_DRIVER_STATE from the environment; pass --driver-state <dir> to drive this session\n'
+const USAGE_LINE =
+  'usage: relay.sh start [daemon flags...] | stop | status | session <lane> [--driver-state <dir>] [--] [claude args...]\n'
+const MISPLACED_LINE =
+  'relay: --driver-state goes right after the lane, its directory as the next word\n'
 const QUESTION = { question: 'Pick?', options: ['A'], multiSelect: false }
 // Sends one ask for the key in argv and leaves once the daemon answers or closes the socket.
 const ASK_SCRIPT = `
@@ -35,6 +43,7 @@ describe('relay.sh', () => {
   let home
   let env
   let argvFile
+  let envFile
 
   const run = args =>
     spawnSync('bash', [RELAY_SH, ...args], {
@@ -57,6 +66,22 @@ describe('relay.sh', () => {
     mkdirSync(home, { recursive: true })
     writeFileSync(join(home, 'lanes'), content)
   }
+  const claudeEnv = () => readFileSync(envFile, 'utf8')
+  const claudeHasDriverState = () =>
+    /^CRAFT_DRIVER_STATE=/m.test(claudeEnv())
+  const stateDir = name => {
+    const dir = join(root, name)
+    mkdirSync(dir)
+    return dir
+  }
+  const drivenSettingsFile = dir =>
+    join(
+      home,
+      'sessions',
+      `a.${createHash('sha256').update(dir).digest('hex').slice(0, 16)}.settings.json`
+    )
+  const readSettings = file => JSON.parse(readFileSync(file, 'utf8'))
+  const claudeArgv = () => readFileSync(argvFile, 'utf8').trimEnd().split('\n')
   const sockOf = lane => join(home, 'sock', `${lane}.sock`)
   const ask = (lane, key) =>
     spawnSync('node', ['-e', ASK_SCRIPT, sockOf(lane), key], {
@@ -100,11 +125,12 @@ describe('relay.sh', () => {
     root = mkdtempSync('/tmp/r-')
     home = join(root, 'h')
     argvFile = join(root, 'argv.txt')
+    envFile = join(root, 'claude-env.txt')
     mkdirSync(join(root, 'bin'))
     const stub = join(root, 'bin', 'claude')
     writeFileSync(
       stub,
-      '#!/bin/bash\nprintf \'%s\\n\' "$@" > "$CLAUDE_ARGV"\n'
+      '#!/bin/bash\nprintf \'%s\\n\' "$@" > "$CLAUDE_ARGV"\nenv > "$CLAUDE_ENV"\n'
     )
     chmodSync(stub, 0o755)
     env = {
@@ -112,6 +138,7 @@ describe('relay.sh', () => {
       HOME: root,
       CRAFT_RELAY_HOME: home,
       CLAUDE_ARGV: argvFile,
+      CLAUDE_ENV: envFile,
     }
   })
 
@@ -445,6 +472,259 @@ describe('relay.sh', () => {
       assert.equal(settings.hooks.PreToolUse[0].hooks[0].timeout, 86400)
     })
 
+    it('Given a running relay and a driver state dir, When relay.sh session a runs with --driver-state and extra args, Then claude gets the driven settings file, the settings env holds the dir, and claude sees no CRAFT_DRIVER_STATE', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      const dir = stateDir('ds')
+
+      // Act
+      const result = run(['session', 'a', '--driver-state', dir, '--', '-p', 'hi'])
+
+      // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(result.stderr, '')
+      const settingsFile = drivenSettingsFile(dir)
+      assert.deepEqual(claudeArgv(), [
+        '--bg',
+        '--setting-sources',
+        'user',
+        '--settings',
+        settingsFile,
+        '-p',
+        'hi',
+      ])
+      assert.equal(statSync(settingsFile).mode & 0o777, 0o600)
+      const settings = readSettings(settingsFile)
+      assert.deepEqual(settings.env, {
+        RELAY_SOCKET: sockOf('a'),
+        CRAFT_DRIVER_STATE: dir,
+      })
+      assert.deepEqual(Object.keys(settings), ['env', 'hooks'])
+      assert.equal(settings.hooks.PreToolUse.length, 1)
+      assert.equal(claudeHasDriverState(), false)
+    })
+
+    it('Given a driver state dir and no -- separator, When relay.sh session a --driver-state <dir> -p hi runs, Then claude gets the same argv as with the separator', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      const dir = stateDir('ds')
+
+      // Act
+      const result = run(['session', 'a', '--driver-state', dir, '-p', 'hi'])
+
+      // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.deepEqual(claudeArgv(), [
+        '--bg',
+        '--setting-sources',
+        'user',
+        '--settings',
+        drivenSettingsFile(dir),
+        '-p',
+        'hi',
+      ])
+    })
+
+    it('Given CRAFT_DRIVER_STATE set in the caller env and --driver-state given, When relay.sh session a runs, Then the settings hold the flag\'s dir, nothing is printed and claude sees no CRAFT_DRIVER_STATE', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      const envDir = stateDir('b')
+      const flagDir = stateDir('a-dir')
+      env.CRAFT_DRIVER_STATE = envDir
+
+      // Act
+      const result = run(['session', 'a', '--driver-state', flagDir])
+
+      // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(result.stderr, '')
+      assert.equal(claudeArgv()[4], drivenSettingsFile(flagDir))
+      assert.equal(
+        readSettings(drivenSettingsFile(flagDir)).env.CRAFT_DRIVER_STATE,
+        flagDir
+      )
+      assert.equal(existsSync(drivenSettingsFile(envDir)), false)
+      assert.equal(claudeHasDriverState(), false)
+    })
+
+    it('Given CRAFT_DRIVER_STATE set but empty in the caller env, When relay.sh session a runs, Then nothing is printed, the launch is undriven and claude sees no CRAFT_DRIVER_STATE', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      env.CRAFT_DRIVER_STATE = ''
+
+      // Act
+      const result = run(['session', 'a'])
+
+      // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(result.stderr, '')
+      assert.equal(claudeHasDriverState(), false)
+      const settings = readSettings(join(home, 'sessions', 'a.settings.json'))
+      assert.deepEqual(Object.keys(settings.env), ['RELAY_SOCKET'])
+    })
+
+    for (const [word, buildArgs, buildStderr] of [
+      [
+        'an empty driver state',
+        () => ['session', 'a', '--driver-state', ''],
+        () => 'relay: --driver-state needs a directory\n',
+      ],
+      [
+        'a relative driver state',
+        () => ['session', 'a', '--driver-state', 'rel/dir'],
+        () =>
+          'driver-state: CRAFT_DRIVER_STATE is not an absolute path: rel/dir\n',
+      ],
+      [
+        'a missing driver state dir',
+        () => ['session', 'a', '--driver-state', join(root, 'nope')],
+        () =>
+          `driver-state: CRAFT_DRIVER_STATE does not exist: ${join(root, 'nope')}\n`,
+      ],
+      [
+        'a driver state that is a regular file',
+        () => {
+          writeFileSync(join(root, 'plain'), '')
+          return ['session', 'a', '--driver-state', join(root, 'plain')]
+        },
+        () =>
+          `driver-state: CRAFT_DRIVER_STATE is not a directory: ${join(root, 'plain')}\n`,
+      ],
+    ]) {
+      it(`Given ${word}, When relay.sh session runs, Then it exits 2 with the refusal line, writes no settings file and claude is never run`, () => {
+        // Arrange
+        writeLanes(LANES)
+        run(['start', ...DAEMON_FLAGS])
+        const args = buildArgs()
+
+        // Act
+        const result = run(args)
+
+        // Assert
+        assert.equal(result.status, 2)
+        assert.equal(result.stderr, buildStderr())
+        assert.equal(existsSync(join(home, 'sessions')), false)
+        assert.equal(existsSync(argvFile), false)
+      })
+    }
+
+    it('Given a driver state dir without write permission, When relay.sh session runs, Then it exits 2 with driver-state\'s not-writable line, writes no settings file and claude is never run', { skip: process.getuid() === 0 }, () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      const dir = stateDir('ro')
+      chmodSync(dir, 0o500)
+
+      try {
+        // Act
+        const result = run(['session', 'a', '--driver-state', dir])
+
+        // Assert
+        assert.equal(result.status, 2)
+        assert.ok(
+          result.stderr.startsWith(
+            `driver-state: CRAFT_DRIVER_STATE is not writable: ${dir}: `
+          ),
+          result.stderr
+        )
+        assert.equal(result.stderr.endsWith('\n'), true)
+        assert.equal(result.stderr.trimEnd().split('\n').length, 1)
+        assert.equal(existsSync(join(home, 'sessions')), false)
+        assert.equal(existsSync(argvFile), false)
+      } finally {
+        chmodSync(dir, 0o700)
+      }
+    })
+
+    it('Given CRAFT_DRIVER_STATE set in the caller env and no --driver-state, When relay.sh session a runs, Then it prints the drop note once, launches undriven and claude sees no CRAFT_DRIVER_STATE', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      env.CRAFT_DRIVER_STATE = stateDir('inherited')
+
+      // Act
+      const result = run(['session', 'a'])
+
+      // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(result.stderr, NOTE)
+      assert.equal(existsSync(argvFile), true)
+      assert.deepEqual(readdirSync(join(home, 'sessions')), ['a.settings.json'])
+      const settings = readSettings(join(home, 'sessions', 'a.settings.json'))
+      assert.deepEqual(Object.keys(settings.env), ['RELAY_SOCKET'])
+      assert.equal(claudeHasDriverState(), false)
+    })
+
+    it('Given CRAFT_DRIVER_STATE set in the caller env and a forbidden --settings argument, When relay.sh session a runs, Then it exits 2 and prints the refusal line alone', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      env.CRAFT_DRIVER_STATE = stateDir('inherited')
+
+      // Act
+      const result = run(['session', 'a', '--', '--settings', 'other.json'])
+
+      // Assert
+      assert.equal(result.status, 2)
+      assert.equal(
+        result.stderr,
+        'relay: session arguments may not set --settings or --setting-sources\n'
+      )
+      assert.equal(existsSync(join(home, 'sessions')), false)
+      assert.equal(existsSync(argvFile), false)
+    })
+
+    for (const [word, buildArgs, expected] of [
+      [
+        '--driver-state with no value',
+        () => ['session', 'a', '--driver-state'],
+        USAGE_LINE,
+      ],
+      [
+        '--driver-state after the separator',
+        () => ['session', 'a', '--', '--driver-state', stateDir('ds')],
+        MISPLACED_LINE,
+      ],
+      [
+        '--driver-state=<dir> right after the lane',
+        () => ['session', 'a', '--driver-state=/x'],
+        MISPLACED_LINE,
+      ],
+      [
+        '--driver-state=<dir> among claude args',
+        () => ['session', 'a', '--', '-p', 'hi', '--driver-state=/x'],
+        MISPLACED_LINE,
+      ],
+      [
+        '--driver-state given twice',
+        () => {
+          const dir = stateDir('ds')
+          return ['session', 'a', '--driver-state', dir, '--driver-state', dir]
+        },
+        MISPLACED_LINE,
+      ],
+    ]) {
+      it(`Given ${word}, When relay.sh session runs, Then it exits 2 with the refusal line, writes no settings file and claude is never run`, () => {
+        // Arrange
+        writeLanes(LANES)
+        run(['start', ...DAEMON_FLAGS])
+        const args = buildArgs()
+
+        // Act
+        const result = run(args)
+
+        // Assert
+        assert.equal(result.status, 2)
+        assert.equal(result.stderr, expected)
+        assert.equal(existsSync(join(home, 'sessions')), false)
+        assert.equal(existsSync(argvFile), false)
+      })
+    }
+
     it('Given a lane missing from the table, When relay.sh session runs, Then it exits 2 and claude is never run', () => {
       // Arrange
       writeLanes(LANES)
@@ -472,12 +752,14 @@ describe('relay.sh', () => {
       assert.equal(existsSync(argvFile), false)
     })
 
-    for (const forbidden of [
+    const forbiddenArgs = [
       ['--setting-sources', 'project'],
       ['--setting-sources=user,project'],
       ['--settings', 'other.json'],
       ['--settings=other.json'],
-    ]) {
+    ]
+
+    for (const forbidden of forbiddenArgs) {
       it(`Given the caller argument ${forbidden[0]}, When relay.sh session runs, Then it exits 2, writes no settings file and claude is never run`, () => {
         // Arrange
         writeLanes(LANES)
@@ -496,6 +778,95 @@ describe('relay.sh', () => {
         assert.equal(existsSync(argvFile), false)
       })
     }
+
+    for (const forbidden of forbiddenArgs) {
+      it(`Given --driver-state <dir> and the caller argument ${forbidden[0]}, When relay.sh session runs, Then it exits 2, writes no settings file and claude is never run`, () => {
+        // Arrange
+        writeLanes(LANES)
+        run(['start', ...DAEMON_FLAGS])
+        const dir = stateDir('ds')
+
+        // Act
+        const result = run([
+          'session',
+          'a',
+          '--driver-state',
+          dir,
+          '--',
+          '-p',
+          'hi',
+          ...forbidden,
+        ])
+
+        // Assert
+        assert.equal(result.status, 2)
+        assert.match(
+          result.stderr,
+          /relay: session arguments may not set --settings or --setting-sources/
+        )
+        assert.equal(existsSync(join(home, 'sessions')), false)
+        assert.equal(existsSync(argvFile), false)
+      })
+    }
+
+    for (const [word, buildArgs] of [
+      ['undriven', () => ['session', 'a', '--', '-p', 'hi']],
+      [
+        'driven',
+        () => [
+          'session',
+          'a',
+          '--driver-state',
+          stateDir('ds'),
+          '--',
+          '-p',
+          'hi',
+        ],
+      ],
+    ]) {
+      it(`Given a config.json holding sentinel tokens, When relay.sh session runs ${word}, Then neither sentinel is in the settings file or in claude's environment`, () => {
+        // Arrange
+        mkdirSync(home, { recursive: true })
+        writeFileSync(
+          join(home, 'config.json'),
+          '{"appToken":"xapp-SENTINEL-APP","botToken":"xoxb-SENTINEL-BOT","allowList":["U1"]}',
+          { mode: 0o600 }
+        )
+        chmodSync(home, 0o700)
+        writeLanes(LANES)
+        run(['start', ...DAEMON_FLAGS])
+        const args = buildArgs()
+
+        // Act
+        const result = run(args)
+
+        // Assert
+        assert.equal(result.status, 0, result.stderr)
+        const settingsText = readFileSync(claudeArgv()[4], 'utf8')
+        for (const sentinel of ['xapp-SENTINEL-APP', 'xoxb-SENTINEL-BOT']) {
+          assert.equal(settingsText.includes(sentinel), false)
+          assert.equal(claudeEnv().includes(sentinel), false)
+        }
+      })
+    }
+
+    it('Given --driver-state <dir> and a lane missing from the table, When relay.sh session runs, Then it exits 2 with the relay-session refusal and claude is never run', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      const dir = stateDir('ds')
+
+      // Act
+      const result = run(['session', 'zz', '--driver-state', dir])
+
+      // Assert
+      assert.equal(result.status, 2)
+      assert.equal(
+        result.stderr,
+        'relay-session: refused: lane zz is not in the lane table\n'
+      )
+      assert.equal(existsSync(argvFile), false)
+    })
   })
 
   describe('usage', () => {
