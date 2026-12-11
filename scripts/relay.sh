@@ -19,6 +19,8 @@ POLL_S=0.1
 START_WAIT_POLLS=100
 STOP_WAIT_POLLS=50
 FAILURE_TAIL_LINES=20
+# The exit status driver-state.sh active gives an unset or empty directory.
+DRIVER_STATE_NOT_DRIVEN=1
 
 usage() {
   echo "usage: relay.sh start [daemon flags...] | stop | status | session <lane> [--driver-state <dir>] [--] [claude args...]" >&2
@@ -162,7 +164,7 @@ require_driver_state() {
   CRAFT_DRIVER_STATE="$1" bash "$SCRIPTS_DIR/driver-state.sh" active >/dev/null || status=$?
   case "$status" in
     0) ;;
-    1) echo "relay: --driver-state needs a directory" >&2; exit 2 ;;
+    "$DRIVER_STATE_NOT_DRIVEN") echo "relay: --driver-state needs a directory" >&2; exit 2 ;;
     *) exit 2 ;;
   esac
 }
