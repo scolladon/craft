@@ -747,6 +747,28 @@ test('Given hooks/hooks.json, when parsed, then PreToolUse binds Bash to the quo
   ]);
 });
 
+const TOOL_EVENTS = ['PreToolUse', 'PostToolUse', 'PermissionRequest'];
+// A tool matcher is a regular expression over the tool name; an empty or missing one matches every tool.
+const bindsTool = (tool, { matcher }) => !matcher || new RegExp(`^(?:${matcher})$`).test(tool);
+
+test('Given hooks/hooks.json, when parsed, then no tool event binding matches AskUserQuestion', () => {
+  const sut = readHooksConfig();
+
+  const result = TOOL_EVENTS.flatMap(event =>
+    (sut.hooks[event] ?? []).filter(binding => bindsTool('AskUserQuestion', binding)).map(binding => `${event}:${binding.matcher}`),
+  );
+
+  assert.deepStrictEqual(result, []);
+});
+
+test('Given tool matchers, when checked against AskUserQuestion, then an alternation, a wildcard and an empty or missing matcher bind it and Bash does not', () => {
+  const sut = bindsTool;
+
+  const result = ['Bash|AskUserQuestion', '.*', '', undefined, 'Bash'].map(matcher => sut('AskUserQuestion', { matcher }));
+
+  assert.deepStrictEqual(result, [true, true, true, true, false]);
+});
+
 for (const { event, script } of REGISTERED_HOOKS) {
   test(`Given a plugin root containing a space, when the ${event} command is expanded by sh, then it is one word naming the executable hook under that root`, () => {
     withSpacedRoots(({ plugin }) => {

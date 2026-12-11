@@ -43,7 +43,7 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Trigger:** A designer proposes deferring a protection until the failure is observed live.
 - **Rule:** Ship the protection for a known failure mode now, with the same bindings and silent no-op as its sibling.
 - **Evidence:** R-375, R-373
-- **Counter-cases:** R-599 — there is no launch boundary to attach the check to, so it stays on demand
+- **Counter-cases:** R-599 — there is no launch boundary to attach the check to, so it stays on demand; R-747 — the protection could not be exercised in the change and would bring back the daemon but neither its sessions nor their questions, so the failure is listed as a limit
 
 ## D-8 — Ship on the confirmed contract; record the unconfirmed remainder as an open row instead of gating on it
 - **Trigger:** A feature rests on a confirmed contract while part of the surrounding shape is unconfirmed.
@@ -85,4 +85,10 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Trigger:** A choice turns on a fact about a tool, a corpus or a platform that nobody has measured.
 - **Rule:** Run the probe or the census first, let its outcome pick the route, and record the versions measured.
 - **Evidence:** R-399, R-686, R-324
+- **Counter-cases:** none
+
+## D-15 — A writer ships with its reader
+- **Trigger:** Code produces an output (a file, a marker, a field) that nothing in the shipped tree reads.
+- **Rule:** Cut the writer, and bring it back together with its reader.
+- **Evidence:** R-749
 - **Counter-cases:** none

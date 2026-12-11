@@ -11,7 +11,7 @@ evidence:
 source: { run: doctrine-register, phase: implementation, date: 2026-11-20 }
 status: active
 supersedes: []
-last-verified: 2026-11-20
+last-verified: 2026-12-10
 ---
 # 013 — A gate that scans tracked files is blind to a new file you have not staged
 

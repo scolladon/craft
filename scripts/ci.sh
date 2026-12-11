@@ -7,6 +7,10 @@ set -euo pipefail
 # Resolve from repo root so relative paths and globs are call-site independent.
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# A test that awaits a promise that never settles would hang the gate for ever. Ten minutes is
+# far above any healthy run, loaded host included, so the bound only ever fails a real hang.
+TEST_TIMEOUT_MS=600000
+
 # run_suite <label> <test-dir> [cd-dir]
 # Enumerates <test-dir>'s *.test.js files independently of node's own glob
 # expansion (find, not node --test's glob) and passes the sorted list as
@@ -36,7 +40,7 @@ run_suite() {
   fi
 
   local output status
-  output="$(cd "$run_cwd" && node --test "${run_files[@]}" 2>&1)" && status=0 || status=$?
+  output="$(cd "$run_cwd" && node --test --test-timeout="$TEST_TIMEOUT_MS" "${run_files[@]}" 2>&1)" && status=0 || status=$?
   echo "$output"
   [ "$status" -eq 0 ] || {
     echo "ci: ${label} node --test failed (exit ${status})" >&2

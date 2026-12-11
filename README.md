@@ -224,8 +224,8 @@ in code where a silent regression is expensive to discover later.
 ## craft builds craft
 
 Every feature in this repo was delivered by a craft run, and the artifacts are the
-receipts: [102 design docs](docs/contributing/design/), [100 parted plans](docs/contributing/plan/),
-[742 rulings](docs/contributing/RULINGS.md), [14 lessons](docs/contributing/lessons/), and [raw telemetry for 25 runs](docs/contributing/metrics-baseline.report.json)
+receipts: [103 design docs](docs/contributing/design/), [101 parted plans](docs/contributing/plan/),
+[751 rulings](docs/contributing/RULINGS.md), [17 lessons](docs/contributing/lessons/), and [raw telemetry for 25 runs](docs/contributing/metrics-baseline.report.json)
 — plus an [instantiation record](docs/contributing/archive/SC5-second-instantiation-record.md)
 proving the zero-config pipeline on a second, unrelated Python/pytest repo.
 
@@ -314,6 +314,7 @@ session resumes from the last artifact — the plan's context blocks, not scroll
 |---|---|
 | [guides/customizing.md](docs/guides/customizing.md) | mental model + full injection catalog |
 | [guides/concepts.md](docs/guides/concepts.md) | why craft is shaped this way, in five familiar frames |
+| [guides/ask-relay.md](docs/guides/ask-relay.md) | put a background session's questions to a person in Slack |
 | [DESIGN-customizable-engine.md](docs/contributing/prd/DESIGN-customizable-engine.md) | living architecture: phases, ports, enforcement |
 | [docs/contributing/RULINGS.md](docs/contributing/RULINGS.md) | rulings register |
 | [examples/](examples/) | one runnable sample per injection point |

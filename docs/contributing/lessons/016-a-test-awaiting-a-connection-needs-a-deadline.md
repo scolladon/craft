@@ -1,0 +1,38 @@
+---
+subjects:
+  - engine/test/**/*.test.js
+  - test/**/*.test.js
+  - scripts/ci.sh
+phases: [implementation, review]
+kind: trap
+trigger: writing a test that awaits a socket, a server reply or a child process
+evidence:
+  - engine/test/relay/hook-main.test.js:37-41
+  - engine/test/relay/hook-main.test.js:304
+  - engine/test/relay/daemon-main.test.js:711
+  - scripts/ci.sh:39
+source: { run: ask-relay-v1, phase: review, date: 2026-12-10 }
+status: active
+supersedes: []
+last-verified: 2026-12-10
+---
+# 016 — A test that awaits a connection with no deadline hangs the gate
+
+## Context
+
+The tests review of ask-relay-v1 needed three rounds. Twice the finding had the same shape: a row awaited a promise that only the behaviour under test could settle. Breaking that behaviour on a copy did not fail the row, it hung the file, and an open client socket kept the process alive. `scripts/ci.sh` runs `node --test` with no test timeout, so the gate would hang as well.
+
+## Lesson
+
+A test whose awaited promise depends on the code under test fails by hanging, not by assertion. A socket, server or child it leaves open then keeps the test process from exiting.
+
+## How to apply
+
+- Race every awaited socket, reply or child against a deadline and assert which one won.
+- Release sockets, servers and children in `finally` or `afterEach`, also when an assertion throws.
+- Unref or clear the deadline timer, so a passing file exits at once.
+- Prove it: break the behaviour on a copy of the module and check the file fails within the deadline.
+
+## Evidence
+
+`engine/test/relay/hook-main.test.js:37-41` is the deadline helper and line 304 a row that uses it; `engine/test/relay/daemon-main.test.js:711` releases its client in a `finally`. Remove the deadline or the `finally`, break the behaviour, and the file hangs: `scripts/ci.sh:39` passes no test timeout.
