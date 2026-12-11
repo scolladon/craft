@@ -33,8 +33,8 @@ service.
 A relayed session takes the variable through `scripts/relay.sh session <lane> --driver-state <dir>`
 (see `docs/guides/ask-relay.md`). The launcher checks `<dir>` with `driver-state.sh active`,
 writes it into the settings file it passes as `--settings`, and unsets `CRAFT_DRIVER_STATE`
-before it runs `claude`. An exported value is dropped with a stderr note, never used, so the
-export rule above holds.
+before it runs `claude`. An exported value is never used, so the export rule above holds:
+without `--driver-state` it is dropped with a stderr note, with it silently.
 
 ## State dir layout
 
