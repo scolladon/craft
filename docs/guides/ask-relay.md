@@ -51,6 +51,7 @@ Everything lives in the relay home: `<home>/.config/craft-relay`. Set `CRAFT_REL
 | `sock/<lane-id>.sock` | the daemon | the lane socket |
 | `state/daemon.pid`, `state/daemon.out`, `state/relay.log` | the daemon and `relay.sh` | pid, daemon output, log |
 | `sessions/<lane-id>.settings.json` | `relay.sh session` | settings for a relayed session |
+| `sessions/<lane-id>.<h>.settings.json` | `relay.sh session --driver-state` | settings for a driven relayed session; `<h>` is the first 16 hex digits of the sha256 of the state dir |
 
 Make the directory mode 0700 and `config.json` mode 0600. The directory must sit outside any git work tree. A dotfiles repository at `<home>` counts: the relay then refuses to start, so set `CRAFT_RELAY_HOME` outside it.
 
@@ -86,12 +87,16 @@ The daemon's default adapter is `slack`. Without `config.json` it refuses to sta
 ## Launch a relayed session
 
 ```bash
-scripts/relay.sh session <lane-id> -- <claude args>
+scripts/relay.sh session <lane-id> [--driver-state <dir>] -- <claude args>
 ```
 
-This writes `<relay-home>/sessions/<lane-id>.settings.json` and runs `claude --bg --setting-sources user --settings <file>` followed by your arguments. The settings hold two things: `RELAY_SOCKET` in `env`, set to the lane socket, and a `PreToolUse` hook on `AskUserQuestion` with a `timeout` of 86400 seconds.
+This writes `<relay-home>/sessions/<lane-id>.settings.json` and runs `claude --bg --setting-sources user --settings <file>` followed by your arguments. The settings hold `RELAY_SOCKET` in `env`, set to the lane socket, a `PreToolUse` hook on `AskUserQuestion` with a `timeout` of 86400 seconds, and, with `--driver-state <dir>`, `CRAFT_DRIVER_STATE` in `env`, set to `<dir>` as given. A driven launch writes `sessions/<lane-id>.<h>.settings.json` instead, so each driven entry keeps its own file and relaunching the same entry reuses it.
 
 The command refuses with exit 2, without starting `claude`, when the lane is not in the table or its socket is not live (`relay-session: refused: lane <id> has no live socket: start the relay first`). It also refuses arguments that set `--settings` or `--setting-sources`: the launcher's own must stay the only ones.
+
+`--driver-state` goes right after the lane id, its value a separate word. The launcher checks the dir with `scripts/driver-state.sh active` before it writes anything. An empty value exits 2 with `relay: --driver-state needs a directory`. A relative, missing, non-directory or non-writable dir exits 2 with driver-state's own line (`driver-state: CRAFT_DRIVER_STATE …`). `--driver-state` anywhere else, or as `--driver-state=<dir>`, exits 2 with `relay: --driver-state goes right after the lane, its directory as the next word`. A flag with no value exits 2 with `usage: relay-session <lane> [--driver-state <dir>]`.
+
+The launcher never hands `CRAFT_DRIVER_STATE` from its own environment to `claude`. When the variable is set, non-empty, and no `--driver-state` is given, it prints `relay: dropped CRAFT_DRIVER_STATE from the environment; pass --driver-state <dir> to drive this session` on stderr and launches the session undriven. With the flag given, an exported value is dropped silently and the flag's dir is used. An empty value is dropped without a note. The exit status is `claude`'s.
 
 `--setting-sources user` means the session loads user settings only. Enable craft at user scope so it loads in a relayed session. The repository's own `.claude/settings*.json` does not apply.
 
@@ -116,6 +121,8 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 - The daemon keeps no journal. A restart forgets every open question and replays nothing.
 - The lane comes from the socket the request arrived on. A lane named inside the request is ignored.
 - A relayed session loads user settings only.
+- The launcher removes `CRAFT_DRIVER_STATE` from the environment it gives `claude`, every time, so a launch that starts the background service cannot leak it into later background sessions.
+- A caller can add one setting, `env.CRAFT_DRIVER_STATE` through `--driver-state`, never another env name, hook or permission.
 
 ## Edge behaviour
 
@@ -125,6 +132,8 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | The daemon stops while a hook waits | The socket closes, the hook prints nothing, the session prompt appears. The post stays open in Slack. |
 | The hook is killed at 86400 s | The session raises a permission request for the question. It is not relayed. The daemon marks the post expired after 120 s. |
 | Two sessions on one lane | Both work. Typed replies are refused while both have an open question. Buttons work. |
+| Two driven sessions on one lane | Each gets its own settings file, named by its state dir. A later launch never changes the state dir an earlier session resumes with. |
+| `CRAFT_DRIVER_STATE` exported in the launching shell | Dropped, with the note on stderr. The session runs undriven. Pass `--driver-state` to drive it. |
 | A lane is added to `lanes` while the daemon runs | It is not seen until restart. `relay.sh session` refuses it: no socket. |
 | The socket path is longer than 104 bytes | The daemon refuses to start and names the lane. |
 | Slack is unreachable | The daemon retries, doubling the wait from 5 s up to 5 min. Open questions are caught up when the connection returns. |
@@ -144,7 +153,7 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | Lanes are fixed at daemon start | A new lane needs a restart, which forgets every open question. |
 | No restart after a reboot | The daemon and its sessions are gone until started again by hand. |
 | Questions go to a public channel | Every member of the workspace can read them. |
-| A relayed session cannot carry other settings | `relay.sh session` refuses `--settings`, so a variable that must reach a background session through a settings file (for example `CRAFT_DRIVER_STATE`, see `docs/contributing/specs/driver.md`) cannot be passed through the launcher. |
+| Driven settings files stay in `sessions/` | One small file per driven entry. The relay deletes none; remove them by hand once their entries end. |
 | A second person answering | Never tried live. |
 | A relayed session loads user settings only | The repository's own `.claude/settings*.json` (permissions, hooks) does not apply. |
 | An unanswered question | It falls back to the session after 24 h. |

@@ -55,6 +55,8 @@ Reply: `{"ok":true,"answers":…,"authors":…}` or `{"ok":false,"reason":"<reas
 - The daemon accepts `op:"ask"` only, and `kind:"question"` only.
 - A first line over 1 MiB (`MAX_REQUEST_BYTES`) is refused with `request too large` and the connection is dropped.
 - `relay-session` forces `sessions/` to mode 0700, writes the settings inside a fresh private directory under it and moves the file into place, so a file or symlink planted beforehand is replaced, never written through. It refuses a hook path holding `"`, `$`, a backtick, a backslash or a control character.
+- `relay-session` takes `<lane>` or `<lane> --driver-state <dir>` with `<dir>` non-empty; any other argv exits 2 with `relay-session: refused: usage: relay-session <lane> [--driver-state <dir>]`. It does not check the dir (`relay.sh session` runs `driver-state.sh active` first) and refuses no character in it: the value is written as a JSON string, never pasted into a command, unlike the hook path.
+- `relay.sh session` unsets `CRAFT_DRIVER_STATE` before `exec claude`, always, and prints the note when the variable was set, non-empty, with no `--driver-state`.
 - Other refusals, each as `{"ok":false,"reason":…}`: `not JSON`, `request must be an object`, `only ask is accepted`, `key must be a non-empty string`, `key must hold no control character`, `kind must be one of question`, `body must be an object`, `question needs questions each with a question and options`, `ask failed: <message>`.
 - The key is `session_id:` followed by the first 16 hex digits of the sha256 of the body. A key holding a control character, U+2028 or U+2029 is refused.
 - The daemon scopes the key to the lane and the body hash. The lane comes from the socket, never from a request field.
@@ -84,6 +86,7 @@ Reply: `{"ok":true,"answers":…,"authors":…}` or `{"ok":false,"reason":"<reas
 | `sock/<lane-id>.sock` | 0600 | daemon | lane socket |
 | `state/relay.log`, `state/daemon.pid`, `state/daemon.out` | 0600 | daemon, `relay.sh` | log, pid, output of the detached daemon |
 | `sessions/<lane-id>.settings.json` | 0600 | `relay-session.js` | `env.RELAY_SOCKET` and the `PreToolUse` hook on `AskUserQuestion` |
+| `sessions/<lane-id>.<h>.settings.json` | 0600 | `relay-session.js` | the same, plus `env.CRAFT_DRIVER_STATE`; `<h>` is the first 16 hex digits of the sha256 of the dir |
 
 ## Hook
 

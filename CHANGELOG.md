@@ -13,6 +13,7 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 ### Added
 - A doctrine file (`docs/DOCTRINE.md`, or `paths.doctrine`) that the decisions phase reads and grows from your rulings, and a `doctrine-lint` check that every doctrine citation points at a live ruling.
 - An ask relay (`scripts/relay.sh`) that puts a background Claude Code session's `AskUserQuestion` calls to a person in Slack and returns the answer to the session; see `docs/guides/ask-relay.md`.
+- `scripts/relay.sh session <lane> --driver-state <dir>` launches a relayed session that is also driven: the dir reaches the session through the launcher's settings file, and an exported `CRAFT_DRIVER_STATE` is dropped with a note; see `docs/guides/ask-relay.md`.
 
 ### Changed
 - The decisions phase escalates only on a conflict with a ruling or doctrine entry, an irreversible or outward-facing choice, or an uncovered trade-off; the rest are adopted and listed in the PR body with their basis.
