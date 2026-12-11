@@ -739,3 +739,10 @@ doctrine-register implementation turns=361 tool_calls=393 tokens=12548080 durati
 doctrine-register planning turns=77 tool_calls=79 tokens=9822996 duration_ms=1125693 cache_read=9486404 cache_creation=225939 output=110499 avg_ctx=126136 equiv=1783713
 doctrine-register review turns=176 tool_calls=185 tokens=8349543 duration_ms=1735043 cache_read=7711070 cache_creation=512236 output=125885 avg_ctx=46725 equiv=2041179
 doctrine-register validation turns=44 tool_calls=47 tokens=2566936 duration_ms=894335 cache_read=2351849 cache_creation=158502 output=56497 avg_ctx=57055 equiv=715885
+ask-relay-v1 design turns=56 tool_calls=57 tokens=5863852 duration_ms=1540394 cache_read=5498622 cache_creation=309448 output=55668 avg_ctx=103718 equiv=1215126
+ask-relay-v1 documentation turns=11 tool_calls=14 tokens=478105 duration_ms=39912 cache_read=426310 cache_creation=47004 output=4769 avg_ctx=43031 equiv=125253
+ask-relay-v1 impact-triage turns=11 tool_calls=13 tokens=367650 duration_ms=130340 cache_read=321050 cache_creation=40266 output=6312 avg_ctx=32849 equiv=114020
+ask-relay-v1 implementation turns=194 tool_calls=233 tokens=8858960 duration_ms=3514311 cache_read=8208536 cache_creation=514151 output=135885 avg_ctx=44964 equiv=2143355
+ask-relay-v1 planning turns=72 tool_calls=74 tokens=10435500 duration_ms=962417 cache_read=10085104 cache_creation=248975 output=101277 avg_ctx=143531 equiv=1826258
+ask-relay-v1 review turns=167 tool_calls=184 tokens=11221837 duration_ms=1832484 cache_read=10485344 cache_creation=612759 output=123400 avg_ctx=66458 equiv=2431817
+ask-relay-v1 validation turns=144 tool_calls=158 tokens=9322881 duration_ms=8188370 cache_read=8626946 cache_creation=577935 output=117712 avg_ctx=63925 equiv=2173961
