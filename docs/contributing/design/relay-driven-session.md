@@ -237,7 +237,7 @@ background session would look driven.
 | `--driver-state` with no value | relay.sh `usage` | 2 | `usage: relay.sh … session <lane> [--driver-state <dir>] …` | nothing | no |
 | value empty | relay.sh | 2 | `relay: --driver-state needs a directory` | nothing | no |
 | value relative, missing, not a dir, not writable | driver-state.sh, via relay.sh | 2 | `driver-state: CRAFT_DRIVER_STATE …` | nothing | no |
-| `--driver-state` or `--driver-state=*` among claude args | relay.sh | 2 | `relay: --driver-state goes right after the lane` | nothing | no |
+| `--driver-state` among claude args, or `--driver-state=*` anywhere | relay.sh | 2 | `relay: --driver-state goes right after the lane, its directory as the next word` | nothing | no |
 | caller `--settings` / `--setting-sources` | relay.sh (unchanged) | 2 | unchanged | nothing | no |
 | bad argv shape to `relay-session` directly | relay-session | 2 | `relay-session: refused: usage: relay-session <lane> [--driver-state <dir>]` | nothing | n/a |
 | lane missing, socket dead | relay-session (unchanged) | 2 | unchanged | nothing | no |

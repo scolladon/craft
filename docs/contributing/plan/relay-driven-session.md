@@ -181,9 +181,8 @@ undriven name, the absent key, the env key order.
     argv parse, `buildSettings` with the optional key, the private file-name helper, the
     `writeSettings` file-name parameter, `session` wiring.
 11. REFACTOR — keep each function under 20 lines, no boolean parameter (the file-name helper
-    branches on `driverState === undefined`, not on a flag), no nesting over 2. Run Stryker on
-    this file alone (Gate) and kill every survivor with a row in this file; report any
-    survivor you judge equivalent in the handback with the temp-copy check that shows it.
+    branches on `driverState === undefined`, not on a flag), no nesting over 2. No Stryker
+    run in this part: the validation phase mutates the touched hunks once, after review.
 
 ### Gate
 
@@ -191,19 +190,13 @@ undriven name, the absent key, the env key order.
 cd engine && node --test test/relay/session-main.test.js test/relay/import-boundary.test.js
 ```
 
-Mutation, this file only, throttled (from the worktree root):
-
-```bash
-nice -n 19 engine/node_modules/.bin/stryker run engine/stryker.conf.json --mutate engine/src/relay/session-main.js --concurrency 1 > <tmpfile> 2>&1; echo $?
-```
-
-If the dry run dies with `Worker exited unexpectedly`, narrow the test corpus (an override
-config whose tap testFiles list only engine/test/relay/session-main.test.js) rather than
-retrying. Read the tail of the output only. Then once:
+Then once, from the worktree root:
 
 ```bash
 nice -n 19 bash scripts/ci.sh > <tmpfile> 2>&1; echo $?
 ```
+
+Read the tail only.
 
 ### Commit
 
@@ -237,7 +230,7 @@ Current scripts/relay.sh (verified):
 - L23-26 `usage()` text becomes exactly:
   `usage: relay.sh start [daemon flags...] | stop | status | session <lane> [--driver-state <dir>] [--] [claude args...]`
 - L142-153 `refuse_settings_flags`: add a separate case before or after the existing one:
-  `--driver-state | --driver-state=*)` → `echo "relay: --driver-state goes right after the lane" >&2; exit 2`.
+  `--driver-state | --driver-state=*)` → `echo "relay: --driver-state goes right after the lane, its directory as the next word" >&2; exit 2`.
 - L155-163 `cmd_session` → the design's sketch (design doc section "Flow in cmd_session",
   reproduced here as the target):
 
@@ -374,7 +367,7 @@ fails against the code as it stands at that step.
 11. RED — misplaced-flag rows, same table form and title as step 5:
     - `--driver-state with no value` → `['session', 'a', '--driver-state']` → `USAGE_LINE`
       (fails at this step: the old usage text is printed)
-    - `--driver-state after the separator` → `['session', 'a', '--', '--driver-state', dir]` → `relay: --driver-state goes right after the lane\n`
+    - `--driver-state after the separator` → `['session', 'a', '--', '--driver-state', dir]` → `relay: --driver-state goes right after the lane, its directory as the next word\n`
     - `--driver-state=<dir> right after the lane` → `['session', 'a', '--driver-state=/x']` → same line
     - `--driver-state=<dir> among claude args` → `['session', 'a', '--', '-p', 'hi', '--driver-state=/x']` → same line
     - `--driver-state given twice` → `['session', 'a', '--driver-state', dir, '--driver-state', dir]` → same line
@@ -432,7 +425,7 @@ Files this part edits: `docs/guides/ask-relay.md`, `docs/contributing/specs/rela
 The behaviour is landed by parts 1 and 2; read scripts/relay.sh `cmd_session` once to quote
 it right. No ruling, doctrine, part or PR id in these pages. In the pages, put file names, commands and quoted lines in backticks as the pages already do. Exact strings to quote:
 the note `relay: dropped CRAFT_DRIVER_STATE from the environment; pass --driver-state <dir> to drive this session`,
-the refusals `relay: --driver-state needs a directory`, `relay: --driver-state goes right after the lane`,
+the refusals `relay: --driver-state needs a directory`, `relay: --driver-state goes right after the lane, its directory as the next word`,
 driver-state's own `driver-state: CRAFT_DRIVER_STATE …` lines, and
 `usage: relay-session <lane> [--driver-state <dir>]`.
 
@@ -455,7 +448,7 @@ docs/guides/ask-relay.md (current lines verified):
     writing anything: an empty value exits 2 with `relay: --driver-state needs a directory`;
     a relative, missing, non-directory or non-writable dir exits 2 with driver-state's own
     line (`driver-state: CRAFT_DRIVER_STATE …`). `--driver-state` anywhere else, or as
-    `--driver-state=<dir>`, exits 2 with `relay: --driver-state goes right after the lane`.
+    `--driver-state=<dir>`, exits 2 with `relay: --driver-state goes right after the lane, its directory as the next word`.
   - New paragraph: the launcher never hands `CRAFT_DRIVER_STATE` from its own environment to
     `claude`. When the variable is set, non-empty, and no `--driver-state` is given, it prints
     the note (quote it exactly) on stderr and launches the session undriven; the exit status
