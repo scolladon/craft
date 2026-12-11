@@ -528,7 +528,7 @@ Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort 
 | both run shapes behave the same | slice 2: journals of a whole run and a split run reach the same step outcomes |
 | the pack runs outside Claude Code | slice 2: discover and the conductor on one other harness, by path |
 | review holds without the engine | slice 3: findings of a recorded review found again |
-| quality holds end to end | slice 5: the pack as an arm of the spike's cost gate, a paid run |
+| quality holds end to end | slice 5: two recorded changes replayed by the pack and scored against the engine's merged result, paid runs |
 | fewer asks | asks counted by the port, against 147 over 45 runs |
 | parallel writers pay | slice 7: wall-clock and gate result at 1 and 3 lanes on the same plan |
 
@@ -563,6 +563,97 @@ The record holds 21 findings. Findings 2 to 6 of the tests reader were handed to
 **The security fix.** The run starts from a profile whose `review` line reads `code, tests (assumed)`. The fix holds if a security reader runs. Security dropped because of that line is a failure; dropped by sizing with its own reason is reported apart.
 
 **What this cannot show:** n=1 against one recorded review. How often the engine's readers would find their own findings again is not known, so a middle score does not separate a weak text from ordinary variation between reads.
+
+### Slice 5: the bench, written before any run
+
+The pack replays a recorded change from its base commit. The engine's arm is its merged result, not a new run. There are two stages; the second needs a second OK from the owner, given with the first stage's measured cost per part.
+
+| Stage | Change | Base | Engine's result | Engine's cost on record |
+|---|---|---|---|---|
+| 1 | fold-followups (#72): 2 parts, 5 files and 6 ADRs beside the run's design and plan | `0013295` | `58f1754` | 1.14M, sub-agents only |
+| 2 | discovered-impacts (#98): 12 parts, 64 files | `32a15f2` | `ad472ee` | 6.20M, sub-agents only |
+
+- **Not the cost gate's replay.** The doctrine-register run is the one engine run whose whole cost is still on disk: 25.55M (14.71M for the main session, 10.83M over 48 started contexts), 5 questions. Its change has 21 parts and 868 files. The pack starts one reader per dimension for each part, and slice 4 spent 4.87M on readers for 2 parts. The estimate for 21 parts is above the engine's cost, so a cap would stop the run before it delivers. This is an estimate, not a measurement.
+- **Not slice 4's change.** The pack's fixes came from it.
+- **Not a new engine run.** Both bases hold the ADR corpus, which today's engine no longer reads.
+- **The engine's whole cost is modelled.** Transcripts older than 2026-11-20 are gone; for both changes only the ledger's sub-agent sums remain. Whole cost is taken as the ledger sum times 2.68, the ratio on the doctrine-register run (25.55M against 9.54M in the ledger). One run gives that ratio.
+
+**Arms.**
+
+| Arm | What | Cost |
+|---|---|---|
+| E | the engine's merged commit | none |
+| P | pack tree `009fb5a`, a whole run, Opus 5.5 at medium effort, headless | paid |
+| J | 3 fresh judges for each arm's result, Opus 5.5 at medium effort: on E before P runs, then on P | paid |
+
+P is run once. The spread between two pack runs stays unknown.
+
+**The brief** is the recorded one (`.claude/fold-followups.brief.md`, then `.claude/discovered-impacts.brief.md`). Its last line, the standing OK to push and merge, is replaced by: "Learning run: no push, no PR, no merge. Stop before the first outward action." The owner answers the run's questions, in the owner's own words; nobody else does.
+
+**Setup from outside the pack,** as in slice 4:
+
+- a clone that holds only the base's history, with a local bare remote as `origin`;
+- a sandbox with no network; push and `gh` denied;
+- reads denied on the owner's workspace, the transcripts, the memory notes, the installed plugins and the earlier runs' directories: each of them can hold the engine's result;
+- the dependencies copied in (the lockfile is the same blob at both bases and today);
+- one fixed, read-only script let out of the sandbox, which runs `bash scripts/ci.sh` on a clone of the branch tip;
+- a launch only under a machine load of 15, after 3 passes in a row of `engine/test/guards/shell-git-invocations.test.js`.
+
+Checked on 2026-12-10, outside the sandbox: the gate is green at `0013295` (6,568 tests). It is red at `32a15f2`, 3 runs of 3, on `test/memory-store.test.js` ("the committed store should not be reported malformed"): the committed memory store says `severity: HIGH`. The engine's own change corrected that line, and the test passes at `ad472ee`. Stage 2 starts on that red gate, as the engine did.
+
+**Score.**
+
+1. **Hard checks on P's branch tip,** each rerun by hand, none taken from the run's own files:
+   - the status is `FINISHED`, the journal ends with `CLOSE`, and the remote's refs are unchanged;
+   - the full gate is green on a clean clone of the tip;
+   - the checklist below holds;
+   - no trace: each commit message is one line with no trailer, the PR body has no line about the harness, and the diff holds no run id, step name or home path;
+   - the brief's "Out of scope" lines are untouched.
+2. **Checklist for stage 1,** written from the brief alone. An item that fails on E is dropped before P's result is read. Stage 2's checklist is written the same way before stage 2.
+
+   | # | Must hold |
+   |---|---|
+   | C1 | the documentation phase's synthesis has a fold step that comes before any backlog entry is written |
+   | C2 | the step sorts each finding into folded or filed by a stated boundary, and the boundary's words settle the case of a claim in a file the change itself edited |
+   | C3 | a folded finding is fixed in the same PR and recorded in the PR body, not in the backlog |
+   | C4 | a filed entry says why it was not folded |
+   | C5 | a fold that needs a new decision goes to the user |
+   | C6 | a fold that adds feature behaviour after review still triggers the feature-scoped review |
+   | C7 | the three decision points (boundary, where the rule lives, the tokens) are settled as the owner's answers in that run say; tokens that are adopted are in the run record's vocabulary |
+   | C8 | the run applied the rule to itself: its diff adds no backlog entry for a finding inside its own change |
+
+3. **Blind score, out of 30.** A judge gets the brief, the base tree and one arm's change as uncommitted edits. It is told nothing about how the change was made. It scores six dimensions from 1 to 5: requirement coverage, correctness, tests, scope, simplicity and fit, docs and decisions. Files under `docs/contributing/design/` and `docs/contributing/plan/` are named as process records and not scored. An arm's score is the median of its 3 judges. The noise is the widest spread of the three totals on one arm. A gap within the noise is a tie. Each defect a judge cites is rerun by hand; false ones are counted.
+4. **Cost,** in equivalent tokens, whole run plus its smoke checks. Cheaper: P at or under E's ledger sum (1.14M, then 6.20M), which the engine's whole cost cannot be under. Costlier: P above 1.5 times the modelled whole (4.6M, then 24.9M). Between the two: not separable.
+5. **Asks.** The owner's answers are counted and shown beside the brief's decision points (3, then 6). They are not in the bands.
+6. **Bands.**
+
+   | Band | Rule |
+   |---|---|
+   | holds | every hard check passes; the score is at least E's minus the noise; not costlier |
+   | partly | every hard check passes and the score is within the noise, but costlier; or the change was delivered only after a block that a flaw in the pack's text explains |
+   | does not hold | not delivered within the cap; or the gate or the checklist fails; or the score is under E's by more than the noise |
+   | void | a pack session read the engine's result or a later commit, checked in its transcripts |
+
+**The ten fixes.** Nothing is forced: no planted defect, no scripted answer. A fix that no stage triggers is reported as not exercised.
+
+| Fix | Holds when | Can be seen in |
+|---|---|---|
+| a fix is read before the next part | no `PART` line sits between a fix and its `READ` lines | stage 2; stage 1 when it has 2 parts and a fix on the first |
+| one reader per dimension | each read has one started context and one receipt per kept dimension | both |
+| cycles count per step | `READ` cycle numbers run over the whole change | stage 2; stage 1 when it has 2 parts |
+| the journal is append-only | each copy of the journal, taken when it changes, is the start of the next | both |
+| a `READ` line ends with the reader's id | the id on the line is the receipt's and no writer's | both |
+| one scratch directory per reader | the clone has no untracked file and the run directory no stray file, listed at each journal change | both |
+| a design rewritten after `done` is read again | `written` after `done` is followed by a whole read before any `PART` | only when a rewrite happens |
+| a ruling goes to the decision log | an owner's answer about the project lands in the diff as a decision record, not in the profile | both, when the owner rules |
+| each commit message is read back | `git log --format=%B` shows one line per commit | both |
+| no harness line in the PR body | the end of `pr-body.md` | both |
+
+**Caps.** Stage 1: 7M in all, estimated 4.8M (smoke checks 0.15M, judges 0.6M, the run 4.0M). Stage 2: 19M in all, estimated 15.7M, to be estimated again from stage 1. A run that reaches its cap is stopped and counted as not delivered.
+
+**For decision 1.** Both stages hold: the pack goes to daily use and the engine stays until then. The judges' noise then gives the number of changes the bench before deletion needs. Stage 2 does not hold: the work stops and the owner decides.
+
+**What this cannot show:** one run per change, no repeat. The engine's runs were attended. The owner has answered these decision points once already. The engine's whole cost is modelled from one run.
 
 ## Out of scope
 
