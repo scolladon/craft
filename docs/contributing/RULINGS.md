@@ -755,3 +755,4 @@ infer it from `DOCTRINE.md` and the code.
 - R-749 [engine/src/relay/**] The pending marker is dropped, since nothing shipped reads it. Refused: Keep it for a future driver.
 - R-750 [engine/src/relay/adapters/canned.js, engine/src/relay/daemon-main.js, scripts/relay.sh] The canned adapter ships in the daemon and runs only on an explicit `--adapter canned`. Refused: Test-only, injected in-process.
 - R-751 [scripts/relay.sh, engine/src/relay/session-main.js, docs/guides/ask-relay.md] The relay home defaults to `<home>/.config/craft-relay`, and `CRAFT_RELAY_HOME` overrides it. Refused: `<home>/.craft-relay`, the spike's directory · No default, `CRAFT_RELAY_HOME` required.
+- R-752 [scripts/relay.sh, engine/src/relay/session-main.js, docs/contributing/specs/relay.md] A caller of `relay.sh session` can add one variable to the session settings, `CRAFT_DRIVER_STATE`, and no other name. Refused: A fixed allow-list of names · Any `NAME=value`. Adopted: DOCTRINE(D-1).
