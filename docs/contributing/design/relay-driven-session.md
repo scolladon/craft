@@ -3,7 +3,7 @@
 > Brief: a background session launched with `scripts/relay.sh session` can receive
 > `CRAFT_DRIVER_STATE`, so one session is both relayed (its questions go to Slack) and driven
 > (it writes its status for a driver), while the launcher's settings file stays the only one.
-> Status: draft → self-reviewed ×3
+> Status: draft → self-reviewed ×3 → revised against R-752..R-756
 
 ## Context
 
@@ -36,9 +36,15 @@ So a relayed session cannot be driven: the only route for the variable is refuse
 | R-743 | Relay code stays under `engine/src/relay`, tests under `engine/test/relay`, inside the mutation scope. |
 | R-744 | The relay hook comes from the settings file the launcher writes. |
 | R-751 | The relay home is `CRAFT_RELAY_HOME`, default `<home>/.config/craft-relay`. |
+| R-752 | A caller of `relay.sh session` can add `CRAFT_DRIVER_STATE` to the session settings, and no other name. |
+| R-753 | The dir arrives as `--driver-state <dir>` right after the lane, never through the launcher's environment. |
+| R-754 | `relay.sh session` checks the dir with `driver-state.sh active` before any write. `relay-session` does not check it again. |
+| R-755 | `relay.sh session` always unsets `CRAFT_DRIVER_STATE` before `exec claude`, and says so on stderr when it was set and no `--driver-state` was given. |
+| R-756 | A driven session gets `sessions/<lane-id>.<h>.settings.json` (`<h>` = first 16 hex of sha256 of the dir). An undriven one keeps `sessions/<lane-id>.settings.json`. |
 
 Doctrine that applies: D-1 (an unmodelled input fails closed), D-2 (close the class, not the
-vector), D-11 (one verdict, one implementation).
+vector), D-11 (one verdict, one implementation), D-16 (an input a tool discards is named on
+stderr).
 
 **House constraints.**
 
@@ -57,8 +63,8 @@ vector), D-11 (one verdict, one implementation).
 `main(['a'])` against one live socket print the same path, and the second replaces the first
 file: `inode1 2145735799 inode2 2145735805 replaced true`. One settings file per lane is shared
 by every session launched on that lane. Today every launch on a lane writes the same content,
-so the replacement is harmless. Once the file carries a per-entry state dir it is not (see
-decision candidate 5).
+so the replacement is harmless. Once the file carries a per-entry state dir it is not, hence
+R-756.
 
 ## Requirements
 
@@ -69,22 +75,24 @@ decision candidate 5).
    permission. Caller `--settings` and `--setting-sources` stay refused.
 3. The `claude --bg` process the launcher starts never inherits `CRAFT_DRIVER_STATE` from the
    launcher's environment, so a launch that starts the background service cannot leak it into
-   later background sessions.
+   later background sessions. When the caller's environment holds a non-empty
+   `CRAFT_DRIVER_STATE` and no `--driver-state` was given, the launcher prints one stderr note
+   saying it dropped the variable. The launch goes on: settings written, `claude` run, exit
+   status `claude`'s. With the flag given, the drop is silent.
 4. A driver state dir that is empty, relative, missing, not a directory or not writable is
    refused with exit 2 before any file is written and before `claude` runs.
 5. A launch with no driver state dir behaves as today: same argv, same settings content.
 6. The Slack tokens never reach the session. `config.json` is read by the daemon only, and the
    new surface adds one key whose value is the caller's path.
 7. Two driven sessions never share a settings file, so a later launch on the same lane cannot
-   change the state dir an earlier session resumes with (subject to decision candidate 5).
+   change the state dir an earlier session resumes with.
 8. `docs/guides/ask-relay.md`, `docs/contributing/specs/relay.md` and
    `docs/contributing/specs/driver.md` describe the same surface. The guide's limit row at
    L147 is removed.
 
 ## Design
 
-Written for the recommended options of every decision candidate. Each alternative's
-consequence is stated in the candidate table.
+The design follows the rulings R-752..R-756. The alternatives they refused are not open.
 
 ### Surface
 
@@ -98,18 +106,23 @@ separate value word. The value passes to `relay-session` as one quoted argv word
 ### Flow in `cmd_session`
 
 ```
+caller env ─► inherited = CRAFT_DRIVER_STATE non-empty?   (read once, first)
 lane ─► [--driver-state <dir> ─► driver-state verdict on <dir>] ─► [--]
      ─► refuse_settings_flags(claude args)   (now also --driver-state / --driver-state=*)
      ─► relay-session <lane> [--driver-state <dir>]   (writes the settings file)
+     ─► inherited and no flag ? stderr note : silent
      ─► unset CRAFT_DRIVER_STATE
      ─► exec claude --bg --setting-sources user --settings <file> <claude args>
 ```
 
-Every refusal comes before `relay-session`, the only writer. Sketch:
+Every refusal comes before `relay-session`, the only writer. The note comes after it, on the
+only path that reaches `exec`, so a refused launch prints its refusal line alone. Sketch:
 
 ```bash
+readonly DROPPED_DRIVER_STATE_NOTE="relay: dropped CRAFT_DRIVER_STATE from the environment; pass --driver-state <dir> to drive this session"
+
 cmd_session() {
-  local lane="${1:-}" settings
+  local lane="${1:-}" settings inherited_state="${CRAFT_DRIVER_STATE:-}" driven=""
   [ -n "$lane" ] || usage
   shift
   local -a session_args=("$lane")
@@ -117,15 +130,29 @@ cmd_session() {
     [ "$#" -ge 2 ] || usage
     require_driver_state "$2"
     session_args+=(--driver-state "$2")
+    driven="yes"
     shift 2
   fi
   if [ "${1:-}" = "--" ]; then shift; fi
   refuse_settings_flags "$@"
   settings="$(CRAFT_RELAY_HOME="$RELAY_HOME" node "$ENGINE_DIR/bin/relay-session.js" "${session_args[@]}")" || exit 2
+  if [ -n "$inherited_state" ] && [ -z "$driven" ]; then
+    echo "$DROPPED_DRIVER_STATE_NOTE" >&2
+  fi
   unset CRAFT_DRIVER_STATE
   exec claude --bg --setting-sources user --settings "$settings" "$@"
 }
 ```
+
+`inherited_state` is read on the first line, before any other statement. It is the caller's
+own value only: the `CRAFT_DRIVER_STATE="$1"` prefix inside `require_driver_state` scopes the
+flag's value to the `driver-state.sh` child and never assigns it in the launcher's shell, and
+reading first makes that independent of call order anyway.
+
+**Set but empty counts as not set: no note.** An empty `CRAFT_DRIVER_STATE` already means
+undriven (`driver-state.sh active` exits 1, `SKILL.md` runs undriven). Dropping it changes
+nothing a caller could have meant, and D-16 names an input only when a caller may have supplied
+it on purpose. The `unset` still runs, so the child env never holds the empty variable either.
 
 `refuse_settings_flags` gains the `--driver-state | --driver-state=*` case with its own
 message. The sketch calls `require_driver_state` before it, so a misplaced flag is refused
@@ -186,14 +213,22 @@ import boundary allows.
 
 ### Environment of `exec claude`
 
-| Surface alternative | What the launcher must do with its own env |
-|---|---|
-| Flag (recommended) | `unset CRAFT_DRIVER_STATE` before `exec`, always. The value reaches the session through the settings file only. |
-| Launcher reads `CRAFT_DRIVER_STATE` | Read it, check it, write it, then `unset` it before `exec`. It cannot tell a deliberate value from one inherited from a driven parent session, whose Bash tool holds its own state dir. That parent's child would silently report into the parent's dir. |
-| Launcher reads a distinct name | Read it and `unset` both it and `CRAFT_DRIVER_STATE` before `exec`. Same inheritance hazard for the distinct name, weaker. |
+The launcher runs `unset CRAFT_DRIVER_STATE` before `exec`, always (R-755). The value reaches
+the session through the settings file only (R-753). The launcher never reads the caller's
+value as a state dir: it reads it only to decide whether to print the note.
 
-Without the `unset`, a launch that starts the background service would put the variable into
-the service env (`driver.md:27-31`). Every later background session would then look driven.
+| Caller env `CRAFT_DRIVER_STATE` | `--driver-state` | stderr | Settings `env.CRAFT_DRIVER_STATE` | `claude` env |
+|---|---|---|---|---|
+| unset | absent | nothing | absent | unset |
+| set, empty | absent | nothing | absent | unset |
+| set, non-empty | absent | the note | absent | unset |
+| any | given | nothing | the flag's dir | unset |
+
+The note is for a caller who exported the variable expecting a driven session, typically a
+driven parent session whose Bash tool holds its own state dir (D-16). It tells them the child
+is undriven and how to drive it. Without the `unset`, a launch that starts the background
+service would put the variable into the service env (`driver.md:27-31`), and every later
+background session would look driven.
 
 ### Error semantics
 
@@ -206,6 +241,8 @@ the service env (`driver.md:27-31`). Every later background session would then l
 | caller `--settings` / `--setting-sources` | relay.sh (unchanged) | 2 | unchanged | nothing | no |
 | bad argv shape to `relay-session` directly | relay-session | 2 | `relay-session: refused: usage: relay-session <lane> [--driver-state <dir>]` | nothing | n/a |
 | lane missing, socket dead | relay-session (unchanged) | 2 | unchanged | nothing | no |
+| caller env `CRAFT_DRIVER_STATE` non-empty, no `--driver-state` (a note, not a refusal) | relay.sh | `claude`'s | `relay: dropped CRAFT_DRIVER_STATE from the environment; pass --driver-state <dir> to drive this session` | undriven settings file | yes, variable unset |
+| caller env `CRAFT_DRIVER_STATE` set, `--driver-state` given | relay.sh | `claude`'s | nothing | driven settings file (flag's dir) | yes, variable unset |
 
 ### Security boundary
 
@@ -219,8 +256,10 @@ the service env (`driver.md:27-31`). Every later background session would then l
 ### Doc changes
 
 - `docs/guides/ask-relay.md`: "Launch a relayed session" (L86-96) gains the flag, the third
-  settings item and the new refusals. "Security model" (L106-118) gains: the launcher drops
-  `CRAFT_DRIVER_STATE` from its own env, and only that one variable can be added. "Edge
+  settings item, the new refusals, and the note printed when an exported
+  `CRAFT_DRIVER_STATE` is dropped (exact line quoted, launch continues). "Security model"
+  (L106-118) gains: the launcher drops `CRAFT_DRIVER_STATE` from its own env, always, and only
+  that one variable can be added. "Edge
   behaviour" gains a row for two driven sessions on one lane (separate files). The limit row
   L147 goes. A new limit row covers the driven settings files that stay in `sessions/`.
 - `docs/contributing/specs/relay.md`: Relay home row L86 lists both file names and the optional
@@ -228,7 +267,8 @@ the service env (`driver.md:27-31`). Every later background session would then l
   driver state value is not character-checked.
 - `docs/contributing/specs/driver.md` Activation: one paragraph. A relayed session takes the
   variable through `scripts/relay.sh session <lane> --driver-state <dir>`. The launcher writes
-  it into its settings file and drops any inherited value, so the export rule holds.
+  it into its settings file. An exported value is dropped with a stderr note, never used, so
+  the export rule holds.
 
 ### Parts and their pre-chewed context
 
@@ -252,13 +292,15 @@ plan doc lands.
 
 ## Decision candidates
 
-| # | Choice | Alternatives (≤3) | Recommendation | Why |
+All five are settled. None is open.
+
+| # | Choice | Alternatives (≤3) | Settled | Why |
 |---|---|---|---|---|
-| 1 | What the caller may pass | A: `CRAFT_DRIVER_STATE` alone · B: a fixed allow-list of names · C: any `NAME=value` | A | Narrowest, as the PR #108 security review argued. No other name has a use today. C would let a caller set `RELAY_SOCKET`, `PATH` or a Claude Code setting through `env`, which is a caller-supplied settings key. |
-| 2 | The surface | A: launcher flag `--driver-state <dir>` before `--` · B: the launcher reads `CRAFT_DRIVER_STATE` from its env · C: the launcher reads a distinct name (for example `CRAFT_RELAY_DRIVER_STATE`) | A | Visible in argv and never inherited. B cannot tell a deliberate value from one inherited from a driven parent session, and it sanctions the export `driver.md:27` forbids. C has the same inheritance hazard under another name. |
-| 3 | What the launcher checks about the value | A: run `driver-state.sh active` on it before writing · B: `relay-session` re-implements absolute, directory and writable in node · C: no launch check, the run's own probe reports later | A | One verdict (D-11), and the import boundary is kept. B copies the verdict, since the boundary forbids importing it. C lets a bad dir through: the run continues undriven (`SKILL.md:23-24`) and the driver waits forever. |
-| 4 | `CRAFT_DRIVER_STATE` already in the launcher's env | A: `unset` before `exec`, always · B: refuse the launch while it is set · C: pass it through, as today | A | Closes the service-env leak whatever the surface (D-2). B blocks a driven parent session from starting a relayed child, since its Bash tool always holds the variable. C keeps the leak `driver.md` describes. |
-| 5 | Settings file when sessions on one lane carry different state dirs | A: one file per lane and dir (`<lane>.settings.json` undriven, `<lane>.<h16>.settings.json` driven) · B: a fresh file per launch · C: keep one file per lane, document "one driven session per lane at a time" | A | The probe shows a second launch replaces the lane's file. If a resume re-reads it (unpinned), the earlier session would write its status into the later entry's dir. A is deterministic, and a relaunch of the same entry reuses its file. B grows by launch, not by entry. C leaves a silent wrong-status path. |
+| 1 | What the caller may pass | A: `CRAFT_DRIVER_STATE` alone · B: a fixed allow-list of names · C: any `NAME=value` | R-752: A | Narrowest, as the PR #108 security review argued. No other name has a use today. C would let a caller set `RELAY_SOCKET`, `PATH` or a Claude Code setting through `env`, which is a caller-supplied settings key. |
+| 2 | The surface | A: launcher flag `--driver-state <dir>` before `--` · B: the launcher reads `CRAFT_DRIVER_STATE` from its env · C: the launcher reads a distinct name (for example `CRAFT_RELAY_DRIVER_STATE`) | R-753: A | Visible in argv and never inherited. B cannot tell a deliberate value from one inherited from a driven parent session, and it sanctions the export `driver.md:27` forbids. C has the same inheritance hazard under another name. |
+| 3 | What the launcher checks about the value | A: run `driver-state.sh active` on it before writing · B: `relay-session` re-implements absolute, directory and writable in node · C: no launch check, the run's own probe reports later | R-754: A | One verdict (D-11), and the import boundary is kept. B copies the verdict, since the boundary forbids importing it. C lets a bad dir through: the run continues undriven (`SKILL.md:23-24`) and the driver waits forever. |
+| 4 | `CRAFT_DRIVER_STATE` already in the launcher's env | A: `unset` before `exec`, silently · B: refuse the launch while it is set · C: pass it through, as today | R-755: `unset` always, plus one stderr note when it was set and no flag was given. All three drafted options refused; the draft had recommended A | Closes the service-env leak whatever the surface (D-2), and the caller who exported it learns the child is undriven (D-16, harvested from this ruling). A drops it with no word. B blocks a driven parent session from starting a relayed child, since its Bash tool always holds the variable. C keeps the leak `driver.md` describes. |
+| 5 | Settings file when sessions on one lane carry different state dirs | A: one file per lane and dir (`<lane>.settings.json` undriven, `<lane>.<h16>.settings.json` driven) · B: a fresh file per launch · C: keep one file per lane, document "one driven session per lane at a time" | R-756: A | The probe shows a second launch replaces the lane's file. If a resume re-reads it (unpinned), the earlier session would write its status into the later entry's dir. A is deterministic, and a relaunch of the same entry reuses its file. B grows by launch, not by entry. C leaves a silent wrong-status path. |
 
 ## Test strategy
 
@@ -286,8 +328,17 @@ TDD, Given/When/Then titles, AAA bodies, `sut`. Run files with a quoted glob or 
 - Driven launch with an existing dir under `root`: exit 0. The `claude` argv has the same
   shape as L431-439 with the driven file path. The settings env holds the dir. The stub sees
   `CRAFT_DRIVER_STATE` unset (requirements 1, 3).
-- Caller env `CRAFT_DRIVER_STATE=<dir>` with no flag: the stub sees it unset, and the
-  settings hold no `CRAFT_DRIVER_STATE` (requirement 3, candidate 4).
+- Caller env `CRAFT_DRIVER_STATE=<dir>` with no flag: exit 0, the stub runs and sees the
+  variable unset, the settings hold no `CRAFT_DRIVER_STATE`, and stderr is exactly
+  `relay: dropped CRAFT_DRIVER_STATE from the environment; pass --driver-state <dir> to drive this session`
+  followed by a newline (requirement 3).
+- Caller env `CRAFT_DRIVER_STATE=<dir-b>` and `--driver-state <dir-a>`, both existing: exit 0,
+  the stub sees the variable unset, the settings hold `<dir-a>` (not `<dir-b>`), the file name
+  hashes `<dir-a>`, and stderr is empty (requirement 3).
+- Caller env `CRAFT_DRIVER_STATE=` (set, empty) with no flag: exit 0, the stub sees it unset,
+  the settings hold no `CRAFT_DRIVER_STATE`, and stderr is empty (requirement 3).
+- Caller env `CRAFT_DRIVER_STATE=<dir>` with a refused launch (for example `--settings x`):
+  exit 2, stderr is the refusal line alone, no note.
 - Tokens: `config.json` in the relay home with sentinel `appToken` and `botToken` (canned
   daemon, which ignores it). Neither sentinel appears in the settings file text nor in the
   stub's recorded environment (requirement 6).
@@ -322,7 +373,7 @@ end to end. The offline tests stop at the settings content and the `claude` argv
 - A spend cap for relayed sessions: a separate brief.
 - The spike driver (`spike/autonomy/driver/`): never merged, not a shipped caller.
 - Zulip: R-746.
-- Pinning whether `claude --bg --resume` re-reads the settings file: candidate 5 makes the
+- Pinning whether `claude --bg --resume` re-reads the settings file: R-756 makes the
   answer harmless for relayed sessions. The open row stays in `driver.md`.
 - Cleaning up stale settings files in `sessions/`: the relay deletes none today, and the cost
   is one small file per driven entry.
