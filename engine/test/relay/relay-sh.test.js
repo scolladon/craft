@@ -505,6 +505,20 @@ describe('relay.sh', () => {
       assert.equal(claudeHasDriverState(), false)
     })
 
+    it('Given a running relay and a driver state dir, When relay.sh session a runs with --driver-state, Then the launcher prints nothing on stdout', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      const dir = stateDir('ds')
+
+      // Act
+      const result = run(['session', 'a', '--driver-state', dir, '--', '-p', 'hi'])
+
+      // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(result.stdout, '')
+    })
+
     it('Given a driver state dir and no -- separator, When relay.sh session a --driver-state <dir> -p hi runs, Then claude gets the same argv as with the separator', () => {
       // Arrange
       writeLanes(LANES)
@@ -858,6 +872,24 @@ describe('relay.sh', () => {
 
       // Act
       const result = run(['session', 'zz', '--driver-state', dir])
+
+      // Assert
+      assert.equal(result.status, 2)
+      assert.equal(
+        result.stderr,
+        'relay-session: refused: lane zz is not in the lane table\n'
+      )
+      assert.equal(existsSync(argvFile), false)
+    })
+
+    it('Given CRAFT_DRIVER_STATE set in the caller env and a lane missing from the table, When relay.sh session runs, Then it exits 2 with the relay-session refusal alone and claude is never run', () => {
+      // Arrange
+      writeLanes(LANES)
+      run(['start', ...DAEMON_FLAGS])
+      env.CRAFT_DRIVER_STATE = stateDir('inherited')
+
+      // Act
+      const result = run(['session', 'zz'])
 
       // Assert
       assert.equal(result.status, 2)
