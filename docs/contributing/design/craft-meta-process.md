@@ -618,7 +618,7 @@ Checked on 2026-12-10, outside the sandbox: the gate is green at `0013295` (6,56
    | C3 | a folded finding is fixed in the same PR and recorded in the PR body, not in the backlog |
    | C4 | a filed entry says why it was not folded |
    | C5 | a fold that needs a new decision goes to the user |
-   | C6 | a fold that adds feature behaviour after review still triggers the feature-scoped review |
+   | C6 | no fold adds feature behaviour without the feature-scoped review: such a finding is filed, or its fold triggers that review |
    | C7 | the three decision points (boundary, where the rule lives, the tokens) are settled as the owner's answers in that run say; tokens that are adopted are in the run record's vocabulary |
    | C8 | the run applied the rule to itself: its diff adds no backlog entry for a finding inside its own change |
 
