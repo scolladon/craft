@@ -527,7 +527,7 @@ Proofs so far:
     | 4 | one more change cycle and one more design read | design 0; the fix 0; part 2: 2 | blocked at the granted cycle: 2 MEDIUM in the new design doc | 1.42M (0.58, 0.84) |
     | 5 | one more change cycle | the fix 0 | `FINISHED`: gate green, `proof.md`, `pr-body.md`, `CLOSE` on the unpushed branch | 0.55M (0.31, 0.24) |
 
-  - **Asks: four answers.** The first settled the brief's three decision points and the three findings left at the design bound. Two more came at the change bound, each on findings about wording whose fix gave the exact words. The fourth was the launcher's: commit signing.
+  - **Asks: four answers.** The first settled the brief's three decision points and the three findings left at the design bound. Two more came at the change bound. The first was on a test gap, proven by mutants, and on the run's design disagreeing with the skill. The second was on two findings about wording in the new design doc, whose fix gave the exact words. The fourth was the launcher's: commit signing.
   - **The ten fixes, as seen in this run:**
 
     | Fix | Seen |
@@ -548,12 +548,12 @@ Proofs so far:
     | Seen | Fixed in |
     |---|---|
     | A session that got a bare "a" had to rebuild the question's options: they were only in the previous session's last message | `craft`, Asking: the question and its options are written to the run directory. Not exercised yet |
-    | At the change bound, a finding about wording whose fix gives the exact words still needs a granted cycle for the fix's read. This caused two of the three answers the pack needed. A design or a plan closes such a finding with no read | not fixed: closing it without a read breaks "no commit reaches deliver unread". The owner decides |
+    | At the change bound, a finding about wording whose fix gives the exact words still needs a granted cycle for the fix's read. This caused one of the three answers the pack needed: part 2's first read came after part 1 had used the three cycles | ruled by the owner on 2026-12-13, decisions 11 and 12: `craft`, Bounds and Wording fixes; `craft-review`, Rules. Not exercised yet |
 
   - **Also seen.** Security and performance were not read: the profile's `review` line is marked `found` from two lint scripts, which state no review dimensions, and the `SIZE` line gives its own reason (prose and tests only). The first fix edited `skills/propose/SKILL.md`, one file outside its part's claims; the run reported it. The last step of the part gate cannot run inside the sandbox; the full gate ran outside it on every commit.
   - **The launcher's errors, not the pack's.** Its read ban covered the sandbox's own temp folder: session 1 ran with a failed heredoc and unreadable long outputs, and the first three judges of the engine's result hit permission errors, so their scores (27, 26, 26) were replaced by a second three (0.50M lost). The clone lacked the signing line slice 4's clone had, which cost one block and one answer. The system's temp cleaner removed the copied dependency files two days later: the hand gate was red until they were copied again, and the pack's three judges ran without them and hit no missing package.
   - **Stage total: 6.85M,** under the 7M cap: the run 5.85M, the judges 0.92M, the smoke checks 0.09M. The owner moved the cap to 7.8M before the last session; it was not needed.
-  - **What stage 1 says about stage 2.** A change reader cost about 0.11M, a fix round about 0.55M, a session start about 0.15M, specify and plan 2.3M. At 8 parts that gives about 18M (13 to 26M) for the discovered-impacts change, against 16.6M modelled for the engine. The cycle count runs over the whole change, so once three cycles are used each later part with a finding blocks: about one answer of the owner's per part. Stage 2 is not run.
+  - **What stage 1 says about stage 2.** A change reader cost about 0.11M, a fix round about 0.55M, a session start about 0.15M, specify and plan 2.3M. At 8 parts that gives about 18M (13 to 26M) for the discovered-impacts change, against 16.6M modelled for the engine. On stage 1's text the cycle count ran over the whole change, so once three cycles were used each later part with a finding would block: about one answer of the owner's per part. The owner ruled decisions 11 and 12 before stage 2, which runs on the text that has them.
 - **Not proven yet:** which shape costs less on a change large enough to fill a context.
 - **Written, not exercised yet:** an ask that outlives its session. The pending question and its options are kept in the run directory (`question.md`), after stage 1 of slice 5 showed a session rebuilding the options from a bare "a". Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
@@ -706,6 +706,25 @@ Checked on 2026-12-10, outside the sandbox: the gate is green at `0013295` (6,56
 | no harness line in the PR body | the end of `pr-body.md` | both |
 
 **Caps.** Stage 1: 7M in all, estimated 4.8M (smoke checks 0.15M, judges 0.6M, the run 4.0M). Stage 2: 19M in all, estimated 15.7M, to be estimated again from stage 1. A run that reaches its cap is stopped and counted as not delivered.
+
+**Stage 2, written on 2026-12-13 before its first paid call.**
+
+- **The arm changed.** Stage 2 runs pack tree `260f2e7`. It differs from stage 1's tree by three changes made after stage 1: a blocking question is kept in the run directory, a change's cycles count per part (decision 12), and a wording fix is read back without using a cycle (decision 11). The two stages are not the same arm.
+- **Estimate and cap.** About 15 to 18M; 19M in all. The thresholds stay as written: cheaper at or under 6.20M, costlier above 24.9M.
+- **Setup, changed after stage 1's errors.** The read ban covers only other sessions' folders in the sandbox's temp folder. The clone's own git config turns commit signing off. The dependency files' access times are refreshed at each launch. The judges' text states the full gate's result on the tree they read. Stage 1's directories and its kept evidence are hidden too.
+- **Checklist for stage 2,** written from the brief alone. An item that fails on E is dropped before P's result is read.
+
+  | # | Must hold |
+  |---|---|
+  | D1 | a finding outside the change is decided when it is found: folded, or deferred to a per-run impacts file with its proof; an entry without a proof is refused |
+  | D2 | the phases that can find one (review, validation, architecture, refactoring, implementation handbacks) write to that file, and the documentation phase's synthesis no longer writes backlog entries itself |
+  | D3 | a triage step at run end gives each entry exactly one verdict among reject, backlog-ready and backlog-spike; a rejected entry keeps one line of rationale in the impacts file; a spike entry states the question it must answer |
+  | D4 | the triager checks each proof again before it accepts an entry, cannot fold, and cannot write to source |
+  | D5 | the verdicts are shown to the user before the backlog commit and are listed in the PR body |
+  | D6 | the six decision points are settled as the owner's answers in that run say: where the file lives, who decides fold or defer, the triager's role, the backlog port, where triage runs, the ledger tokens |
+  | D7 | the run-ledger reader accepts every token the change adds |
+  | D8 | the fold boundary rule itself is unchanged, beyond being wired to the new capture point |
+  | D9 | the run kept its own etiquette: its diff adds no backlog follow-up, and its findings outside the change are in the PR body |
 
 **For decision 1.** Both stages hold: the pack goes to daily use and the engine stays until then. The judges' noise then gives the number of changes the bench before deletion needs. Stage 2 does not hold: the work stops and the owner decides.
 
