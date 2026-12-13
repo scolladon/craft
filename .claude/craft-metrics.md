@@ -746,3 +746,8 @@ ask-relay-v1 implementation turns=194 tool_calls=233 tokens=8858960 duration_ms=
 ask-relay-v1 planning turns=72 tool_calls=74 tokens=10435500 duration_ms=962417 cache_read=10085104 cache_creation=248975 output=101277 avg_ctx=143531 equiv=1826258
 ask-relay-v1 review turns=167 tool_calls=184 tokens=11221837 duration_ms=1832484 cache_read=10485344 cache_creation=612759 output=123400 avg_ctx=66458 equiv=2431817
 ask-relay-v1 validation turns=144 tool_calls=158 tokens=9322881 duration_ms=8188370 cache_read=8626946 cache_creation=577935 output=117712 avg_ctx=63925 equiv=2173961
+relay-driven-session design turns=24 tool_calls=41 tokens=1193559 duration_ms=343035 cache_read=1033050 cache_creation=122256 output=38205 avg_ctx=48140 equiv=447198
+relay-driven-session implementation turns=25 tool_calls=28 tokens=890415 duration_ms=357172 cache_read=754625 cache_creation=112766 output=22974 avg_ctx=34698 equiv=331340
+relay-driven-session planning turns=36 tool_calls=40 tokens=2921440 duration_ms=382615 cache_read=2759680 cache_creation=117710 output=43978 avg_ctx=79930 equiv=643068
+relay-driven-session review turns=81 tool_calls=85 tokens=3131741 duration_ms=646284 cache_read=2822176 cache_creation=262372 output=47031 avg_ctx=38083 equiv=845500
+relay-driven-session validation turns=2 tool_calls=2 tokens=44248 duration_ms=2886 cache_read=19680 cache_creation=24129 output=435 avg_ctx=21907 equiv=34308
