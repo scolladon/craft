@@ -92,3 +92,9 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Rule:** Cut the writer, and bring it back together with its reader.
 - **Evidence:** R-749
 - **Counter-cases:** none
+
+## D-16 — An input a tool discards is named on stderr
+- **Trigger:** A tool drops or overrides an input the caller may have supplied on purpose, and a legitimate caller can hold that input without meaning it.
+- **Rule:** Drop it and say so in one stderr line; neither drop it silently nor refuse the call.
+- **Evidence:** R-755
+- **Counter-cases:** none

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { connect as netConnect } from 'node:net';
 import { homedir } from 'node:os';
@@ -14,7 +15,10 @@ const STAGING_PREFIX = '.staging-';
 const LIVENESS_TIMEOUT_MS = 1000;
 const REFUSED_EXIT = 2;
 const UNQUOTABLE = /["$`\\\p{Cc}]/u;
-const USAGE = 'usage: relay-session <lane>';
+const DRIVER_STATE_FLAG = '--driver-state';
+const DRIVER_STATE_HASH_HEX_DIGITS = 16;
+const SETTINGS_SUFFIX = '.settings.json';
+const USAGE = `usage: relay-session <lane> [${DRIVER_STATE_FLAG} <dir>]`;
 
 class Refusal extends Error {}
 
@@ -24,8 +28,8 @@ export const relayHomeOf = (env, home) =>
 export const hookPathProblem = (path) =>
   UNQUOTABLE.test(path) ? 'hook path holds a character the settings cannot quote' : null;
 
-export const buildSettings = ({ socketPath, hookPath }) => ({
-  env: { RELAY_SOCKET: socketPath },
+export const buildSettings = ({ socketPath, hookPath, driverState }) => ({
+  env: driverState === undefined ? { RELAY_SOCKET: socketPath } : { RELAY_SOCKET: socketPath, CRAFT_DRIVER_STATE: driverState },
   hooks: {
     PreToolUse: [
       { matcher: 'AskUserQuestion', hooks: [{ type: 'command', command: `"${hookPath}"`, timeout: HOOK_TIMEOUT_S }] },
@@ -74,9 +78,22 @@ const probeSocket = async (connect, socketPath, id, timeoutMs) => {
   }
 };
 
-const writeSettings = (relayHome, id, settings) => {
+const settingsFileName = (id, driverState) => {
+  if (driverState === undefined) return `${id}${SETTINGS_SUFFIX}`;
+  const digest = createHash('sha256').update(driverState).digest('hex').slice(0, DRIVER_STATE_HASH_HEX_DIGITS);
+  return `${id}.${digest}${SETTINGS_SUFFIX}`;
+};
+
+const parseArgv = (argv) => {
+  const [id, flag, driverState] = argv;
+  if (argv.length === 1) return { id, driverState: undefined };
+  if (argv.length === 3 && flag === DRIVER_STATE_FLAG && driverState !== '') return { id, driverState };
+  throw new Refusal(USAGE);
+};
+
+const writeSettings = (relayHome, fileName, settings) => {
   const dir = join(relayHome, 'sessions');
-  const file = join(dir, `${id}.settings.json`);
+  const file = join(dir, fileName);
   mkdirSync(dir, { recursive: true, mode: SESSIONS_DIR_MODE });
   chmodSync(dir, SESSIONS_DIR_MODE);
   // Written inside a fresh private directory, then moved into place: nothing planted beforehand
@@ -94,15 +111,15 @@ const writeSettings = (relayHome, id, settings) => {
 
 const session = async (argv, io, deps) => {
   const { hookPath = DEFAULT_HOOK_PATH, home = homedir(), connect = netConnect, probeTimeoutMs = LIVENESS_TIMEOUT_MS } = deps;
-  if (argv.length !== 1) throw new Refusal(USAGE);
-  const [id] = argv;
+  const { id, driverState } = parseArgv(argv);
   const relayHome = relayHomeOf(io.env, home);
   requireLane(relayHome, id);
   const problem = hookPathProblem(hookPath);
   if (problem) throw new Refusal(problem);
   const socketPath = join(relayHome, 'sock', `${id}.sock`);
   await probeSocket(connect, socketPath, id, probeTimeoutMs);
-  io.stdout.write(`${writeSettings(relayHome, id, buildSettings({ socketPath, hookPath }))}\n`);
+  const settings = buildSettings({ socketPath, hookPath, driverState });
+  io.stdout.write(`${writeSettings(relayHome, settingsFileName(id, driverState), settings)}\n`);
 };
 
 export const main = async (argv, io, deps = {}) => {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -17,6 +18,9 @@ describe('relay-session', () => {
   let io;
 
   const settingsFile = (id = 'a') => join(home, 'sessions', `${id}.settings.json`);
+  const drivenFile = (dir, id = 'a') =>
+    join(home, 'sessions', `${id}.${createHash('sha256').update(dir).digest('hex').slice(0, 16)}.settings.json`);
+  const HOOKS = { PreToolUse: [{ matcher: 'AskUserQuestion', hooks: [{ type: 'command', command: `"${HOOK}"`, timeout: 86400 }] }] };
   const listen = (path) => new Promise((resolveListen) => {
     server = createServer();
     server.listen(path, resolveListen);
@@ -111,6 +115,40 @@ describe('relay-session', () => {
     });
   });
 
+  describe('buildSettings driver state', () => {
+    it('Given a socket, a hook path and a driver state, When built, Then env holds RELAY_SOCKET then CRAFT_DRIVER_STATE and the hooks are unchanged', () => {
+      // Arrange
+      const sut = buildSettings;
+
+      // Act
+      const result = sut({ socketPath: '/s/a.sock', hookPath: HOOK, driverState: '/srv/state/entry-1' });
+
+      // Assert
+      assert.deepEqual(result, {
+        env: { RELAY_SOCKET: '/s/a.sock', CRAFT_DRIVER_STATE: '/srv/state/entry-1' },
+        hooks: HOOKS,
+      });
+      assert.deepEqual(Object.keys(result.env), ['RELAY_SOCKET', 'CRAFT_DRIVER_STATE']);
+    });
+
+    it('Given no driver state, When built, Then env has the RELAY_SOCKET key alone', () => {
+      // Arrange
+      const sut = buildSettings;
+
+      // Act
+      const results = [
+        sut({ socketPath: '/s/a.sock', hookPath: HOOK }),
+        sut({ socketPath: '/s/a.sock', hookPath: HOOK, driverState: undefined }),
+      ];
+
+      // Assert
+      for (const result of results) {
+        assert.deepEqual(Object.keys(result.env), ['RELAY_SOCKET']);
+        assert.equal(Object.hasOwn(result.env, 'CRAFT_DRIVER_STATE'), false);
+      }
+    });
+  });
+
   describe('hookPathProblem', () => {
     const rows = [
       ['a double quote', 'a"b'],
@@ -142,6 +180,96 @@ describe('relay-session', () => {
 
       // Assert
       assert.equal(result, null);
+    });
+  });
+
+  describe('main with a driver state', () => {
+    const STATE_1 = '/srv/state/entry-1';
+    const FILE_1 = 'a.b9b36e1ed9d11497.settings.json';
+    const FILE_2 = 'a.2df299644e38911d.settings.json';
+
+    it('Given lane a and a driver state, When the settings are written, Then the file is named by the first 16 hex digits of the sha256 of the dir, mode 0600, and holds exactly the socket env, the driver state and one AskUserQuestion hook', async () => {
+      // Arrange
+      const sut = main;
+
+      // Act
+      const result = await sut(['a', '--driver-state', STATE_1], io, { hookPath: HOOK });
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(io.stdout.text, `${join(home, 'sessions', FILE_1)}\n`);
+      assert.deepEqual(readdirSync(join(home, 'sessions')), [FILE_1]);
+      assert.equal(statSync(join(home, 'sessions', FILE_1)).mode & 0o777, 0o600);
+      const parsed = JSON.parse(readFileSync(join(home, 'sessions', FILE_1), 'utf8'));
+      assert.deepEqual(parsed, {
+        env: { RELAY_SOCKET: join(home, 'sock', 'a.sock'), CRAFT_DRIVER_STATE: STATE_1 },
+        hooks: HOOKS,
+      });
+      assert.deepEqual(Object.keys(parsed.env), ['RELAY_SOCKET', 'CRAFT_DRIVER_STATE']);
+    });
+
+    it('Given a driver state holding a double quote, a dollar sign, a backtick, a backslash and a newline, When the settings are written, Then it is accepted and parses back byte-equal', async () => {
+      // Arrange
+      const sut = main;
+      const value = ['/srv/', '"', '$', String.fromCharCode(96), '\\', '\n', 'x'].join('');
+
+      // Act
+      const result = await sut(['a', '--driver-state', value], io, { hookPath: HOOK });
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(io.stderr.text, '');
+      assert.equal(JSON.parse(readFileSync(drivenFile(value), 'utf8')).env.CRAFT_DRIVER_STATE, value);
+    });
+
+    it('Given the same driver state written twice, When the settings are written, Then sessions holds one driven file', async () => {
+      // Arrange
+      const sut = main;
+
+      // Act
+      const first = await sut(['a', '--driver-state', STATE_1], io, { hookPath: HOOK });
+      const second = await sut(['a', '--driver-state', STATE_1], io, { hookPath: HOOK });
+
+      // Assert
+      assert.equal(first, 0);
+      assert.equal(second, 0);
+      assert.deepEqual(readdirSync(join(home, 'sessions')), [FILE_1]);
+    });
+
+    it('Given two driver states, When written in turn, Then two files exist and the first keeps its inode and content', async () => {
+      // Arrange
+      const sut = main;
+      await sut(['a', '--driver-state', STATE_1], io, { hookPath: HOOK });
+      const file1 = join(home, 'sessions', FILE_1);
+      const inode = statSync(file1).ino;
+      const text = readFileSync(file1, 'utf8');
+
+      // Act
+      const result = await sut(['a', '--driver-state', '/srv/state/entry-2'], io, { hookPath: HOOK });
+
+      // Assert
+      assert.equal(result, 0);
+      assert.deepEqual(readdirSync(join(home, 'sessions')).sort(), [FILE_2, FILE_1]);
+      assert.equal(statSync(file1).ino, inode);
+      assert.equal(readFileSync(file1, 'utf8'), text);
+      assert.equal(JSON.parse(readFileSync(join(home, 'sessions', FILE_2), 'utf8')).env.CRAFT_DRIVER_STATE, '/srv/state/entry-2');
+    });
+
+    it('Given an undriven settings file for lane a, When a driven launch writes, Then the undriven file keeps its inode and content', async () => {
+      // Arrange
+      const sut = main;
+      await sut(['a'], io, { hookPath: HOOK });
+      const inode = statSync(settingsFile()).ino;
+      const text = readFileSync(settingsFile(), 'utf8');
+
+      // Act
+      const result = await sut(['a', '--driver-state', STATE_1], io, { hookPath: HOOK });
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(statSync(settingsFile()).ino, inode);
+      assert.equal(readFileSync(settingsFile(), 'utf8'), text);
+      assert.ok(existsSync(join(home, 'sessions', FILE_1)));
     });
   });
 
@@ -329,7 +457,14 @@ describe('relay-session', () => {
       assert.equal(existsSync(join(home, 'sessions')), false);
     });
 
-    const usageRows = [['no argument', []], ['two arguments', ['a', 'b']]];
+    const usageRows = [
+      ['no argument', []],
+      ['two arguments', ['a', 'b']],
+      ['a bare --driver-state', ['a', '--driver-state']],
+      ['an empty driver state', ['a', '--driver-state', '']],
+      ['another flag before a dir', ['a', '--other', '/x']],
+      ['a word after the driver state', ['a', '--driver-state', '/x', 'extra']],
+    ];
     for (const [word, argv] of usageRows) {
       it(`Given ${word}, When the settings are written, Then the usage is refused`, async () => {
         // Arrange
@@ -340,7 +475,7 @@ describe('relay-session', () => {
 
         // Assert
         assert.equal(result, 2);
-        assert.equal(io.stderr.text, 'relay-session: refused: usage: relay-session <lane>\n');
+        assert.equal(io.stderr.text, 'relay-session: refused: usage: relay-session <lane> [--driver-state <dir>]\n');
         assert.equal(existsSync(join(home, 'sessions')), false);
       });
     }
