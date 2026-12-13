@@ -193,13 +193,13 @@ Bounds:
 | Loop | Bound | Then |
 |---|---|---|
 | a step | 2 attempts | blocked |
-| review | 3 cycles | blocked, with the findings left |
+| the reads of a design, a plan, each part of a change | 3 cycles | blocked, with the findings left |
 | a lane | one serial replay | blocked |
 | a run | the budget, when a person stated one | blocked |
 
-A blocked step is entered again only after new input: an answer, or a changed tree. A bound counts per step, across sessions and answers: an answer never resets it. At the bound, the answer either settles each finding left, and the step is done, or grants a stated number of further cycles.
+A blocked step is entered again only after new input: an answer, or a changed tree. A count runs across sessions and answers: an answer never resets it. At the bound, the answer either settles each finding left, and the design, the plan or the part is closed, or grants a stated number of further cycles.
 
-A step has one cycle count. Review counts over the whole change, not per part: a part's first read joins the current cycle, and the read of a fix opens the next. So a part first read at the bound has no fix cycle left and blocks with its findings.
+A design and a plan have one cycle count each. A change has one count per part (decision 12): a part's first read is its cycle 1, and the read of a fix to that part opens its next cycle. A part that does not converge blocks at its third cycle; a part on its first read never blocks because an earlier part used cycles.
 
 ### Sizing a run
 
@@ -268,7 +268,7 @@ Fixed exit criteria, whatever fills a port:
 - A design or a plan rewritten after it was done is read again, whole, before anything is built from it. At the bound that read needs a granted cycle, so the question whose option leads to the rewrite names it.
 - A finding proven benign is recorded and not raised again.
 - A design read judges rules, the threat model and examples, not whether a list of cases is complete: build's tests and the change review judge that on real code.
-- Converged when only LOW findings remain; at most 3 cycles.
+- Converged when only LOW findings remain; at most 3 cycles for a design, for a plan and for each part of a change.
 - In a design or a plan, a wording that can be read two ways is MEDIUM only when the readings would build different behaviour or checks. Its fix gives the exact words; writing them as given closes it without another read.
 - A fix for a HIGH or CRITICAL security finding is a blocking ask before it is committed.
 
