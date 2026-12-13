@@ -270,6 +270,7 @@ Fixed exit criteria, whatever fills a port:
 - A design read judges rules, the threat model and examples, not whether a list of cases is complete: build's tests and the change review judge that on real code.
 - Converged when only LOW findings remain; at most 3 cycles for a design, for a plan and for each part of a change.
 - In a design or a plan, a wording that can be read two ways is MEDIUM only when the readings would build different behaviour or checks. Its fix gives the exact words; writing them as given closes it without another read.
+- In a change, a finding about wording only whose fix gives the exact words is fixed by a commit of those words and nothing else. One fresh reader reads that commit back; the read uses no cycle (decision 11).
 - A fix for a HIGH or CRITICAL security finding is a blocking ask before it is committed.
 
 ### Context map
@@ -558,7 +559,7 @@ Proofs so far:
 
 ## Decision candidates
 
-Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort recommendation with a timed ask. Decisions 1, 2, 4, 5 and 6 follow the recommendation on the owner's "go", not ruled one by one. The owner ruled 7, 8 and 9 on 2026-12-08: 7a, 8a (`craft-pack`), 9a. The owner left decision 10 to the session on 2026-12-10: 10b.
+Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort recommendation with a timed ask. Decisions 1, 2, 4, 5 and 6 follow the recommendation on the owner's "go", not ruled one by one. The owner ruled 7, 8 and 9 on 2026-12-08: 7a, 8a (`craft-pack`), 9a. The owner left decision 10 to the session on 2026-12-10: 10b. The owner ruled 11 and 12 on 2026-12-13, after stage 1 of slice 5: 11a, 12a.
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|
@@ -572,6 +573,8 @@ Decision 3 was ruled by the owner on 2026-12-07, who added the model and effort 
 | 8 | The pack's plugin name | (a) a temporary name until the engine goes, then `craft`; (b) a new name for good | a | `craft` is taken in the marketplace (`.claude-plugin/marketplace.json:6`). |
 | 9 | Authority stated in a committed profile | (a) shown and accepted once per repository, again when it changes; (b) trusted as soon as it is committed; (c) never read from the repository | a | b lets a cloned repository grant itself a push; c forces every team back to per-user setup. |
 | 10 | Where an owner's ruling about the project (a threat model, an accepted gap) is kept for later runs | (a) a profile line; (b) the project's decision log, scoped to the paths it governs, written by the change, and doctrine when it holds more widely; (c) the user's instructions | b | The second slice 4 run started from a new clone and lost the first run's threat-model ruling. A profile is a cache outside the tree, and its `user` lines are dropped when it is copied back. The ruling is about the project, not the user. |
+| 11 | How a finding about wording only is closed in a change, when the reader gives the exact words | (a) a commit of those words, read back by one fresh reader, using no cycle; (b) the words are written with no read, as in a design or a plan; (c) an ordinary fix, which uses a cycle | a | Stage 1 of slice 5 blocked at a bound on two such findings in a new design doc. b lets a commit reach deliver unread. |
+| 12 | What the 3-cycle bound counts on a change with several parts | (a) each part; (b) the whole change | a | In stage 1, part 1 used the three cycles and part 2 blocked on its first findings. A bound stops a loop that does not converge, and that is a property of one part. This reverses the count over the whole change written after slice 4, which the owner had not ruled. |
 
 ## Test strategy
 

@@ -42,7 +42,7 @@ The four first rows are the default set for a change. When the profile's `review
 | MEDIUM | works, but will mislead or break under a likely change; a required part missing or vague |
 | LOW | taste; costs nothing to leave |
 
-Wording in a design or a plan that can be read two ways is MEDIUM only when the two readings would build different behaviour or different checks; else it is LOW. Give its fix as the exact words to write.
+Wording in a design or a plan that can be read two ways is MEDIUM only when the two readings would build different behaviour or different checks; else it is LOW. Give its fix as the exact words to write. In a change, give the fix of a finding about wording only as the exact words too.
 
 ## Rules
 
@@ -54,6 +54,7 @@ Wording in a design or a plan that can be read two ways is MEDIUM only when the 
 - Read the change, not the world. Outside the change means: it was there before, and the change neither caused it nor rewrote the lines it sits on. Such a problem is one line at the end, with its proof. A problem on a line the change rewrote is inside.
 - A finding recorded as proven benign in an earlier cycle is not raised again.
 - On a design or a plan, a case missing from a list is not a finding when the rule that covers it is stated: build's tests and the change review judge completeness. A rule that is missing, or two that contradict each other, is.
+- Asked to read a wording fix back: check that the words are written as the finding gave them and that the commit changes nothing else. Anything more above LOW is a finding like any other.
 - Do not fix. Do not ask.
 
 ## Return
