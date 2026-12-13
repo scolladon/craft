@@ -122,7 +122,8 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 - The lane comes from the socket the request arrived on. A lane named inside the request is ignored.
 - A relayed session loads user settings only.
 - The launcher removes `CRAFT_DRIVER_STATE` from the environment it gives `claude`, every time, so a launch that starts the background service cannot leak it into later background sessions.
-- A caller can add one setting, `env.CRAFT_DRIVER_STATE` through `--driver-state`, never another env name, hook or permission.
+- Through the launcher, one thing can be added to the session's settings file: `env.CRAFT_DRIVER_STATE`, with `--driver-state`. No other env name, hook or permission enters that file.
+- The arguments after `--` go to `claude` as given, except `--settings`, `--setting-sources` and `--driver-state`. They can carry a permission mode, allowed tools, a plugin directory or an MCP config. The relay does not check them.
 
 ## Edge behaviour
 
@@ -154,6 +155,7 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | No restart after a reboot | The daemon and its sessions are gone until started again by hand. |
 | Questions go to a public channel | Every member of the workspace can read them. |
 | Driven settings files stay in `sessions/` | One small file per driven entry. The relay deletes none; remove them by hand once their entries end. |
+| The launcher does not check `claude` arguments | Permission, plugin and MCP flags pass through. Only the settings files are restricted. |
 | A second person answering | Never tried live. |
 | A relayed session loads user settings only | The repository's own `.claude/settings*.json` (permissions, hooks) does not apply. |
 | An unanswered question | It falls back to the session after 24 h. |
