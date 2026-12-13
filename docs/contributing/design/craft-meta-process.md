@@ -150,6 +150,7 @@ A harness runs the pack when it can read a file, run a shell, write files in the
   parts/        one note per part: the failing check, the commit
   findings/     one file per dimension and cycle, with the reader's receipt
   proof.md      from verify
+  question.md   the question the run last stopped on, with its options
 ```
 
 - **Where:** the first place that can be written among `<git common dir>/craft/runs/<id>/`, the user's state directory, `.craft/` in the tree. A launcher may pass `--run-dir`. The shared profile, a seed for the next run, sits beside `runs/` and is written atomically.
@@ -245,6 +246,7 @@ out   an option or free text · who answered · or silence
 | writes a rule | yes | never |
 
 - The timer belongs to the port. A port that cannot ask returns silence at once.
+- A question the run stops on is written to the run directory with its options, word for word. The next session reads it before the answer it was given.
 - An approval is used in the session that received it. It is never read back from the run directory.
 
 Fixed exit criteria, whatever fills a port:
@@ -501,7 +503,7 @@ Proofs so far:
     | A commit trailer and the PR body's footer name the tool | `craft`, invariant 12 and Evidence; `craft-build`, Rules; `craft-deliver`, Rules |
     | `nice` is refused inside the sandbox | not the pack's: the launcher's text asked for it |
 - **Not proven yet:** which shape costs less on a change large enough to fill a context.
-- **Not written yet:** an ask that outlives its session: no journal line names a pending question. Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
+- **Written, not exercised yet:** an ask that outlives its session. The pending question and its options are kept in the run directory (`question.md`), after stage 1 of slice 5 showed a session rebuilding the options from a bare "a". Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
 ## Decision candidates
 

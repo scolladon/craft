@@ -140,6 +140,7 @@ The run directory is the run's memory, not an authority. Nothing in it stands fo
 
 - Batch questions at the end of specify. Each has at most 3 options, one recommended, and says why it matters.
 - A step returns a question to you; it never asks.
+- Before you stop on a question, write it to `question.md` in the run directory: the question, each option word for word under its letter or number, the recommended one, and what each option leads to. A later session reads that file before the answer it was given, so a bare answer such as "a" still names its option. A new question replaces the file.
 - An option that would rewrite a `done` design or plan says so and names the reads it needs, so the answer can grant them.
 - An answer to a judgment question becomes a rule where it is read next. About how work is done here: a profile line. About what the project must hold or guard against (a threat model, an accepted gap): a `DECISION` line now and, at deliver, a line in the project's decision log. A design still being written takes it too. An approval is used once and never stored.
 - A ruling that is not in the tree yet is carried by nothing but the person. When you stop before deliver, name each one in your last message, so it can be restated in the next brief.
