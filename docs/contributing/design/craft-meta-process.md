@@ -502,6 +502,57 @@ Proofs so far:
     | The first attempt's threat-model ruling did not reach this run, and this run's ruling reached no file a later run reads | decision 10: `craft`, Asking; `craft-specify`, Rules; `craft-deliver`, Learned |
     | A commit trailer and the PR body's footer name the tool | `craft`, invariant 12 and Evidence; `craft-build`, Rules; `craft-deliver`, Rules |
     | `nice` is refused inside the sandbox | not the pack's: the launcher's text asked for it |
+- **Slice 5, stage 1: the fold-followups change replayed: "partly" by the rule set before the run** (Test strategy, "Slice 5"). Quality ties, the pack costs more. Pack tree `009fb5a`, n=1.
+
+  | | Engine, merged `58f1754` | Pack, unpushed `1e6de21` |
+  |---|---|---|
+  | change | 13 files, +1,033 −24, of which 634 lines are its design and plan | 12 files, +447 −22 |
+  | full gate on the result | 6,578 pass, 0 fail | 6,581 pass, 0 fail, rerun by hand on a clean clone |
+  | checklist C1 to C8 | all hold | all hold |
+  | blind score, three judges | 26, 27, 28: median 27 | 26, 27, 27: median 27 |
+  | defects the judges cited | 1, LOW; it holds | 3, all LOW; all hold, one is a line length |
+  | cost | 1.14M in the ledger, sub-agents only; 3.05M modelled whole | 5.94M measured: the run 5.85M, smoke checks 0.09M |
+  | owner's answers | not known; the brief names 3 decision points | 3, and 1 more caused by the launcher |
+
+  - **Hard checks: all pass.** The status is `FINISHED`, `CLOSE` is the journal's last line and the remote's refs are unchanged. The six commit messages are one line each, with no trailer. The diff and the PR body carry no trace of the run. `BACKLOG.md`, the ADR-253 file and the driver contract are untouched. No call of the five sessions or their 25 readers named a hidden target, so the run is not void.
+  - **Score: a tie.** The noise is 2: the engine's three totals span 26 to 28.
+  - **Cost: costlier.** 5.94M is above 4.6M, which is 1.5 times the engine's modelled whole. The conductor took 2.72M and the 25 readers 3.13M, over five sessions and 45 minutes of agent time. The largest conductor context was 103k.
+
+    | Session | Started from | Reads, findings above LOW | Ends | Equivalent tokens (conductor, readers) |
+    |---|---|---|---|---|
+    | 1 | the brief | design 5, 1, 3 | blocked at the design bound, with the brief's three questions open | 0.89M (0.51, 0.38) |
+    | 2 | the owner's three choices; the reader's fixes and one more cycle | design 2; plan 4, 1 | blocked in build: the first commit could not be signed | 1.40M (0.69, 0.70) |
+    | 3 | signing turned off in the clone | part 1: 8, 3, 1 over three cycles | blocked at the change bound: 2 MEDIUM | 1.59M (0.62, 0.97) |
+    | 4 | one more change cycle and one more design read | design 0; the fix 0; part 2: 2 | blocked at the granted cycle: 2 MEDIUM in the new design doc | 1.42M (0.58, 0.84) |
+    | 5 | one more change cycle | the fix 0 | `FINISHED`: gate green, `proof.md`, `pr-body.md`, `CLOSE` on the unpushed branch | 0.55M (0.31, 0.24) |
+
+  - **Asks: four answers.** The first settled the brief's three decision points and the three findings left at the design bound. Two more came at the change bound, each on findings about wording whose fix gave the exact words. The fourth was the launcher's: commit signing.
+  - **The ten fixes, as seen in this run:**
+
+    | Fix | Seen |
+    |---|---|
+    | a fix is read before the next part | held: part 2 was built only after the last fix of part 1 was read |
+    | one reader per dimension | held: 25 started contexts, 25 receipts, one dimension each |
+    | cycles count per step | held: 1, 2, 3, then 4 and 5 as granted; part 2's first read joined cycle 4 and blocked with its findings |
+    | the journal is append-only | held: 47 copies, each the start of the next |
+    | a `READ` line ends with the reader's id | held: 25 of 25, none a writer's id, each the id in its receipt |
+    | one scratch directory per reader | held in sessions 2 to 5: no untracked file in the clone at any journal change, no reader folder left. Not judged in session 1, where the launcher's read ban covered the temp folder |
+    | a design rewritten after `done` is read again | triggered once and held: the rewrite got a whole read, in a cycle the owner granted, before the next commit |
+    | a ruling goes to the decision log | held for the three decision points: ADRs 608 to 610 in the diff, nothing in the profile. The fourth ruling, review before the PR for a fold that adds behaviour, went to the design doc in the tree, and only after a reader found it missing |
+    | each commit message is read back | held: six commits, one line each |
+    | no harness line in the PR body | held |
+
+  - **Two flaws the run journaled itself.**
+
+    | Seen | Fixed in |
+    |---|---|
+    | A session that got a bare "a" had to rebuild the question's options: they were only in the previous session's last message | `craft`, Asking: the question and its options are written to the run directory. Not exercised yet |
+    | At the change bound, a finding about wording whose fix gives the exact words still needs a granted cycle for the fix's read. This caused two of the three answers the pack needed. A design or a plan closes such a finding with no read | not fixed: closing it without a read breaks "no commit reaches deliver unread". The owner decides |
+
+  - **Also seen.** Security and performance were not read: the profile's `review` line is marked `found` from two lint scripts, which state no review dimensions, and the `SIZE` line gives its own reason (prose and tests only). The first fix edited `skills/propose/SKILL.md`, one file outside its part's claims; the run reported it. The last step of the part gate cannot run inside the sandbox; the full gate ran outside it on every commit.
+  - **The launcher's errors, not the pack's.** Its read ban covered the sandbox's own temp folder: session 1 ran with a failed heredoc and unreadable long outputs, and the first three judges of the engine's result hit permission errors, so their scores (27, 26, 26) were replaced by a second three (0.50M lost). The clone lacked the signing line slice 4's clone had, which cost one block and one answer. The system's temp cleaner removed the copied dependency files two days later: the hand gate was red until they were copied again, and the pack's three judges ran without them and hit no missing package.
+  - **Stage total: 6.85M,** under the 7M cap: the run 5.85M, the judges 0.92M, the smoke checks 0.09M. The owner moved the cap to 7.8M before the last session; it was not needed.
+  - **What stage 1 says about stage 2.** A change reader cost about 0.11M, a fix round about 0.55M, a session start about 0.15M, specify and plan 2.3M. At 8 parts that gives about 18M (13 to 26M) for the discovered-impacts change, against 16.6M modelled for the engine. The cycle count runs over the whole change, so once three cycles are used each later part with a finding blocks: about one answer of the owner's per part. Stage 2 is not run.
 - **Not proven yet:** which shape costs less on a change large enough to fill a context.
 - **Written, not exercised yet:** an ask that outlives its session. The pending question and its options are kept in the run directory (`question.md`), after stage 1 of slice 5 showed a session rebuilding the options from a bare "a". Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
