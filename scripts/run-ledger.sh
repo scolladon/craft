@@ -310,14 +310,14 @@ require_writable_store() {
   if is_symlinked "$store"; then die "refusing a symlinked impacts store: $store"; fi
 }
 
-# mkdir is atomic, so two concurrent defers never claim the same id.
+# noclobber makes bash open each claim with O_EXCL; an external mkdir may exit 0 on an existing one.
 claim_impact_id() {
   local store="$1" claims="$2" n
   if is_symlinked "$claims"; then die "refusing symlinked impact claims: $claims"; fi
   mkdir -p "$claims" || die "cannot create impact claims: $claims"
   n=$(( $(grep -c -E -e "$IMPACT_HEADING_PATTERN" "$store" || true) + 1 ))
-  until mkdir "$claims/I$n" 2>/dev/null; do
-    [ -d "$claims/I$n" ] || die "cannot claim impact id I$n in $claims"
+  until (set -C; : > "$claims/I$n") 2>/dev/null; do
+    [ -e "$claims/I$n" ] || die "cannot claim impact id I$n in $claims"
     n=$((n + 1))
   done
   printf 'I%s' "$n"
