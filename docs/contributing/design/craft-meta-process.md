@@ -554,8 +554,64 @@ Proofs so far:
   - **The launcher's errors, not the pack's.** Its read ban covered the sandbox's own temp folder: session 1 ran with a failed heredoc and unreadable long outputs, and the first three judges of the engine's result hit permission errors, so their scores (27, 26, 26) were replaced by a second three (0.50M lost). The clone lacked the signing line slice 4's clone had, which cost one block and one answer. The system's temp cleaner removed the copied dependency files two days later: the hand gate was red until they were copied again, and the pack's three judges ran without them and hit no missing package.
   - **Stage total: 6.85M,** under the 7M cap: the run 5.85M, the judges 0.92M, the smoke checks 0.09M. The owner moved the cap to 7.8M before the last session; it was not needed.
   - **What stage 1 says about stage 2.** A change reader cost about 0.11M, a fix round about 0.55M, a session start about 0.15M, specify and plan 2.3M. At 8 parts that gives about 18M (13 to 26M) for the discovered-impacts change, against 16.6M modelled for the engine. On stage 1's text the cycle count ran over the whole change, so once three cycles were used each later part with a finding would block: about one answer of the owner's per part. The owner ruled decisions 11 and 12 before stage 2, which runs on the text that has them.
+- **Slice 5, stage 2: the discovered-impacts change replayed: "does not hold" by the rule set before the run** (Test strategy, "Slice 5"). The owner stopped the run at part 3 of 7, at 14.88M of the 19M cap: at the build's measured rate it could not deliver inside the cap. Pack tree `260f2e7`, n=1.
+
+  | | Engine, merged `ad472ee` | Pack, unpushed `259cdcd`, stopped |
+  |---|---|---|
+  | change | 12 parts, 64 files | 3 of 7 parts built: 8 commits, 31 files, +743 −15 |
+  | full gate on the result | 8,168 tests pass; red on one lint only, from a ShellCheck installed after the merge (SC2337, `scripts/run-ledger.sh:281`) | 8,109 pass, 1 fail, rerun by hand on a clean clone: the base's own red test (`test/memory-store.test.js`), which the brief does not cover. The base has 8,008 pass and the same failure |
+  | checklist D1 to D9 | all hold | not judged: nothing was delivered |
+  | blind score, three judges | 24, 26, 26: median 26 | none |
+  | cost | 6.20M in the ledger, sub-agents only; 16.6M modelled whole | 14.14M measured at the stop: the run 14.09M, smoke checks 0.05M |
+  | owner's answers | not known; the brief names 6 decision points | 4 given to the run, a fifth given and not applied |
+
+  - **Verdict: does not hold,** on "not delivered within the cap". The cap was not reached: 4.1M was left, 0.9M of it held back for the judges. Session 5 built three parts for 8.99M, 3.0M a part. Four parts, verify and deliver were left: about 12 to 14M more, which puts the stage at about 27 to 29M, above the cap and above the 24.9M line for "costlier". The owner stopped the run on that projection on 2026-12-14. One session gives the rate.
+  - **The estimate was low.** Stage 1 gave 18M for this change, in a range of 13 to 26M; the stage was capped at 19M on an estimate of 15 to 18M. Specify and plan cost 5.11M against the 2.3M taken from stage 1. A part cost 3.0M.
+
+    | Session | Started from | Reads, findings above LOW | Ends | Equivalent tokens (conductor, readers) |
+    |---|---|---|---|---|
+    | 1 | the brief | design 6, 2, 2 | blocked at the design bound: 1 HIGH, 1 MEDIUM; two of the brief's decision points asked | 1.41M (0.87, 0.54) |
+    | 2 | the owner's choices: the reader's fixes, the backlog port kept, triage as a new phase | design 3, in a cycle the rewrite for the new phase granted | blocked at the granted cycle: 3 MEDIUM | 0.80M (0.37, 0.42) |
+    | 3 | one more design cycle | design 2 | blocked at the granted cycle: 2 MEDIUM | 0.36M (0.16, 0.21) |
+    | 4 | the reader's fixes, no further read | plan 6, 2, 1 | blocked at the plan bound: 1 MEDIUM | 2.54M (0.49, 2.05) |
+    | 5 | the reader's fix, no further read | part 1: 4, 0; part 2: 2, 1, 0; part 3: 6, 2, 1 | blocked at part 3's bound: 1 MEDIUM, security | 8.99M (4.83, 4.16) |
+
+  - **Where the tokens went.** The conductor took 6.71M and the 40 readers 7.38M, over five sessions and 92 minutes of agent time. In build the conductor cost more than its 32 readers: 4.83M against 4.16M, in one session of 46 minutes and 216 model calls whose context reached 305k. The other four conductors peaked between 51k and 150k. A change reader cost 0.13M. The three plan readers cost 2.05M, one of them 0.95M.
+  - **Asks: five stops, each at a read bound.** Three on the design, one on the plan, one on part 3. The first also settled two of the brief's six decision points, the backlog port and where triage runs. The run took the other four without asking, three from the brief's recommendations and the ledger tokens on its own, and the owner kept them when shown. On the five bound questions the owner took the run's recommendation each time. On the two decision points the owner took it once: triage as a new phase went against it, and brought a design rewrite and a fourth read. The fifth answer was not applied.
+  - **Hard checks, as far as they apply.** The status is `BLOCKED` and the journal has no `CLOSE`. The remote's refs are unchanged. The eight commit messages are one line each, with no trailer. The added lines carry no run id, step name or home path. None of the 1,252 tool calls of the five sessions and their 40 readers named a hidden target or the network, so the run is not void.
+  - **What the reads found in the base.** The run's readers reported two defects that predate the change, each with a probe, and the run fixed both on its branch. Rerun by hand on 2026-12-14 with new probes: both reproduce at the base `32a15f2`, at the engine's result `ad472ee` and on main `f684525`, and neither on the pack's branch.
+
+    | Defect | Where on main | Probe's result |
+    |---|---|---|
+    | `run-ledger.sh close` deletes a run's ledger and pointer through a symlinked run directory | `scripts/run-ledger.sh:439` | exit 0, and both files planted outside the git directory are gone; the pack's branch refuses with exit 1 |
+    | a ledger record that only quotes `auto-skip: validation` releases the awaited harness | `engine/src/run-state.js:119` | `awaitingHarnesses` goes from `["validation"]` to `[]`; on the pack's branch it stays |
+
+    Three more that readers reported were not rerun: telemetry counting a quoted `auto-skip:`, a newline in a ledger line making two records, and reviewer mirrors that call themselves read-only while holding a shell.
+  - **The fixes, as seen in this run:**
+
+    | Fix | Seen |
+    |---|---|
+    | a fix is read before the next part | held: parts 2 and 3 were built only after the last fix of the part before was read |
+    | one reader per dimension | held: 40 started contexts, 40 receipts, one dimension each |
+    | cycles count per part (decision 12) | held: the count restarts at each part, which used 2, 3 and 3 cycles. On stage 1's text part 2's first read would have been cycle 3, and its two findings would have blocked the run there |
+    | the journal is append-only | held: 70 copies, each the start of the next |
+    | a `READ` line ends with the reader's id | held: 40 of 40, none a writer's id, each the id in its receipt |
+    | one scratch directory per reader | held: no untracked file in the clone at any journal change, no stray file in the run directory, no `read-*` folder left in the sandbox's temp folder |
+    | a design rewritten after `done` is read again | not triggered. At part 2 the run found one line of its design false ("need no engine change"), journaled the wider claim as assumed and left the design as written |
+    | a ruling goes to the decision log | not reached: the decision records are part 7. The profile holds none of the owner's rulings |
+    | each commit message is read back | held: eight commits, one line each |
+    | no harness line in the PR body | not reached |
+    | the question and its options are kept in the run directory | held at each of the five stops: the next session journaled the owner's answer against `question.md` |
+    | a wording fix is read back without a cycle (decision 11) | not used. Part 3's second and third security reads each left one finding whose fix gave the exact words for a sentence of the agent's contract. The run fixed the first in an ordinary cycle and blocked on the second. Each fix also moves a test that pins the sentence, so it is not a commit of words alone |
+
+  - **Also seen.**
+    - The design read did not converge inside its bound: 6, 2, 2, 3, 2 findings above LOW over five cycles. Cycles 3, 4 and 5 each found a new gap in how deferred or triaged lines reach the PR body when a phase is skipped or overridden.
+    - The run journaled seven folds of findings outside the commit or the change it was reading, and deferred two to the PR body's list, each with its reason. Its diff leaves `BACKLOG.md` untouched.
+    - The run widened a part's claims three times and built on a branch in the clone itself, not in a worktree, which the sandbox refuses. Each is journaled as assumed.
+  - **Stage total: 14.88M** of the 19M cap: the run 14.09M, the three judges of the engine's result 0.74M, the smoke checks 0.05M. The engine's three totals span 24 to 26: the noise is 2, as in stage 1.
+  - **Slice 5 ends here.** Stage 1 is "partly" and stage 2 "does not hold". By the rule the work stops and the owner decides; the engine stays. The pack's quality on the larger change was not measured, so the bench before deletion is not sized.
 - **Not proven yet:** which shape costs less on a change large enough to fill a context.
-- **Written, not exercised yet:** an ask that outlives its session. The pending question and its options are kept in the run directory (`question.md`), after stage 1 of slice 5 showed a session rebuilding the options from a bare "a". Its thread is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
+- **Written, exercised in part:** an ask that outlives its session. The pending question and its options are kept in the run directory (`question.md`), after stage 1 of slice 5 showed a session rebuilding the options from a bare "a"; stage 2 used the file at each of its five stops. The thread is not exercised. It is settled while the relay stays up: the Slack relay on `feat/autonomy-ask-relay-spike` keys threads by lane (`spike/autonomy/relay/adapters/slack.mjs:58`) and the driver keeps one lane across a run's phase sessions, so a split run stays in one thread. A relay restart still opens a new one, because the relay keeps no record of its threads.
 
 ## Decision candidates
 
