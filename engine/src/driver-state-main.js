@@ -317,7 +317,7 @@ function runActive(ctx) {
 
 const VERBS = Object.freeze({
   active: runActive,
-finished: runFinished,
+  finished: runFinished,
   blocked: runBlocked,
   yielded: runYielded,
 });
