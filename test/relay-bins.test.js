@@ -13,6 +13,7 @@ const OWNER_EXECUTE = 0o100;
 describe('relay executables', () => {
   for (const [file, shebang] of [
     ['engine/bin/relay-hook.js', '#!/usr/bin/env node'],
+    ['engine/bin/ask-hook.js', '#!/usr/bin/env node'],
     ['scripts/relay.sh', '#!/usr/bin/env bash'],
   ]) {
     it(`Given ${file}, When its mode and first line are read, Then it is executable by its owner and starts with its shebang`, () => {
