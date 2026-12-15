@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseGitArgv, subcommandResult, walkFrom } from '../../src/guards/git-argv.js';
+import { MAX_ELAPSED_MS, timed } from './helpers/timed.js';
 
 const dyn = text => ({ text, dynamic: true });
 
@@ -217,15 +218,6 @@ describe('normaliseGitArgv() — dynamic words', () => {
     assert.deepEqual(result, { kind: 'indeterminate', rest: ['$A', '$B'] });
   });
 });
-
-// Far below the host's ~30 s hook timeout yet loose enough for coverage-instrumented CI runs.
-const MAX_ELAPSED_MS = 3000;
-
-const timed = work => {
-  const start = performance.now();
-  const result = work();
-  return { result, elapsed: performance.now() - start };
-};
 
 describe('git argv normalising — bounded work', () => {
   it('Given a long run of global flags before the subcommand, when normalised, then it finishes in bounded time', () => {

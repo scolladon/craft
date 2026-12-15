@@ -239,6 +239,31 @@ test('Given another run writes EFFECTIVE and outcomes after this run, when proje
   assert.ok(!result.items[0].note.includes('foreign'));
 });
 
+test('Given a ledger-only run whose DEFERRED record quotes auto-skip: validation, when projectProgress runs, then no validation item is invented', () => {
+  const sut = projectProgress;
+  const lines = [
+    'demo design PHASE-START(design): 2026-01-01T00:00:00Z',
+    'demo design DEFERRED(skills/run/SKILL.md): I1 the row `auto-skip: validation` fires early',
+  ];
+
+  const result = sut(lines, RUN_ID);
+
+  assert.deepEqual(result.items.map((item) => item.id), ['design']);
+});
+
+test('Given a later record that quotes the auto-skip of a skipped phase, when projectProgress runs, then the note stays the signal of the auto-skip record', () => {
+  const sut = projectProgress;
+  const lines = [
+    'demo resolve EFFECTIVE: decisions',
+    'demo decisions auto-skip: decisions — evaluated unnecessary (no candidates)',
+    'demo review DEFERRED(skills/run/SKILL.md): I1 the row `auto-skip: decisions` fires early (stale)',
+  ];
+
+  const result = sut(lines, RUN_ID);
+
+  assert.equal(noteOf(result, 'decisions'), 'no candidates');
+});
+
 test('Given a ledger with no EFFECTIVE record, when projectProgress runs, then no ledger-only warning is raised', () => {
   const sut = projectProgress;
   const lines = ['demo resolve AWAITING(propose): none', 'demo decisions auto-skip: decisions (none)'];

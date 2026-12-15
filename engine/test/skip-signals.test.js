@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoSkipPhasesInText, phaseSkipRecs } from '../src/observability/skip-signals.js';
+import { autoSkipPhaseOfRecord, autoSkipPhasesInText, phaseSkipRecs } from '../src/observability/skip-signals.js';
 
 // ─── autoSkipPhasesInText ────────────────────────────────────────────────────
 
@@ -58,6 +58,28 @@ test('Given an auto-skip token with no space after the colon, when autoSkipPhase
 
   assert.deepEqual(result, ['review']);
 });
+
+// ─── autoSkipPhaseOfRecord ───────────────────────────────────────────────────
+
+const RECORD_PHASE_CASES = [
+  ['opens with the auto-skip token', 'auto-skip: review — evaluated unnecessary (no source diff in scope)', 'review'],
+  ['has no space after the colon', 'auto-skip:review — evaluated unnecessary (x)', 'review'],
+  ['has several spaces after the colon', 'auto-skip:   review', 'review'],
+  ['quotes another auto-skip in its signal', 'auto-skip: decisions — evaluated unnecessary (unlike auto-skip: validation)', 'decisions'],
+  ['quotes the token after other text', 'DEFERRED(skills/run/SKILL.md): I1 the row `auto-skip: validation` fires early', null],
+  ['opens with the token after a space', ' auto-skip: review', null],
+  ['names no phase', 'auto-skip: — evaluated unnecessary', null],
+];
+
+for (const [title, record, expected] of RECORD_PHASE_CASES) {
+  test(`Given a record that ${title}, when autoSkipPhaseOfRecord reads it, then it returns ${expected}`, () => {
+    const sut = autoSkipPhaseOfRecord;
+
+    const result = sut(record);
+
+    assert.equal(result, expected);
+  });
+}
 
 // ─── phaseSkipRecs ───────────────────────────────────────────────────────────
 

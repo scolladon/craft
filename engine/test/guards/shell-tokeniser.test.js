@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseShellCommands } from '../../src/guards/shell-tokeniser.js';
+import { MAX_ELAPSED_MS, timed } from './helpers/timed.js';
 
 const dyn = text => ({ text, dynamic: true });
 const word = text => ({ text, dynamic: false });
@@ -352,15 +353,6 @@ const LENGTH_REASON =
 const MAX_COMMAND_LENGTH = 131072;
 const LONG_WORD_LENGTH = 130000;
 const OPEN_BRACKETS = '['.repeat(LONG_WORD_LENGTH);
-// Far below the host's ~30 s hook timeout yet loose enough for coverage-instrumented CI runs.
-const MAX_ELAPSED_MS = 3000;
-
-const timed = work => {
-  const start = performance.now();
-  const result = work();
-  return { result, elapsed: performance.now() - start };
-};
-
 describe('shell parsing — bounded work', () => {
   it('Given a command longer than the limit, when parsed, then it is unparsed with the length reason', () => {
     const sut = parseShellCommands;

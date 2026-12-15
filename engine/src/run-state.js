@@ -4,7 +4,7 @@
  * clock, no `process` — every input is a plain value.
  */
 
-import { autoSkipPhasesInText } from './observability/skip-signals.js';
+import { autoSkipPhaseOfRecord } from './observability/skip-signals.js';
 
 // dotAll keeps a record holding U+2028/U+2029; equivalent mutant (no `$`): a greedy dotAll `.*` always reaches the end
 const LINE_RE = /^(\S+) (\S+) (.*)$/s;
@@ -116,9 +116,9 @@ function applyTimelineRecord(record, effectiveIds, warnings, timeline) {
     applyTimelineEvent(done[1], effectiveIds, warnings, () => timeline.lastEvent.set(done[1], 'DONE'));
     return;
   }
-  for (const phase of autoSkipPhasesInText(record)) {
-    applyTimelineEvent(phase, effectiveIds, warnings, () => timeline.autoSkipped.add(phase));
-  }
+  const skipped = autoSkipPhaseOfRecord(record);
+  if (skipped === null) return;
+  applyTimelineEvent(skipped, effectiveIds, warnings, () => timeline.autoSkipped.add(skipped));
 }
 
 /**

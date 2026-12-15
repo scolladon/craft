@@ -3,7 +3,7 @@
  * item list a progress display renders. No I/O, no clock, no `process`.
  */
 
-import { autoSkipPhasesInText } from './observability/skip-signals.js';
+import { autoSkipPhaseOfRecord } from './observability/skip-signals.js';
 import {
   PHASE_ID, PHASE_START_RE, PHASE_DONE_RE, NO_OP_RELEASE_RE, recordsForRun, lastAwaiting, deriveRunState,
 } from './run-state.js';
@@ -37,7 +37,7 @@ const REVIEW = 'review';
 
 function namedPhases(record) {
   const named = [PHASE_START_RE, PHASE_DONE_RE].map((re) => re.exec(record)?.[1]);
-  return [...named.filter(Boolean), ...autoSkipPhasesInText(record)];
+  return [...named, autoSkipPhaseOfRecord(record)].filter(Boolean);
 }
 
 function ledgerOnlyIds(records) {
@@ -83,7 +83,7 @@ function noOpNote(records, id) {
 
 function autoSkipNote(records, id) {
   return lastNoteFrom(records, ({ record }) => {
-    if (!autoSkipPhasesInText(record).includes(id)) return null;
+    if (autoSkipPhaseOfRecord(record) !== id) return null;
     return AUTO_SKIP_SIGNAL_RE.exec(record)?.[1] ?? AUTO_SKIP_FALLBACK_NOTE;
   });
 }

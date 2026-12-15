@@ -94,6 +94,9 @@ const NOT_RELEASED_CASES = [
   ['a technique-scoped NO-OP(validation:sample-technique) marker', ['demo validation NO-OP(validation:sample-technique): declined']],
   ['an unrelated NO-OP(verify) marker', ['demo validation NO-OP(verify): no DoD declared']],
   ['a green GATE(validation) followed by a red one', ['demo validation GATE(validation): green', 'demo validation GATE(validation): red']],
+  ['a DEFERRED record whose title quotes auto-skip: validation', ['demo review DEFERRED(skills/run/SKILL.md): I1 the row `auto-skip: validation` is evaluated before the wait']],
+  ['a TRIAGED record whose rationale quotes auto-skip: validation', ['demo impact-triage TRIAGED(I1): reject — the auto-skip: validation row is already covered']],
+  ['an auto-skip of decisions whose signal quotes auto-skip: validation', ['demo decisions auto-skip: decisions — evaluated unnecessary (unlike auto-skip: validation)']],
 ];
 
 for (const [title, lines] of NOT_RELEASED_CASES) {
@@ -105,6 +108,22 @@ for (const [title, lines] of NOT_RELEASED_CASES) {
     assert.deepEqual(result.state.awaitingHarnesses, ['validation']);
   });
 }
+
+test('Given a record that quotes auto-skip: planning mid-text, when deriveRunState runs, then planning is not completed and stays next', () => {
+  const sut = deriveRunState;
+  const lines = [
+    AWAITING_VALIDATION_LINE,
+    'demo workspace PHASE-DONE(workspace): ready',
+    'demo design PHASE-DONE(design): written',
+    'demo decisions PHASE-DONE(decisions): ruled',
+    'demo decisions DEFERRED(skills/run/SKILL.md): I1 the row `auto-skip: planning` fires early',
+  ];
+
+  const result = sut(lines, RUN_ID, DEFAULT_RESOLUTION);
+
+  assert.deepEqual(result.state.completed, ['workspace', 'design', 'decisions']);
+  assert.equal(result.state.next, 'planning');
+});
 
 test('Given a ledger awaiting validation and a resolution awaiting validation and architecture, when deriveRunState runs, then kind is awaiting-mismatch with both sets', () => {
   const sut = deriveRunState;
