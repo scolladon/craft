@@ -7,6 +7,12 @@
         "hooks": [
           { "type": "command", "command": "\"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/git-no-ext-diff.sh\"" }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          { "type": "command", "command": "\"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/ask-hook.js\"", "timeout": 86400 }
+        ]
       }
     ],
     "SessionStart": [

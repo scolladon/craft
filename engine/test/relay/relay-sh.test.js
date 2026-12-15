@@ -167,6 +167,7 @@ describe('relay.sh', () => {
       assert.equal(result.status, 0, result.stderr)
       assert.ok(statSync(join(home, 'sock', 'a.sock')).isSocket())
       assert.ok(statSync(join(home, 'sock', 'b.sock')).isSocket())
+      assert.ok(statSync(join(home, 'sock', '_register.sock')).isSocket())
       assert.ok(isAlive(recordedPid()))
       assert.match(result.stdout, /relay: started \(pid \d+\)/)
     })
@@ -187,7 +188,7 @@ describe('relay.sh', () => {
       assert.ok(isAlive(firstPid))
     })
 
-    it('Given no lane table, When relay.sh start runs, Then it exits 1 naming the missing table and records no pid', () => {
+    it('Given no lane table, When relay.sh start runs, Then it exits 0 once the control socket exists and records a live pid', () => {
       // Arrange
       mkdirSync(home, { recursive: true })
 
@@ -195,9 +196,22 @@ describe('relay.sh', () => {
       const result = run(['start', ...DAEMON_FLAGS])
 
       // Assert
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /relay: started \(pid \d+\)/)
+      assert.ok(statSync(join(home, 'sock', '_register.sock')).isSocket())
+      assert.ok(isAlive(recordedPid()))
+    })
+
+    it('Given an empty lanes file, When relay.sh start runs, Then it exits 1 with the daemon refusal', () => {
+      // Arrange
+      writeLanes('')
+
+      // Act
+      const result = run(['start', ...DAEMON_FLAGS])
+
+      // Assert
       assert.equal(result.status, 1)
-      assert.match(result.stderr, /relay: no lane table at .*\/lanes/)
-      assert.equal(existsSync(pidFile()), false)
+      assert.match(result.stderr, /lane table refused: no rows/)
     })
 
     it('Given a lane table the daemon refuses, When relay.sh start runs, Then it exits 1, prints the daemon refusal and leaves no pid file', () => {
