@@ -1010,8 +1010,10 @@ Behaviour (design section 5):
   ```
 - `crossBoundary($, store)`:
   1. `state = await store.refreshed()`; `next = mayCompact(state)`.
-  2. Return when `next === null` or `state.crossing === next`.
-  3. `await store.patch({ crossing: next })`.
+  2. Return when `next === null` or `state.crossing === crossingKey(state.view.run, next)`.
+     `crossingKey(run, next)` is `${run}:${next}`: without the run id, a second run in the same
+     process would be acked at a boundary that the guard then refuses to compact.
+  3. `await store.patch({ crossing: crossingKey(...) })`.
   4. `outcome = await compactOutcome($, store, next)`. It returns `null` when the boundary
      cleared mid-retry: stop, with no submit.
   5. `submitted = await retried($, store, next, () => $.prompt.submit({ text: continuePrompt(state.view.run, next, outcome) }))`.
@@ -1034,8 +1036,9 @@ Behaviour (design section 5):
 - `retried($, store, next, attempt)` returns a tagged union, never a boolean:
   `{ kind: 'done', value } | { kind: 'cleared' } | { kind: 'exhausted' }`.
   - Make up to `MAX_COMPACT_TRIES` attempts.
-  - Before each retry, `await $.clock.sleep(BOUNDARY_DELAY_MS)`, then
-    `mayCompact(await store.refreshed()) !== next` → `cleared`.
+  - Before every attempt, the first included,
+    `mayCompact(await store.refreshed()) !== next` → `cleared`. Before each retry,
+    `await $.clock.sleep(BOUNDARY_DELAY_MS)` comes first.
   - A rejection goes to the next try. Log the first and the last rejection with
     `failOpen`-style debug text, so no error is swallowed silently.
 - `continuePrompt(runId, next, outcome)` is the four pinned lines, `\n`-joined. It holds no
@@ -1102,7 +1105,11 @@ const turnComplete = (extra = {}) => ({ answer: '', durationMs: 1, isAborted: fa
 7. RED — `isAborted: true` → no compaction, and the status shows the stall text. A second
    `turn.complete` in the same process → `compact` ran once. Fails: with no abort branch
    and no `crossing` guard, both compact.
+   Boundary cleared while the compaction ran (the ledger is crossed inside the stubbed
+   `session.compact`) → no submit.
 8. GREEN — `stallIfPending`, the `crossing` check, and the abort branch in register.tsx.
+   Then GUARD: a second run `demo2`, same process, same `next`, after `demo` crossed →
+   `compact` ran twice. It fails when the guard compares `next` alone: prove it on a temp copy.
 9. GUARD — the null cases:
    - A turn end with no pending boundary does nothing. That includes an orchestrator
      crossing in the same turn: the ledger's last record is `BOUNDARY-CROSSED`.

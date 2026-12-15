@@ -302,8 +302,10 @@ process never changes, so one read per process is enough; a same-shape reload ke
 - **Cross.** On `turn.complete` of the main loop, after the existing handler: when
   `e.isAborted` is `true`, set the stall attention (below) and stop. Otherwise schedule
   `crossBoundary` with `$.clock.after(BOUNDARY_DELAY_MS)` (250). It refreshes the view and
-  returns when `mayCompact` is `null` or this process already handled that `next` (atom
-  field `crossing`, in memory only, gone with the process). The ack itself is not re-checked:
+  returns when `mayCompact` is `null` or this process already handled that boundary (atom
+  field `crossing`, the text `<run-id>:<next>`, in memory only, gone with the process). The run
+  id is part of it: a second run in the same process gets the ack at its own boundary, so its
+  compaction must not be taken for the first run's. The ack itself is not re-checked:
   the predicate reads the same durable facts the ack read, so it gives the same answer. Where
   the ack failed for another reason (a thrown handler), the orchestrator saw no line and crossed
   in the turn, so the boundary is no longer pending and the predicate is `null`.
@@ -315,7 +317,8 @@ process never changes, so one read per process is enough; a same-shape reload ke
   `tokensAfter` both present → `compacted <before>-><after>`, else `compacted` (P14); a throw
   on the last try → `compaction refused` when a turn was running, else `compaction failed`. The
   error text never reaches the outcome: only these fixed words and two integers do.
-- **Submit.** `$.prompt.submit({ text })`, same bounded retry, same pending re-check.
+- **Submit.** `$.prompt.submit({ text })`, same bounded retry, same pending re-check. The
+  first try re-checks too: a compaction takes long enough for a person to cross meanwhile.
 - **Stall signal.** When the loop gives up with the boundary still pending, or the turn was
   aborted with `mayCompact` non-null, the attention text becomes `boundary before <next> — type
   to continue`. That is requirement R4's "never silent" for the cases nobody resumes
@@ -554,7 +557,8 @@ it took.
   same-shape reload (fresh `register` on the kept atom) after the ack still crosses; an atom
   with `envelope: null` does nothing.
 - Compaction: below 120000 submits `not compacted: context <n> below 120000` without
-  compacting; at 120000 it compacts; `tokensBefore` and `tokensAfter` present →
+  compacting; at 120000 it compacts; a second run in the same process compacts at the boundary
+  the first run already crossed; `tokensBefore` and `tokensAfter` present →
   `compacted <a>-><b>`, either absent → `compacted`; `compact` rejecting N times then
   succeeding; giving up yields `compaction refused` and the stall text; boundary cleared
   mid-retry stops with no submit; a second `turn.complete` in the same process never compacts
