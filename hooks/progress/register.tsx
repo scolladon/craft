@@ -13,7 +13,16 @@ import {
   WORKING,
 } from './bind'
 import type { Host, Patch } from './bind'
-import { entrypointOf, mayCompact, needsEntrypoint, withAck } from './boundary'
+import {
+  BOUNDARY_DELAY_MS,
+  crossBoundary,
+  entrypointOf,
+  mayCompact,
+  needsEntrypoint,
+  stallIfPending,
+  withAck,
+} from './boundary'
+import type { BoundaryHost, ProgressStore } from './boundary'
 import type { ProgressState, ProgressView } from './state'
 
 const SHAPE = 'progress-4'
@@ -147,6 +156,23 @@ async function acked<T extends { additionalContext?: string[] }>(
   return acknowledged
 }
 
+function storeOf($: Ctx): ProgressStore {
+  return {
+    refreshed: async () => {
+      await refreshBound($)
+      return read($, progress)
+    },
+    patch: patch => commit($, patch),
+    afterCompact: () => onSessionCompact($),
+  }
+}
+
+function scheduleCrossing($: Ctx & BoundaryHost) {
+  $.clock.after(BOUNDARY_DELAY_MS, () => {
+    void failOpen($, 'boundary', () => crossBoundary($, storeOf($)))
+  })
+}
+
 export const register: Register = on => {
   on('classic.SessionStart', async ($, e, next) => {
     await failOpen($, 'classic.SessionStart', () => onMainLoop($, e))
@@ -169,10 +195,12 @@ export const register: Register = on => {
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined) {
-      await failOpen($, 'turn.complete', () => onTurnComplete($))
-    }
-    return next(e)
+    if (e.agentId !== undefined) return next(e)
+    await failOpen($, 'turn.complete', () => onTurnComplete($))
+    const result = await next(e)
+    if (e.isAborted) await failOpen($, 'boundary', () => stallIfPending(storeOf($)))
+    else scheduleCrossing($)
+    return result
   })
 
   on('tool.call', async ($, e, next) => {
