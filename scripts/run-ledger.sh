@@ -183,8 +183,12 @@ sweep_stale_pointers() {
   done
 }
 
-prepare_runs_dir() {
+refuse_symlinked_runs_dir() {
   [ ! -L "$(runs_dir)" ] || die "refusing a symlinked run directory: $(runs_dir)"
+}
+
+prepare_runs_dir() {
+  refuse_symlinked_runs_dir
   mkdir -p "$(runs_dir)"
 }
 
@@ -436,6 +440,7 @@ cmd_close() {
   local run_id="${1:-}"
   require_run_id "$run_id"
   resolve_git_common || die "not inside a git repository's work tree"
+  refuse_symlinked_runs_dir
   rm -f "$(pointer_path "$run_id")" "$(ledger_path "$run_id")" "$(impacts_path "$run_id")"
   rm -rf "$(impact_claims_path "$run_id")"
 }

@@ -1355,6 +1355,23 @@ test('Given a closed run, when close runs again, then it exits 0 with empty stdo
   });
 });
 
+test('Given the run directory is a symlink to a directory holding the run files, when close runs, then it exits 1 and every file there is kept', () => {
+  withRepo(({ parent, main }) => {
+    const outside = path.join(parent, 'outside-runs');
+    const kept = ['demo.impacts.ids/I1', 'demo.impacts.md', 'demo.md', 'demo.pointer'];
+    fs.mkdirSync(path.join(outside, 'demo.impacts.ids'), { recursive: true });
+    for (const name of kept) fs.writeFileSync(path.join(outside, name), 'kept\n');
+    fs.symlinkSync(outside, runsDirOf(main));
+    const sut = runLedger;
+
+    const result = sut(main, ['close', 'demo']);
+
+    assert.strictEqual(result.status, 1);
+    assert.match(result.stderr, /symlinked run directory/);
+    assert.deepStrictEqual(kept.filter((name) => !fs.existsSync(path.join(outside, name))), []);
+  });
+});
+
 test('Given a closed run, when locate --run runs, then stdout is empty and exit is 0', () => {
   withRun({}, (run) => {
     runLedger(run.main, ['close', 'demo']);
