@@ -4,7 +4,7 @@
 > phase after `implementation`'s block, before `validation`). Per invocation or per manifest it
 > then does nothing (`continue`), lets craft's mod compact the session and continue (`compact`),
 > or ends the session with a resume prompt so a new session joins the open run (`split`).
-> Status: draft → self-reviewed ×3
+> Status: draft → self-reviewed ×3 → decided (R-767..R-774) → revised against the rulings
 
 ## Context
 
@@ -31,13 +31,15 @@
 
 | Ruling | Constraint here |
 |---|---|
-| R-302, R-372 | The orchestrator is the ledger's only writer. Kept: every new ledger line is the orchestrator's. |
+| R-302, R-372 | The orchestrator is the ledger's only writer. Kept: every new ledger line is the orchestrator's, and the mod writes no file at all (R-770). |
 | R-373, R-375 | The reorient and steer hooks stay always on. The rebuild leans on them. |
 | R-377, R-384 | A session binds to a run by the run-key in its transcript; run files live in the git common dir. A joined session binds the same way. |
 | R-380 | `run-ledger.sh` is the one write and locate surface. New verbs land there. |
 | R-450..R-454 | An open run is trusted until `close`; a refused `open` exits 3. `open` is unchanged; joining uses a new verb. |
 | R-458 | Done passes the session id to emit-metrics; the bin never finds sessions from the run-key. Kept. |
-| R-619..R-631 | Driver state dir from `CRAFT_DRIVER_STATE`, one dir per entry, status never overwritten, `--policy` stripped, status is the last tool call. Kept. |
+| R-619..R-631 | Driver state dir from `CRAFT_DRIVER_STATE`, one dir per entry, status never overwritten, `--policy` stripped, status is the last tool call. Kept, R-626 included (below). |
+| R-626 | A driven run that did not merge writes `BLOCKED integrate: not merged`; a third verb `PROPOSED` was refused. It stands. That run is over: a person must act, and `BLOCKED` already says so, so a new verb would have changed no driver action. A split pause is not over: the ledger stays open and the driver's next act is automatic (start the join). `BLOCKED` there would also break R-625, which keeps `BLOCKED` for a terminal stop. So R-772 adds `YIELDED` for the pause only. |
+| R-767..R-774 | This design's own rulings. Section "Decision candidates" maps each to its choice. |
 | R-634 | The driver passes `CRAFT_DRIVER_STATE` through `--settings` env. Kept. |
 | R-712..R-716 | The progress mod ships in the plugin; the ledger seeds `EFFECTIVE:`. The boundary logic joins that mod. |
 | R-759 | The plugin `AskUserQuestion` hook routes opted-in background sessions. Unchanged. |
@@ -45,10 +47,12 @@
 Doctrine that applies: D-1 (unmodelled input fails closed), D-4 (no unreachable guard),
 D-5 (fixed bound), D-8 (ship on the confirmed contract), D-11 (one verdict, one home),
 D-14 (probe first), D-15 (a writer ships with its reader), D-16 (a discarded input is named
-on stderr).
+on stderr), D-19 (a cost threshold sits at the estimated break-even plus a margin), D-20 (a new
+default waits for one real run on its path).
 
-**Pinned facts.** Claude Code 2.1.347, haiku, `claude --bg` and interactive. Evidence under
-`<main-repo-dir>/.claude/spike-boundary/` (not committed).
+**Pinned facts.** Claude Code 2.1.347, haiku, `claude --bg`, interactive and `claude -p`.
+Evidence under `<main-repo-dir>/.claude/spike-boundary/` (not committed); P10 to P14 under its
+`printprobe/`.
 
 | # | Fact | Source |
 |---|---|---|
@@ -61,6 +65,11 @@ on stderr).
 | P7 | `$.session.usage()` returns `{ context: { tokens, window, percent }, … }`; `context.tokens` is absent right after a compaction. | `hookprobe/hookprobe.mod.log` |
 | P8 | A turn end whose last ledger line was not the yield token was ignored by the probe mod. | `hookprobe/hookprobe.mod.log` last line |
 | P9 | Not known: whether craft's own `session.compact` handler runs when craft's own module starts the compaction. | open probe O1 |
+| P10 | Under `claude -p` the process ends with the turn: `session.end` came 6 ms after `turn.complete`, and the 250 ms timer's `$.session.compact` was refused ("no session is bound in this process"). A `-p` run that ended its turn at a compact boundary would stay stopped, in silence. | `printprobe/ack.mod.log`, `printprobe/probe2.mod.log` |
+| P11 | `CLAUDE_CODE_ENTRYPOINT` is `sdk-cli` under `claude -p`, `cli` in interactive and `--bg` sessions. A child process of the mod inherits it, so `$.process.run(['printenv', 'CLAUDE_CODE_ENTRYPOINT'])` reads it. | `sdk-cli`: `printprobe/*.log`; `cli`: the interactive and `--bg` sessions of the same spike |
+| P12 | A module `classic.PostToolUse` handler is awaited before the next tool call starts: a 1.5 s handler delayed the next call by as much. | `printprobe/probe2.mod.log`, `post start` / `post end` stamps |
+| P13 | That handler may return `{ ...result, additionalContext: [...(result.additionalContext ?? []), '<line>'] }` with `result = await next(e)`; the model reads the line with the tool result. Type `ClassicResult.additionalContext?: string[]`; `next(e)` gave `{}` when no other hook answered. | `printprobe/ack.mod.log`: the model's answer quotes the line |
+| P14 | The main-loop `turn.complete` event carries `isAborted: boolean` and `reason`. Only `isAborted: false` was seen; an aborted turn was not tried. In the compaction result, `tokensBefore` and `tokensAfter` are both optional in the type contract. | `printprobe/*.mod.log`; the `claude-code` mod types |
 
 ## Requirements
 
@@ -74,7 +83,10 @@ on stderr).
   resumed session, a second turn end or a second session never crosses twice.
 - **R4.** A refused, skipped or failed compaction still continues the run, uncompacted, and
   the crossing line says why. When no mod answers the boundary, the run continues in the same
-  turn. A stalled boundary shows on the progress line.
+  turn. A session that does not outlive its turn (`claude -p`, any SDK entrypoint, P10) never
+  gets an answer, so it walks on uncompacted and never stops in silence. A turn the person
+  interrupted is never compacted: the run waits for the person. A stalled boundary shows on the
+  progress line or in the stop turn's final message.
 - **R5.** The submitted prompt is the plugin's. It carries no approval and no `--policy`.
 - **R6.** In `split`, a new session joins the open run by run id, prints the run-key into its
   transcript, and so binds the compaction hooks, the progress line and the relay task name.
@@ -154,7 +166,8 @@ same mode.
 control, U+2028 or U+2029 (lesson 009):
 
 ```
-compacted <before>-><after>          tokens from the compaction result
+compacted <before>-><after>          both token counts present in the compaction result
+compacted                            either count absent (both are optional, P14)
 not compacted: <reason>              context <n> below <floor> | compaction skipped | compaction failed |
                                      compaction refused | no boundary mod answered | the person spoke first |
                                      no report from the mod
@@ -168,7 +181,11 @@ boundary`.
 `run-state` parses the new tokens. It exposes `pendingBoundary: { next, mode } | null` (the
 run's last record is a `BOUNDARY(...)` line) and `sessions: string[]` (every `SESSION:` id that
 matches `^[0-9a-f][0-9a-f-]{7,63}$`; a malformed one is a warning, never passed on).
-`projectProgress` copies `pendingBoundary` into `ProgressView.boundary`. Both stay pure.
+It also exposes `lastSession: string | null`: the id of the run's last `SESSION:` line, or
+`null` when there is none or that last line is malformed (never an older valid id, which would
+hand the boundary back to a session that left). `projectProgress` copies `pendingBoundary` into
+`ProgressView.boundary` and `lastSession` into `ProgressView.lastSession`. Both stay pure.
+`lastSession` is what the mod compares with its own session id (section 5).
 
 ### 4. The walk: boundary check at phase entry
 
@@ -197,13 +214,17 @@ the second rule: nothing ran since the first stop.
 
 ```
 call 1: run-ledger.sh append <run-id> q   ← "BOUNDARY(q): compact"
-        (the mod's PostToolUse handler sees it and runs run-ledger.sh arm <run-id> q <its session>)
-call 2: run-ledger.sh armed <run-id> q "$CLAUDE_CODE_SESSION_ID"
-         ├─ exit 0 → final message: "Boundary before q: craft compacts this session and continues.
-         │           Type anything to continue without it." End the turn.
-         └─ exit 1 → run-ledger.sh cross <run-id> "$CLAUDE_CODE_SESSION_ID" <<< "not compacted: no boundary mod answered"
-                     and walk on in the same turn.
+        (the mod's PostToolUse handler, awaited before call 2 can start (P12), may add the
+         acknowledgement line to this call's tool result, section 5)
+read the tool result of call 1:
+ ├─ holds "BOUNDARY-ACK(q): run <run-id> …" → final message: "Boundary before q: craft compacts
+ │      this session and continues. Type anything to continue without it." End the turn.
+ └─ no such line → run-ledger.sh cross <run-id> <<< "not compacted: no boundary mod answered"
+                   and walk on in the same turn.
 ```
+
+No extra tool call and no file: the answer travels in-band with the `append` result (R-770).
+The orchestrator matches the fixed prefix `BOUNDARY-ACK(q):` and its own run id, nothing else.
 
 **Stop protocol, `split`.**
 
@@ -220,6 +241,10 @@ plugin's prompt: rebuild (run-state) and walk from `q`. Exit 0 on a person's mes
 that message first, as with any message mid-run. Exit 3: the boundary was already crossed;
 reply one line and end the turn.
 
+A compact boundary the person interrupted (Esc during the stop turn) is still pending. The mod
+does not compact it (section 5), so the person's next message crosses it with `the person spoke
+first`.
+
 ### 5. `compact`: the mod side
 
 ```mermaid
@@ -229,40 +254,76 @@ sequenceDiagram
   participant M as craft mod
   participant C as Claude Code
   O->>L: append BOUNDARY(implementation): compact
-  M->>L: PostToolUse → arm demo implementation <sid>
-  O->>L: armed demo implementation <sid> → exit 0
+  M->>L: PostToolUse: refresh view, mayCompact? yes
+  M-->>O: tool result + "BOUNDARY-ACK(implementation): run demo …"
   O-->>C: final message, turn ends
-  C->>M: turn.complete
+  C->>M: turn.complete (isAborted: false)
   M->>M: clock.after(250 ms)
-  M->>L: refresh view: boundary pending? armed for my session?
-  M->>C: session.usage() → 412k ≥ floor
+  M->>L: refresh view: mayCompact? yes
+  M->>C: session.usage() → 412k ≥ 120k floor
   M->>C: session.compact({ instructions })  (retry 250 ms, at most 40 tries)
   C-->>O: PreCompact steer, SessionStart[compact] reorient
   M->>C: prompt.submit("craft: continue run demo … outcome: compacted 412000->81000 …")
-  O->>L: cross demo <sid> (stdin: compacted 412000->81000)
+  O->>L: cross demo (stdin: compacted 412000->81000)
   O->>O: run-state, walk from implementation
 ```
 
-New file `hooks/progress/boundary.ts`, wired from `register.tsx`:
+New file `hooks/progress/boundary.ts`, wired from `register.tsx`. The mod writes no file; the
+ledger and the crossing claim stay the orchestrator's (R-769, R-770).
 
-- **Arm.** In the existing main-loop `classic.PostToolUse` path, after `bindAndRefresh`: when
-  `view.boundary?.mode === 'compact'`, run `run-ledger.sh arm <run-id> <next> <session-id>`.
-  The session id is the transcript file name without `.jsonl`.
-- **Cross.** On `turn.complete` of the main loop, after the existing handler, schedule
-  `crossBoundary` with `$.clock.after(BOUNDARY_DELAY_MS)` (250). It re-reads the view and
-  returns when no boundary is pending, the mode is not `compact`, `armed` does not name this
-  session, or this module life already handled that `next` (atom field `crossing`).
-- **Size gate.** `$.session.usage().context.tokens` below `COMPACT_FLOOR_TOKENS` → no
-  compaction, outcome `not compacted: context <n> below <floor>` (DC-5). Tokens absent → compact.
+**The predicate.** One pure function, `mayCompact(state: ProgressState): string | null`,
+returns the pending `next` when all three hold, else `null`:
+
+| Conjunct | Durable source | Why |
+|---|---|---|
+| `view.boundary?.mode === 'compact'` | the ledger: its last record is `BOUNDARY(<next>): compact` | nothing to answer otherwise |
+| `view.lastSession === sessionIdOf(envelope)` | the ledger's last `SESSION:` line; the session id is the cached transcript file name without `.jsonl` | a forked copy has a new id, so it never answers nor compacts; this replaces the side file |
+| `state.entrypoint === 'cli'` | `CLAUDE_CODE_ENTRYPOINT` (P11), allow-list | only `cli` outlives its turn; `sdk-cli`, any other value, unset or unreadable → `null` |
+
+Each input is on disk or in the process env, so the predicate gives the same answer before and
+after a mod reload (section 8). A `null` envelope (atom reset) gives `null`: fail closed (D-1).
+
+**Entrypoint read.** `entrypointOf($, state)` in `boundary.ts` runs `$.process.run(['printenv',
+'CLAUDE_CODE_ENTRYPOINT'], { timeoutMs: ENTRYPOINT_TIMEOUT_MS })` (2000) the first time the
+predicate meets a pending compact boundary, so a run with no such boundary spawns nothing. It
+caches the result in the atom field `entrypoint: string | null` (`null` = not read yet): the
+trimmed stdout on exit 0, else the fixed value `unreadable`, which is not `cli`; a throw is
+logged to the debug log with its event name, as `failOpen` does, then cached the same. The env of a
+process never changes, so one read per process is enough; a same-shape reload keeps the cache.
+
+- **Acknowledge.** In the existing main-loop `classic.PostToolUse` path for `Bash`, after
+  `bindAndRefresh`: when `mayCompact` returns `next`, the handler returns
+  `{ ...result, additionalContext: [...(result.additionalContext ?? []), ack] }` with
+  `result = await next(e)` (P13) and
+  `ack = BOUNDARY-ACK(<next>): run <run-id> — craft compacts this session when this turn ends, then continues the run`.
+  Otherwise it returns `result` unchanged. A sub-agent's `Bash` call (`agent_id` set) never
+  carries it. The handler is awaited before the next call starts (P12), so the line is in the
+  `append` result the orchestrator reads.
+- **Cross.** On `turn.complete` of the main loop, after the existing handler: when
+  `e.isAborted` is `true`, set the stall attention (below) and stop. Otherwise schedule
+  `crossBoundary` with `$.clock.after(BOUNDARY_DELAY_MS)` (250). It refreshes the view and
+  returns when `mayCompact` is `null` or this process already handled that `next` (atom
+  field `crossing`, in memory only, gone with the process). The ack itself is not re-checked:
+  the predicate reads the same durable facts the ack read, so it gives the same answer. Where
+  the ack failed for another reason (a thrown handler), the orchestrator saw no line and crossed
+  in the turn, so the boundary is no longer pending and the predicate is `null`.
+- **Size gate.** `$.session.usage().context.tokens` below `COMPACT_FLOOR_TOKENS` (120000) → no
+  compaction, outcome `not compacted: context <n> below 120000` (R-771). Tokens absent → compact.
 - **Compact.** `$.session.compact({ instructions })`, at most `MAX_COMPACT_TRIES` (40) tries
-  `BOUNDARY_DELAY_MS` apart. Before each retry it re-reads the view; a boundary no longer
-  pending stops the loop with no submit. Result with `skip` → `compaction skipped`; a throw on
-  the last try → `compaction refused` when a turn was running, else `compaction failed`. The
+  `BOUNDARY_DELAY_MS` apart. Before each retry it re-reads the view; a `null` predicate stops
+  the loop with no submit. Result with `skip` → `compaction skipped`; `tokensBefore` and
+  `tokensAfter` both present → `compacted <before>-><after>`, else `compacted` (P14); a throw
+  on the last try → `compaction refused` when a turn was running, else `compaction failed`. The
   error text never reaches the outcome: only these fixed words and two integers do.
 - **Submit.** `$.prompt.submit({ text })`, same bounded retry, same pending re-check.
-- **Stall signal.** When the loop gives up with the boundary still pending, the attention text
-  becomes `boundary before <next> — type to continue`. That is R4's "never silent" for the one
-  case nobody can resume automatically.
+- **Stall signal.** When the loop gives up with the boundary still pending, or the turn was
+  aborted with `mayCompact` non-null, the attention text becomes `boundary before <next> — type
+  to continue`. That is requirement R4's "never silent" for the cases nobody resumes
+  automatically.
+- **Aborted turn.** Only `isAborted: false` was seen live (P14). If the field were wrong and an
+  interrupted turn reported `false`, the mod would compact and submit as on a normal stop. That
+  is still safe: the submitted prompt crosses through the claim, and a person's message that
+  races it finds the boundary taken (`cross` exit 3, one line).
 - **Refresh.** After the compaction resolves, the code calls the same `onSessionCompact`
   refresh itself. So it does not depend on P9.
 
@@ -277,6 +338,20 @@ Follow "Boundary crossing" in the craft run skill.
 
 Instructions passed to `compact`: keep the run-id, the ledger path and the next phase verbatim.
 The `PreCompact` steer hook already says the same; the instruction is a second anchor.
+
+**Driven runs in `compact`.** The driver spec speaks of no turn end today. Its only end signal
+is `status`: "`status` is the run's last tool call" (`docs/contributing/specs/driver.md`, "Write
+order and atomicity"). In `compact` a driven `--bg` session (entrypoint `cli`, so it acks) ends
+a turn at each acknowledged boundary with no `status` written, and the plugin starts the next
+turn itself. The spec gains one paragraph under "Write order and atomicity":
+
+```
+A run's end is its `status` file, never a turn end or an idle session. With `compact`
+boundaries a driven session ends a turn at each boundary with no `status`; the craft plugin
+compacts the session and starts the next turn itself. Keep waiting while no `status` exists.
+A session idle with no `status` whose ledger's last record is `BOUNDARY(<next>): compact` has
+stalled at that boundary: any message sent to it continues the run uncompacted.
+```
 
 ### 6. `split`: yield and join
 
@@ -303,7 +378,7 @@ Add your own --policy if you want one. Approvals given here do not carry over.
    joining `--policy`. Load memory and intention as at step 1c.
 4. Instead of `open`, one Bash call:
    ```
-   "$ledger" cross <run-id> "$CLAUDE_CODE_SESSION_ID" <<<'joined' && "$ledger" append <run-id> resolve <<'EOF'
+   "$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF'
    SESSION: <session-id>
    RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>
    EOF
@@ -325,14 +400,13 @@ claim decides, so a live session and a joiner can never both continue.
 
 | Verb | Caller | Precondition | Effect | Exit |
 |---|---|---|---|---|
-| `cross <run-id> <session-id>` | orchestrator | trusted pointer; run's last record is `BOUNDARY(<next>): compact\|split`; one stdin outcome line from the grammar | claims `<run-id>.crossings/<next>` with `set -C` (as `claim_impact_id`); appends `BOUNDARY-CROSSED(<next>): <outcome>`; rewrites the pointer with the same line; prints `<run-key> <ledger>` | 0; 2 bad args or outcome; 3 not waiting, or claim taken |
-| `arm <run-id> <next> <session-id>` | mod | trusted pointer; last record is `BOUNDARY(<next>): compact` | writes `<run-id>.boundary` = `<next> <session-id>` with `write_atomically` | 0; 2 bad args; 3 not waiting; 4 already armed for `<next>` |
-| `armed <run-id> <next> <session-id>` | orchestrator, mod | — | reads `<run-id>.boundary` | 0 names this pair; 1 otherwise |
-| `close` | orchestrator | — | also removes `<run-id>.boundary` and `<run-id>.crossings/` | unchanged |
+| `cross <run-id>` | orchestrator | trusted pointer; run's last record is `BOUNDARY(<next>): compact\|split`; one stdin outcome line from the grammar | claims `<run-id>.crossings/<next>` with `set -C` (as `claim_impact_id`); appends `BOUNDARY-CROSSED(<next>): <outcome>`; rewrites the pointer with the same line; prints `<run-key> <ledger>` | 0; 2 bad args or outcome; 3 not waiting, or claim taken |
+| `close` | orchestrator | — | also removes `<run-id>.crossings/` | unchanged |
 
-`cross` reads the run's last record with the same `LINE_RE` shape `run-state` uses: the first
-field is the run id, the third starts with `BOUNDARY(`. The session id is checked against the
-same grammar as `SESSION:`. The phase column of the crossing line is `<next>`.
+`cross` is the only new verb. It reads the run's last record with the same `LINE_RE` shape
+`run-state` uses: the first field is the run id, the third starts with `BOUNDARY(`. The phase
+column of the crossing line is `<next>`. It takes no session id: with no side file to match,
+nothing would read one (D-4); the `SESSION:` line is a plain `append`.
 
 The pointer rewrite keeps the run-key, so every transcript that already binds still binds. It
 moves the pointer's mtime. The progress mod keys its locate retries on that mtime
@@ -340,29 +414,34 @@ moves the pointer's mtime. The progress mod keys its locate retries on that mtim
 Bash calls ran before `cross` would have spent its two attempts and never bind.
 
 `cross` also accepts a pending `compact` boundary from a `--join`. That rescues a run whose
-session died at a compact stop. The claim keeps the old session out if its mod submits late.
+session died at a compact stop. The claim keeps the old session out if its mod submits late,
+and the joiner's `SESSION:` line makes the old session's predicate `null` from then on.
 
-`arm` makes the mod a writer of one sidecar file. It never writes the ledger. That changes the
-run-record spec sentence "the compaction hooks only read": escalated as DC-4.
+The mod writes nothing, so the run-record spec rule "R4 — one writer" ("Only the orchestrator
+appends … The compaction hooks only read.") stands unamended (R-770).
 
 ### 8. Races, walked
 
 | Race | What happens |
 |---|---|
-| Mod reload between `arm` and `turn.complete` | The reloaded mod reads `armed` from disk and crosses. |
-| Mod reload between compaction and submit | No turn runs, so no new `turn.complete`. The stall shows on the progress line. The person types; the orchestrator crosses with `the person spoke first`. Worst case the ledger says "not compacted" for a session that was compacted. No double crossing. |
-| Person types inside the 250 ms window | Their turn runs, `compact` rejects. The orchestrator crosses first thing. The mod's retry sees no pending boundary and stops without submitting. |
-| Person interrupts the stop turn | The mod may still compact and submit (open probe O2). The submitted prompt crosses once; a later person message finds no pending boundary. |
-| Resumed session (`--resume`, same id) | Same transcript, same key. A pending boundary is crossed by the first turn, from the mod or the person. |
-| Forked copy (`--resume` on a live session) | New session id. `armed` names the original session, so the fork's mod never compacts. Its orchestrator's `cross` loses the claim and stops. |
+| Ack seen, then the mod is reloaded before the turn ends | Same `SHAPE`: the atom keeps the envelope, the binding and `entrypoint`. The reloaded mod gets `turn.complete`, refreshes the view from the ledger, and `mayCompact` gives the same `next`: it crosses. New `SHAPE` (an upgrade mid-turn): the atom reads absent, the envelope is `null`, the predicate is `null`, nothing happens. The stop turn's final message already says "Type anything to continue"; that message crosses with `the person spoke first`. No double crossing either way. |
+| Ack not seen although the mod is loaded (a failed `printenv` at ack time, a thrown handler logged by `failOpen`, a model that missed the line) | The orchestrator crosses `no boundary mod answered` and walks on in the same turn. At that turn's end the last record is no longer `BOUNDARY(...)`, so `mayCompact` is `null` and the mod does nothing. If the walk reaches the next compact boundary in that turn, that boundary gets its own ack check. |
+| Mod reload between compaction and submit | No turn runs, so no new `turn.complete`, and the loop that would set the stall text died with the old module. Same `SHAPE`: the line keeps the attention set by the existing `turn.complete` handler before the 250 ms timer, `waiting on you — <next>` (`attentionAfterTurn`, `bind.ts`). It is true, but it is not the stall text. New `SHAPE`: the new code holds no state and pushes nothing until the next trigger. Either way the stop turn's final message told the person to type. Their message crosses with `the person spoke first`. Worst case the ledger says "not compacted" for a session that was compacted. No double crossing. |
+| Person types inside the 250 ms window | Their turn runs, `compact` rejects. The orchestrator crosses first thing. The mod's retry finds `mayCompact` `null` and stops without submitting. |
+| Person interrupts the stop turn | `turn.complete` with `isAborted: true`: no compaction, stall text on the line. The person's next message crosses with `the person spoke first`. If `isAborted` were wrong (only `false` was seen, P14), the mod compacts and submits; the claim still allows one crossing. |
+| `claude -p` (or any SDK entrypoint) | `entrypoint` is `sdk-cli`, so no ack. The orchestrator crosses `no boundary mod answered` and walks on uncompacted in the same turn. Without this, P10: the turn would end, the process with it, and the run would stop in silence. |
+| Resumed session (`--resume`, same id) | Same transcript, same key, same id, so `lastSession` still matches. A pending boundary is crossed by the first turn, from the mod or the person. A `claude -p --resume` has entrypoint `sdk-cli`: its prompt is a person's message, crossed with `the person spoke first`. |
+| Forked copy (`--resume` on a live session) | New session id, not the last `SESSION:` id: the fork's mod never acks and never compacts. If its orchestrator crosses a pending boundary, the claim picks one winner; the loser exits 3 and stops. A fork that won walks on uncompacted at every later compact boundary (no ack). |
+| Joined session in `compact` mode (the rescue of section 7) | Join step 4 appends `SESSION: <its id>` right after `cross`, so it is the last id and the session acks at the next boundary. If that `append` failed after `cross` succeeded, the session is not the last id: it walks on uncompacted at each compact boundary, with `no boundary mod answered` on each crossing line. Nothing else writes a `SESSION:` line. That is fine: uncompacted is today's `continue` behaviour, the user's `autoCompactWindow` still guards the window (R-374), and the cost is context, never a lost or doubled crossing. |
 | Two `--join` at once | One `set -C` claim wins; the other exits 3. |
 | Old session and joiner at once | Same claim. |
 | Two submits (reload after submit) | The second `cross` exits 3; the orchestrator replies one line. |
 | A second turn end after crossing | Last record is no longer `BOUNDARY(...)`; the mod ignores it (P8). |
 | Background harness | The walk never writes a boundary while a `HARNESS-BG` pid lives (section 4). With the default pipeline it cannot happen: the harness runs in block 4. |
 
-The durable marks are the crossing claim and the crossing line. Module memory only stops a
-second compaction inside one module life, where no durable mark exists yet.
+The durable marks are the crossing claim and the crossing line. The predicate reads only
+durable facts (ledger, process env, transcript name). The in-memory guard (`crossing`) only
+stops a second compaction inside one process, before any durable mark exists (R-769).
 
 ### 9. Approval and flags
 
@@ -397,24 +476,27 @@ one sentence.
 |---|---|---|
 | A. Cut slots | new `engine/src/boundaries.js`: `BLOCK_OF` (frozen), `boundaryCuts(effectiveIds): string[]`, `BOUNDARY_MODES` | new `engine/test/boundaries.test.js` |
 | B. Resolve | `engine/src/pipeline-resolve-main.js` `parseArgs` (add `--boundaries`), `main` (add `boundaries` to the output, record line); `engine/src/manifest-vocabulary.js` `PIPELINE_KEYS` (+`boundaries`); `engine/src/manifest-pipeline-edits.js` `validatePipelineKeys` (value check) | `engine/test/pipeline-resolve-main.test.js`, `engine/test/manifest.test.js` |
-| C. Ledger verbs | `scripts/run-ledger.sh`: `cmd_cross`, `cmd_arm`, `cmd_armed`; reuse `load_trusted_pointer`, `write_atomically`, `has_control_chars`, the `set -C` loop of `claim_impact_id`; `cmd_close` removes the new files; `usage_exit` text | `test/run-ledger.test.js` helpers `withRun`, `ledgerOf`, `pointerOf` |
-| D. State | `engine/src/run-state.js` `buildState` (+`pendingBoundary`, `sessions`), `PREFIX_CHECKS` (+`BOUNDARY(`, `SESSION:`); `engine/src/run-progress.js` `projectProgress` (+`boundary`) | `engine/test/run-state.test.js`, `engine/test/run-progress.test.js` |
-| E. Mod | new `hooks/progress/boundary.ts`; `hooks/progress/register.tsx` `onBash`, `turn.complete`; `hooks/progress/state.d.ts` `ProgressView.boundary`, `ProgressState.crossing`; atom `SHAPE` → `progress-4`; `bind.ts` `ledgerArgv` reused | new `hooks/progress/boundary.test.tsx` on the `claude-code/testing` stubs of `lifecycle.test.tsx` |
+| C. Ledger verb | `scripts/run-ledger.sh`: `cmd_cross` (the only new verb, `cross <run-id>`, outcome on stdin); reuse `load_trusted_pointer`, `write_atomically` (pointer rewrite), `has_control_chars`, the `set -C` loop of `claim_impact_id`; `cmd_close` also removes `<run-id>.crossings/`; `usage_exit` text | `test/run-ledger.test.js` helpers `withRun`, `ledgerOf`, `pointerOf` |
+| D. State | `engine/src/run-state.js` `buildState` (+`pendingBoundary`, `sessions`, `lastSession`), `PREFIX_CHECKS` (+`BOUNDARY(`, `SESSION:`); `engine/src/run-progress.js` `projectProgress` (+`boundary`, `lastSession`) | `engine/test/run-state.test.js`, `engine/test/run-progress.test.js` |
+| E. Mod | new `hooks/progress/boundary.ts`: `mayCompact(state)`, `sessionIdOf(envelope)`, `entrypointOf($, state)`, `withAck(result, runId, next)`, `crossBoundary($)`, `outcomeOf(result)`, constants `BOUNDARY_DELAY_MS` 250, `MAX_COMPACT_TRIES` 40, `COMPACT_FLOOR_TOKENS` 120000, `ENTRYPOINT_TIMEOUT_MS` 2000, `CLI_ENTRYPOINT` `'cli'`, `ACK_PREFIX` `'BOUNDARY-ACK'`, `STALL_TEXT`; `hooks/progress/register.tsx`: the `classic.PostToolUse` handler (today `return next(e)`) keeps `next(e)`'s result and passes it through `withAck` on the main-loop `Bash` path of `onBash`, `onTurnComplete` gets the event (`isAborted`) and schedules `crossBoundary`; `hooks/progress/state.d.ts` `ProgressView.boundary`, `ProgressView.lastSession`, `ProgressState.crossing`, `ProgressState.entrypoint`; atom `SHAPE` → `progress-4`, `EMPTY` gains `crossing: null`, `entrypoint: null`; `bind.ts` `attentionAfterTurn`, `refresh`, `failOpen` reused unchanged; `boundary.ts` declares `BoundaryHost = Host & { session, prompt, clock }` rather than widen `Host` | new `hooks/progress/boundary.test.tsx` on the `claude-code/testing` stubs of `lifecycle.test.tsx` |
 | F. Driver | `engine/src/driver-state.js` `STATUS_VERBS` (+`YIELDED`), `yieldedLine(runId, next)`; `engine/src/driver-state-main.js` `VERBS` (+`yielded`), `runYielded` on `publishAll`; `scripts/driver-state.sh` usage | `engine/test/driver-state.test.js`, `engine/test/driver-state-main.test.js` |
-| G. Skill and docs | `skills/run/SKILL.md` §0 0a and step 4, walk step 0, "Boundary crossing" section, "Rebuild" step 2 (last `RESOLVE:`), Done metrics; `hooks/reorient-after-compact.sh` rebuild step 1 text (last `RESOLVE:`), pinned in `test/hooks.test.js`; `docs/contributing/specs/run-record.md` tokens, run directory, single-writer; `docs/contributing/specs/driver.md` grammar, layout, yielded; `docs/guides/customizing.md` flag and key; `docs/guides/ask-relay.md` one sentence; `docs/guides/concepts.md` only if it lists the walk's turn shape | `test/run-record.test.js`, `test/driver-contract.test.js`, `test/craft-run.test.js` |
+| G. Skill and docs | `skills/run/SKILL.md` §0 0a and step 4 (`SESSION:` line), walk step 0 (the compact stop reads `BOUNDARY-ACK(q):` in the `append` result), "Boundary crossing" section, "Rebuild" step 2 (last `RESOLVE:`), Done metrics; `hooks/reorient-after-compact.sh` rebuild step 1 text (last `RESOLVE:`), pinned in `test/hooks.test.js`; `docs/contributing/specs/run-record.md` tokens, run directory (`<run-id>.crossings/`), R4 one-writer sentence unchanged; `docs/contributing/specs/driver.md` grammar, layout, yielded, the turn-end paragraph of section 5; `docs/guides/customizing.md` flag, key, the 120000 floor and the `claude -p` walk-on; `docs/guides/ask-relay.md` one sentence; `docs/guides/concepts.md` only if it lists the walk's turn shape | `test/run-record.test.js`, `test/driver-contract.test.js`, `test/craft-run.test.js` |
 
 ## Decision candidates
 
-| # | Choice | Alternatives (≤3) | Recommendation | Why |
+All eight are settled. None is open. The "Settled" column names the ruling and the alternative
+it took.
+
+| # | Choice | Alternatives (≤3) | Settled | Why |
 |---|---|---|---|---|
-| DC-1 | Knob home and default (brief choice 1) | (a) `pipeline.boundaries` + `--boundaries <mode>`, default `continue`; (b) same home, default `compact`, the handshake falling back per boundary; (c) flag only, no manifest key, default `continue` | (a) | `pipeline` already holds `skip` and `profile`, and the flag folds like them. A real craft run in `compact` is not proven yet (D-8). Flipping the default after that run is one constant. Cost if wrong: (a) the owner types a flag until the flip; (b) every user's run compacts three times on an unproven rebuild path; with a broken rebuild, runs stop mid-way. |
-| DC-2 | How a session crosses or joins (brief choice 2) | (a) one new verb `cross`, for both modes, claim + crossing line + run-key print; (b) `open --join` for split, plain `append` for compact; (c) `cross` for split only, plain `append` for compact | (a) | `open` and its refusal (R-450..R-454) stay untouched. One claim covers the joiner race, the old-session race and the double-submit race (D-11). Cost if wrong: (b) puts the live-run refusal behind a flag of the verb it protects; (c) leaves the compact double submit to the model. |
-| DC-3 | Once-only mark for `compact` | (a) durable crossing claim and line by the orchestrator, plus the mod's in-memory guard for the compaction itself; (b) a second mod-written claim file taken before compacting | (a) | No new writer beyond DC-4. The race walk (section 8) shows no double crossing. Cost if wrong: a reload in the seconds between compaction and submit, followed by an orchestrator that ignores the next turn rule, costs one extra compaction. (b) makes a reload after the claim a silent stall unless the claim also records stages. |
-| DC-4 | How the orchestrator knows a mod will resume it (amends "the compaction hooks only read" in the run-record spec, R-302 spirit) | (a) the mod's `PostToolUse` runs `run-ledger.sh arm`, the orchestrator checks `armed` before ending its turn; (b) the mod appends an ack to the Bash tool result through `tool.call` (unproven API); (c) no handshake, `compact` assumed | (a) | It proves at the exact moment that the mod is loaded, bound, new enough and in this session. Only proven APIs (`$.process.run`, `PostToolUse`). The ledger keeps one writer; the mod writes one sidecar through R-380's surface. Cost if wrong: (c) leaves a run stopped in silence wherever the mod is absent. |
-| DC-5 | Skip the compaction when the context is small (brief choice 3) | (a) always compact; (b) skip below a fixed `COMPACT_FLOOR_TOKENS` = 160 000 (twice the 80k floor of the cost model); (c) a manifest knob | (b) | Below twice the floor, at most half the context can go, and the summary call reads all of it. Fixed bound (D-5), no configuration. The run still continues and the line says why. Cost if wrong: a few avoidable compactions, or one boundary that should have compacted and did not. In #113 the context was 179k after design and 418k after implementation, so all three of its boundaries sat above 160k. |
-| DC-6 | Yielded status and older drivers (brief choice 4) | (a) third verb `YIELDED <run-id> <next>` + `resume.prompt`; the spec says a reader treats an unknown verb as a stop of the entry; (b) `BLOCKED <next>: yielded …`; new drivers parse the reason; (c) (a), and a driven run splits only when its own invocation carries `--boundaries split` | (a) | No driver in the tree reads `status`. An older driver meets `YIELDED` only when a manifest asks for `split`; it then stops the entry and the ledger stays open, so the run resumes by hand. (b) makes a free-text reason load-bearing. (c) adds a rule no shipped reader needs (D-4). Cost if wrong: one external driver parks a run it could have resumed. |
-| DC-7 | Sessions for metrics | (a) `SESSION:` ledger token in split runs, Done calls emit-metrics once per id; (b) the bin takes repeated `--session`; (c) the bin finds sessions by run-key (re-opens R-458) | (a) | No bin change; `sessions[]` comes from the one ledger parser (D-11); the writer ships with its reader, Done (D-15). Cost if wrong: (b) is a later refactor of the same data; (c) re-opens a ruling. |
-| DC-8 | The driver state dir across sessions | (a) one dir per entry (R-619); the driver removes `status` and `resume.prompt` after reading `YIELDED`, then launches the join; (b) one dir per session (amends R-619) | (a) | No craft change, no ruling re-opened. `status` stays never overwritten by craft; exit 4 catches a driver that forgot. Cost if wrong: the driver keeps its own history of statuses. |
+| DC-1 | Knob home and default (brief choice 1) | (a) `pipeline.boundaries` + `--boundaries <mode>`, default `continue`; (b) same home, default `compact`, the handshake falling back per boundary; (c) flag only, no manifest key, default `continue` | R-767: (a), and the default becomes `compact` after one real craft run passes in that mode (D-20) | `pipeline` already holds `skip` and `profile`, and the flag folds like them. A real craft run in `compact` is not proven yet (D-8). Flipping the default after that run is one constant. (b) would compact every user's run three times on an unproven rebuild path. |
+| DC-2 | How a session crosses or joins (brief choice 2) | (a) one new verb `cross`, for both modes, claim + crossing line + run-key print; (b) `open --join` for split, plain `append` for compact; (c) `cross` for split only, plain `append` for compact | R-768: (a) | `open` and its refusal (R-450..R-454) stay untouched. One claim covers the joiner race, the old-session race and the double-submit race (D-11). (b) puts the live-run refusal behind a flag of the verb it protects; (c) leaves the compact double submit to the model. |
+| DC-3 | Once-only mark for `compact` | (a) durable crossing claim and line by the orchestrator, plus the mod's in-memory guard for the compaction itself; (b) a second mod-written claim file taken before compacting | R-769: (a) | No new writer. The race walk (section 8) shows no double crossing. Residual cost: a reload in the seconds between compaction and submit, followed by an orchestrator that ignores the next turn rule, costs one extra compaction. |
+| DC-4 | How the orchestrator knows a mod will resume it | (a) the mod's `PostToolUse` runs `run-ledger.sh arm`, the orchestrator checks `armed` before ending its turn (a side file, amends the run-record R4 rule); (b) the mod adds an ack line to the `append` tool result; (c) no handshake, `compact` assumed | R-770: (b), through `classic.PostToolUse` `additionalContext` (P12, P13), only when the entrypoint is `cli` (P10, P11). The draft had recommended (a) | The mod writes no file, so R4 "one writer" stands unamended. The ack predicate reads only durable facts, so the turn-end crossing re-checks it after a reload (section 5). The entrypoint conjunct keeps `claude -p` from stopping in silence. (c) leaves a run stopped in silence wherever the mod is absent. |
+| DC-5 | Skip the compaction when the context is small (brief choice 3) | (a) always compact; (b) skip below a fixed `COMPACT_FLOOR_TOKENS`; (c) a manifest knob | R-771: (b) at 120000. The draft had proposed 160000 (twice the 80k post-compaction floor), refused as a round multiple (D-19) | An estimate, not a measurement: about 200000 equivalent tokens per compaction, an 80000 floor after it, about 100 calls left in the block put the break-even near 100000; 120000 adds a margin. Fixed bound (D-5), no configuration. The run still continues and the line says why. In #113 the context was 179k after design and 418k after implementation, so its boundaries sat above 120k too. |
+| DC-6 | Yielded status and older drivers (brief choice 4) | (a) third verb `YIELDED <run-id> <next>` + `resume.prompt`; the spec says a reader treats an unknown verb as a stop of the entry; (b) `BLOCKED <next>: yielded …`; new drivers parse the reason; (c) (a), and a driven run splits only when its own invocation carries `--boundaries split` | R-772: (a) | No driver in the tree reads `status`. An older driver meets `YIELDED` only when a manifest asks for `split`; it then stops the entry and the ledger stays open, so the run resumes by hand. (b) makes a free-text reason load-bearing and breaks R-625; R-626 stands (Context). (c) adds a rule no shipped reader needs (D-4). |
+| DC-7 | Sessions for metrics | (a) `SESSION:` ledger token, one per session of a run whose boundaries are on, Done calls emit-metrics once per id; (b) the bin takes repeated `--session`; (c) the bin finds sessions by run-key (re-opens R-458) | R-773: (a) | No bin change; `sessions[]` comes from the one ledger parser (D-11); the writer ships with its reader, Done (D-15). The last `SESSION:` id also feeds the ack predicate (section 5). |
+| DC-8 | The driver state dir across sessions | (a) one dir per entry (R-619); the driver removes `status` and `resume.prompt` before it starts the next session; (b) one dir per session (amends R-619) | R-774: (a) | No craft change, no ruling re-opened. `status` stays never overwritten by craft; exit 4 catches a driver that forgot. |
 
 ## Test strategy
 
@@ -430,8 +512,11 @@ one sentence.
 - `manifest.test.js`: `pipeline.boundaries` accepts the three values, rejects others.
 - `run-state.test.js`: `pendingBoundary` only when the `BOUNDARY(` line is the run's last
   record; a later `BOUNDARY-CROSSED` clears it; a line of another run in between does not;
-  `sessions[]` keeps valid ids in order and warns on a malformed one.
-- `run-progress.test.js`: `boundary` mirrors `pendingBoundary`.
+  `sessions[]` keeps valid ids in order and warns on a malformed one; `lastSession` is the last
+  `SESSION:` id, `null` with no line, and `null` (not the older id) when the last line is
+  malformed.
+- `run-progress.test.js`: `boundary` mirrors `pendingBoundary`; `lastSession` mirrors
+  `lastSession`.
 - `driver-state.test.js`, `driver-state-main.test.js`: `YIELDED` grammar; `resume.prompt` then
   `status` order; exit 3 on a leftover `--policy`; exit 4 on an existing `status`; exit 5 leaves
   no status.
@@ -449,38 +534,58 @@ one sentence.
 | outcome outside the grammar | exit 2 |
 | a transcript holding only the `cross` stdout | `locate --transcript` binds the run |
 | `cross` exit 0 | pointer line unchanged, pointer mtime moved |
-| `arm` then `armed` same pair / other session / other next | 0 / 1 / 1 |
-| `arm` on a `split` boundary | exit 3 |
-| `close` | removes `.boundary` and `.crossings/` |
-| symlinked `.boundary` or `.crossings` | refused, as the existing symlink rows |
+| `cross` with a session id argument | exit 2 (the verb takes one argument) |
+| `close` | removes `.crossings/` |
+| symlinked `.crossings` | refused, as the existing symlink rows |
 
 **Mod (`claude plugin test`, CI-gated).** `boundary.test.tsx` with stubbed `$.session.compact`,
-`$.session.usage`, `$.prompt.submit`, `$.clock`, `$.process.run`: arm on a compact boundary
-only; no arm on split; turn end with no pending boundary does nothing; armed for another
-session does nothing; below the floor submits `not compacted: context …` without compacting;
-`compact` rejecting N times then succeeding; giving up yields `compaction refused` and the
-stall attention; boundary cleared mid-retry stops with no submit; a second `turn.complete` in
-the same module life never compacts twice; the submitted text holds no `--policy`.
+`$.session.usage`, `$.prompt.submit`, `$.clock`, `$.process.run`:
+
+- Ack: a main-loop `Bash` result gains exactly the `BOUNDARY-ACK(<next>): run <run-id> …` line
+  when all three conjuncts hold, and keeps an `additionalContext` another hook put there. No line
+  when any one fails: split boundary, no pending boundary, `lastSession` another id or `null`,
+  entrypoint `sdk-cli`, `printenv` exit 1 (unset), `printenv` throwing, a sub-agent's `Bash`.
+- Entrypoint: read once per process, on the first pending compact boundary; no read in a run
+  with no such boundary; `unreadable` cached on a failed read.
+- Cross: turn end with `mayCompact` `null` does nothing (including after an orchestrator
+  crossing in the same turn); `isAborted: true` never compacts and sets the stall text; a
+  same-shape reload (fresh `register` on the kept atom) after the ack still crosses; an atom
+  with `envelope: null` does nothing.
+- Compaction: below 120000 submits `not compacted: context <n> below 120000` without
+  compacting; at 120000 it compacts; `tokensBefore` and `tokensAfter` present →
+  `compacted <a>-><b>`, either absent → `compacted`; `compact` rejecting N times then
+  succeeding; giving up yields `compaction refused` and the stall text; boundary cleared
+  mid-retry stops with no submit; a second `turn.complete` in the same process never compacts
+  twice; the submitted text holds no `--policy`.
 
 **Docs.** `test/run-record.test.js`, `test/driver-contract.test.js` and `test/craft-run.test.js`
-pin the new tokens, the join step, the next turn rule, the `yielded` verb row and the last
-`RESOLVE:` rule. `scripts/readme-drift.sh` and `scripts/design-lint.sh` stay green.
+pin the new tokens, the `BOUNDARY-ACK(` prefix the compact stop reads, the join step, the next
+turn rule, the `yielded` verb row, the driver spec's turn-end paragraph and the last `RESOLVE:`
+rule. `test/run-record.test.js` also pins that R4 "one writer" is unchanged.
+`scripts/readme-drift.sh` and `scripts/design-lint.sh` stay green.
 
 **Live check, one, on the worktree plugin (not the main checkout).** Haiku, `claude --bg`, a
 throwaway repo, `--plugin-dir <worktree>`, `--tools Bash --setting-sources project
 --strict-mcp-config`, a stub run that appends one `BOUNDARY(...): compact` line through the real
 `run-ledger.sh`. Shape of `<main-repo-dir>/.claude/spike-boundary/hookprobe/run.sh`. About 48k
-equivalent tokens. It proves the arm, the compaction by craft's own module, the submit and the
-`cross`, and records O1 and O3.
+equivalent tokens. It proves the ack line in the `append` result, which needs the `SESSION:` id
+written from `$CLAUDE_CODE_SESSION_ID` to equal the transcript file name; then the compaction
+by craft's own module, the submit and the `cross`. It records O1.
+
+Same check, plus one `claude -p` run of the same stub, same flags, `--debug-file`. Expected: no
+`BOUNDARY-ACK(` line, a `BOUNDARY-CROSSED(<next>): not compacted: no boundary mod answered`
+line, then the stub's next step in the same turn, and no `session.compact` call in the debug
+file. It shows a print-mode run walks on uncompacted (P10, P11). A few thousand tokens more.
 
 **Open probes.**
 
 | # | Question | Command | What it proves |
 |---|---|---|---|
 | O1 | Does craft's own `session.compact` handler run, or deadlock, when craft's module starts the compaction? | the live check with `--debug-file`, then `grep 'craft@.*session.compact' <debug-file>` | Nothing in the design depends on it: the code refreshes itself. A deadlock would show as no `settled` line and a `compaction failed` crossing. |
-| O2 | Does `turn.complete` say that the person interrupted the turn? | a throwaway mod logging the whole `turn.complete` event, interactive session, Esc mid-turn | If it does, the mod skips an interrupted stop turn. |
-| O3 | Does the `PostToolUse` mod handler finish before the model's next call sees the tool result? | the live check: `arm` stamp in the debug log before the `armed` call | The handshake ordering. If it does not, `armed` gains a bounded wait. |
+| O2 | Does an interrupted turn fire `turn.complete` with `isAborted: true` (P14 saw only `false`)? | a throwaway mod logging the whole `turn.complete` event, interactive session, Esc mid-turn | If it does, the skip works as designed. If it reports `false`, the mod compacts an interrupted stop and the claim keeps one crossing (section 5, "Aborted turn"). If no `turn.complete` fires, nothing compacts and the person's next message crosses. |
 | O4 | Does `$.prompt.submit` reject or queue while a turn runs? | the O2 mod, submitting during a person's turn | Either way safe: a queued prompt meets a crossed boundary and `cross` exits 3. |
+
+O3 (does the `PostToolUse` handler finish before the next call) is closed by P12.
 
 After the merge, as the brief says: one real craft run in `compact`, then one in `split`, each
 with a token estimate and the owner's OK first.
