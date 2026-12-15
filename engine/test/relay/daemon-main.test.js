@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, symlinkSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -8,6 +8,7 @@ import { laneIdOf } from '../../src/relay/lanes.js';
 import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
 import { MAX_REQUEST_BYTES, handle, handleRegister, requestProblem } from '../../src/relay/connection.js';
 import { MAX_SOCKET_PATH_BYTES, main, socketPathProblem } from '../../src/relay/daemon-main.js';
+import { shortTempDir } from './helpers/short-temp.js';
 
 const question = { question: 'Which?', options: [{ label: 'a' }] };
 const ask = (overrides = {}) => ({ op: 'ask', key: 'k', kind: 'question', body: { questions: [question] }, ...overrides });
@@ -131,7 +132,7 @@ const sandbox = () => {
   const roots = [];
   const started = [];
   const root = () => {
-    const path = mkdtempSync('/tmp/r-');
+    const path = shortTempDir();
     roots.push(path);
     return path;
   };

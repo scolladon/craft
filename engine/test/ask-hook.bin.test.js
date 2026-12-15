@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { shortTempDir } from './relay/helpers/short-temp.js';
 
 const BIN = fileURLToPath(new URL('../bin/ask-hook.js', import.meta.url));
 const DAEMON = fileURLToPath(new URL('../bin/relay-daemon.js', import.meta.url));
@@ -53,7 +54,7 @@ describe('ask-hook bin', () => {
   let daemon;
 
   before(async () => {
-    tmp = mkdtempSync('/tmp/r-');
+    tmp = shortTempDir();
     repo = join(tmp, 'repo');
     home = join(tmp, 'home');
     mkdirSync(join(repo, '.claude'), { recursive: true });

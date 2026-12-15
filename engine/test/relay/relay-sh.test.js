@@ -5,7 +5,6 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -15,6 +14,7 @@ import {
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { shortTempDir } from './helpers/short-temp.js'
 
 const RELAY_SH = fileURLToPath(
   new URL('../../../scripts/relay.sh', import.meta.url)
@@ -122,7 +122,7 @@ describe('relay.sh', () => {
   }
 
   beforeEach(() => {
-    root = mkdtempSync('/tmp/r-')
+    root = shortTempDir()
     home = join(root, 'h')
     argvFile = join(root, 'argv.txt')
     envFile = join(root, 'claude-env.txt')
