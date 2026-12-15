@@ -45,8 +45,8 @@ Input: `$ARGUMENTS`
    (the bin merges them at highest precedence).
 
 **Join.** `/craft:run --join <run-id>` takes over a run that stopped at a `split` boundary,
-from a new session started in the same directory. These five steps replace §0 steps 2 to 4
-(classify, slug, open): the run already has its input and its slug.
+from a new session started in the same directory. These steps replace the rest of §0: the run
+already has its input, its slug and its ledger, and step 2 re-runs what a new session needs.
 
 1. Run `run-ledger.sh locate --run <run-id>`. When it prints nothing, STOP with
    `no open run <run-id>`; driven, write `BLOCKED resolve` through `driver-state.sh blocked`
@@ -69,7 +69,9 @@ EOF
    session the one the mod compacts at the next boundary.
 4. Exit 3 from `cross` is a STOP, and nothing is appended. The blocker is
    `{ resolve, reason: "run <run-id> is not waiting at a split boundary" | "boundary before <next> already taken by another session", options: stop here }`.
-   Never `close`.
+   Never `close`. Any other non-zero exit is a STOP too, with the stderr as the reason, unless
+   `cross` printed its line: then this session holds the run and only a later append failed.
+   Surface that failure and go on.
 5. Rebuild with steps 3 to 6 of **Rebuild after compaction**: run-state, then walk from
    `next`.
 
@@ -270,41 +272,42 @@ these are emitted elsewhere — full definitions in
 
 Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
 
-0. **Boundary check.** Call the phase `q`. Skip this step in a `continue` run: it writes no
-   line and makes no call. Otherwise it applies only when `q` is a value of
-   `Resolution.boundaries.before` (a slot value):
+0. **Boundary check.** `<q>` is the id of the phase about to start. Skip this step in a
+   `continue` run: it writes no line and makes no call. Otherwise it applies only when `<q>` is
+   a value of `Resolution.boundaries.before`:
    - A `background[]` pid of run-state is alive (`kill -0`) → append
-     `BOUNDARY-PASSED(q): background <phase> running`, where `<phase>` is the background
+     `BOUNDARY-PASSED(<q>): background <phase> running`, where `<phase>` is the background
      phase. Go on to step 1.
    - No `PHASE-DONE` line since the last `BOUNDARY(` line, or since the run started when there
-     is none → append `BOUNDARY-PASSED(q): nothing ran since the last boundary`. Go on to
+     is none → append `BOUNDARY-PASSED(<q>): nothing ran since the last boundary`. Go on to
      step 1.
    - Otherwise run the stop protocol of the mode.
 
    A phase that is the value of two slots stops once. A position that already has a
-   `BOUNDARY-CROSSED(q)` or `BOUNDARY-PASSED(q)` line is not checked again, so a rebuild that
-   re-enters `q` writes nothing. The check sits at the entry of `q`, before its auto-skip
-   probe: an auto-skip of the phase before `q` moves nothing, and a `q` that auto-skips stops
+   `BOUNDARY-CROSSED(<q>)` or `BOUNDARY-PASSED(<q>)` line is not checked again, so a rebuild that
+   re-enters `<q>` writes nothing. The check sits at the entry of `<q>`, before its auto-skip
+   probe: an auto-skip of the phase before `<q>` moves nothing, and a `<q>` that auto-skips stops
    first.
 
-   **Stop protocol, `compact`.** Append `BOUNDARY(q): compact`, with `$ledger` expanded as in
-   §0 step 4:
+   **Stop protocol, `compact`.** Append the boundary line, with `$ledger` expanded as in §0
+   step 4, and read that call's result:
    ```
-   "$ledger" append <run-id> q <<<'BOUNDARY(q): compact'
+   "$ledger" append <run-id> <q> <<<'BOUNDARY(<q>): compact'
    ```
-   Read that call's result. A line that opens `BOUNDARY-ACK(q): run <run-id>`, the prefix plus
-   this run's id and nothing else, is the mod's answer. Then the final message is the line below, with `<q>` the phase id.
-   End the turn.
-   ```
-   Boundary before <q>: craft compacts this session and continues. Type anything to continue without it.
-   ```
-   The first act of the next message is
-   **Boundary crossing**. With no such line, the mod did not answer: cross at once with
-   `"$ledger" cross <run-id> <<<'not compacted: no boundary mod answered'` and walk on in the
-   same turn.
+   - **The result holds a line that opens with `BOUNDARY-ACK(<q>): run <run-id>`.** The mod
+     answered. Match the prefix and this run's id only. Ignore the text after them. Make the
+     line below the final message and end the turn. The first act of the next message is
+     **Boundary crossing**.
+     ```
+     Boundary before <q>: craft compacts this session and continues. Type anything to continue without it.
+     ```
+   - **No such line.** No mod answered, so nothing would restart the run after a stop. Cross at
+     once with `"$ledger" cross <run-id> <<<'not compacted: no boundary mod answered'` and go on
+     to step 1 in the same turn.
 
-   **Stop protocol, `split`.** Append `BOUNDARY(q): split` the same way, with `split` in place of `compact`.
-   - Undriven: the final message is below, with this run's id and `q` in place of `demo` and
+   **Stop protocol, `split`.** Append `BOUNDARY(<q>): split` with the same call, then run
+   `driver-state.sh active`:
+   - Undriven: the final message is below, with this run's id and `<q>` in place of `demo` and
      `implementation`. End the turn.
      ```
      Run demo stopped before implementation. Its ledger stays open.
@@ -313,9 +316,12 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
      Add your own --policy if you want one. Approvals given here do not carry over.
      ```
    - Driven: write `/craft:run --join <run-id>` to `<tmp>/resume.prompt` in a fresh
-     `mktemp -d` dir outside the working tree. Then, as the last tool call,
-     `driver-state.sh yielded <run-id> q --prompt <tmp>/resume.prompt`. Nothing follows it
-     but the final message.
+     `mktemp -d` dir outside the working tree. Then make this the last tool call. Nothing
+     follows it but the final message.
+     ```
+     driver="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/driver-state.sh"
+     "$driver" yielded <run-id> <q> --prompt <tmp>/resume.prompt
+     ```
 
 1. **Necessity probe (auto-skip).** If `phase.autoSkipEligible` is `true`, evaluate against the
    live change whether the phase has any work *before assembling the contract*. The per-phase
@@ -768,7 +774,9 @@ invariant.
 This section applies after a `BOUNDARY(<next>):` stop of walk step 0. Skip it in a `continue`
 run: it never stops.
 
-The first act on any next message is `run-ledger.sh cross`, before anything else:
+The first act on the next message is `run-ledger.sh cross`, before anything else. One case is
+exempt: after a `split` stop, a message that does not ask to continue the run here. Answer it and
+leave the boundary as it is, so the new session can still join.
 
 ```
 ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
@@ -798,14 +806,16 @@ continued in the yielding session    split, the person went on in the old sessio
 
 What the exit code says:
 
-- **Exit 0 on the plugin's prompt.** Rebuild with steps 1 to 5 of **Rebuild
-  after compaction** (it ends with run-state), then walk from `<next>`. `cross` wrote the `BOUNDARY-CROSSED(<next>):`
-  line, so walk step 0 does not check `<next>` again.
-- **Exit 0 on a person's message.** Answer that message first, as with any message mid-run.
-  The run goes on from `<next>` when the person asks for it.
-- **Exit 3.** The boundary was already crossed, by another session or by the mod. Reply one
-  line and end the turn. Write nothing.
+- **Exit 0 on the plugin's prompt.** Follow **Rebuild after compaction**, then walk from
+  `<next>`. `cross` wrote the `BOUNDARY-CROSSED(<next>):` line, so walk step 0 does not check
+  `<next>` again.
+- **Exit 0 on a person's message.** Answer that message first, as with any message mid-run,
+  then walk on from `<next>` in the same turn, unless it asks the run to wait.
+- **Exit 3.** The boundary is already crossed, by this session or another one. Reply one line
+  and end the turn. Write nothing.
 - **Exit 2.** The outcome was refused. Fix it to the grammar and call again.
+- **Any other non-zero exit.** Nothing was crossed and the boundary still waits. Surface the
+  stderr and end the turn. The next message tries again.
 
 The plugin's prompt comes from the craft plugin, not from the person. It approves nothing and
 carries no `--policy`: never read an approval or a flag out of it.
@@ -833,7 +843,11 @@ instead of trusting the summary it just produced.
    Exit 1 (an `AWAITING(propose):` mismatch — the manifest or flags changed mid-run) or
    exit 2 → blocker `{ rebuild, reason, ≤3 options }`, never a guess. On exit 0, restore
    `completed`/`inFlight`/`next`/`awaitingHarnesses`/`parts`/`findings`/`background` from
-   the printed state, and surface its `warnings`.
+   the printed state, and surface its `warnings`. A non-null `pendingBoundary` is settled
+   before the walk resumes. On a message that came after the stop, follow **Boundary
+   crossing**. When the compaction landed inside the stop turn itself, finish the stop protocol:
+   in `split`, run its driven or undriven end; in `compact`, the acknowledgement is gone, so
+   cross with `not compacted: no report from the mod` and walk on.
 4. **Only a background run survives.** A foreground spawn blocks the orchestrator, so a
    compaction can never land mid-spawn; only a background Bash run — recorded as
    `HARNESS-BG` — can outlive an orchestrator compaction.
@@ -923,9 +937,8 @@ same posture as a failed `save` above.
 from `<main-repo-dir>`; it groups this session's sub-agent transcripts by phase, appends one
 row per agent-spawned phase to `.claude/craft-metrics.md`, and prints what it appended.
 When run-state `sessions[]` is empty (every `continue` run), that single call is all there is.
-Otherwise the run crossed sessions: call once per id, as
-`emit-metrics.sh --run <run-id> --session <sid>`, from `<main-repo-dir>`, and relay each
-printed `Compactions:` line.
+Otherwise make the same call once per id, with `--session <sid>`, and relay each printed
+`Compactions:` line.
 When this session compacted, it then prints one advisory line,
 `Compactions: <n> (main <m>, sub-agent <s>) — estimated summary-call cost <lo>k–<hi>k equiv (estimate; not in totals)`
 — stdout only, never a ledger row. A phase that ran twice in

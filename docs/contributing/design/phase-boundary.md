@@ -224,7 +224,8 @@ read the tool result of call 1:
 ```
 
 No extra tool call and no file: the answer travels in-band with the `append` result (R-770).
-The orchestrator matches the fixed prefix `BOUNDARY-ACK(q):` and its own run id, nothing else.
+The orchestrator matches the fixed prefix `BOUNDARY-ACK(q):` and its own run id, and ignores the
+text after them.
 
 **Stop protocol, `split`.**
 
@@ -235,11 +236,13 @@ driven   → last tool call: driver-state.sh yielded <run-id> q --prompt <tmp>/r
 ```
 
 **Next turn rule.** After a `BOUNDARY(...)` stop, the orchestrator's first act on any next
-message is `run-ledger.sh cross`. On the plugin's continue prompt the outcome comes from that
+message is `run-ledger.sh cross`. Section 6 holds the one exception, for `split`. On the plugin's continue prompt the outcome comes from that
 prompt. On a person's message it is `not compacted: the person spoke first`. Exit 0 on the
 plugin's prompt: rebuild (run-state) and walk from `q`. Exit 0 on a person's message: answer
-that message first, as with any message mid-run. Exit 3: the boundary was already crossed;
-reply one line and end the turn.
+that message first, as with any message mid-run, then walk on from `q` in the same turn, unless
+it asks the run to wait. Exit 3: the boundary was already crossed; reply one line and end the
+turn. Any other non-zero exit: nothing was crossed, so surface the stderr and end the turn; the
+next message tries again.
 
 A compact boundary the person interrupted (Esc during the stop turn) is still pending. The mod
 does not compact it (section 5), so the person's next message crosses it with `the person spoke
@@ -395,9 +398,10 @@ Add your own --policy if you want one. Approvals given here do not carry over.
    Never `close`.
 6. Rebuild steps 3–6: run-state, then walk from `next`.
 
-**The old session.** It appends nothing after its `BOUNDARY(q): split` line. If the person
-writes in it later, the next turn rule applies: `cross` with `continued in the yielding
-session`. Exit 0: it keeps the run. Exit 3: another session took it; it says so and stops. The
+**The old session.** It appends nothing after its `BOUNDARY(q): split` line. A later message that
+does not ask to continue the run there is answered and leaves the boundary alone: a question must
+not take the run away from the new session. When the person does ask, the next turn rule applies:
+`cross` with `continued in the yielding session`. Exit 0: it keeps the run. Exit 3: another session took it; it says so and stops. The
 claim decides, so a live session and a joiner can never both continue.
 
 ### 7. `run-ledger.sh` verbs
@@ -439,6 +443,7 @@ appends … The compaction hooks only read.") stands unamended (R-770).
 | Forked copy (`--resume` on a live session) | New session id, not the last `SESSION:` id: the fork's mod never acks and never compacts. If its orchestrator crosses a pending boundary, the claim picks one winner; the loser exits 3 and stops. A fork that won walks on uncompacted at every later compact boundary (no ack). |
 | Joined session in `compact` mode (the rescue of section 7) | Join step 4 appends `SESSION: <its id>` in the same call as `cross`, so it is the last id and the session acks at the next boundary. If that `append` failed after `cross` succeeded, the session is not the last id: it walks on uncompacted at each compact boundary, with `no boundary mod answered` on each crossing line. Nothing else writes a `SESSION:` line. That is fine: uncompacted is today's `continue` behaviour, the user's `autoCompactWindow` still guards the window (R-374), and the cost is context, never a lost or doubled crossing. |
 | The ledger cannot be read while the mod crosses | The mod logs the failure, keeps the last view and goes on to the submit. Stopping there would be silent: the `crossing` guard is already set, so no later turn end retries. When the view was out of date, the claim refuses the second crossing. |
+| An automatic compaction lands inside the stop turn, after the `BOUNDARY(` append | The rebuild reads `pendingBoundary` from run-state. In `compact` the ack left with the old context, so the orchestrator crosses `no report from the mod` and walks on; the mod then finds `mayCompact` `null`. In `split` it finishes the stop. |
 | The run is closed after the ack | `mayCompact` is `null`: no compaction, no submit. |
 | Two `--join` at once | One `set -C` claim wins; the other exits 3. |
 | Old session and joiner at once | Same claim. |

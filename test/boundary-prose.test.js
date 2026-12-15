@@ -23,6 +23,7 @@ const CROSSING_START = /^## Boundary crossing/;
 const REBUILD_START = /^## Rebuild after compaction/;
 const REBUILD_STEP_2 = /^2\. \*\*Re-derive the Resolution\.\*\*/;
 const REBUILD_STEP_3 = /^3\. \*\*Pipe that Resolution/;
+const REBUILD_STEP_4 = /^4\. \*\*Only a background run survives\.\*\*/;
 const DONE_START = /^## Done/;
 const JOIN_START = /^\*\*Join\.\*\*/;
 const NOT_FOUND = -1;
@@ -69,7 +70,7 @@ test('Given the phase walk, when step 0 is read, then it holds the split stop pr
 
   assertIncludesAll(sut, [
     YIELD_MESSAGE,
-    'driver-state.sh yielded <run-id> q --prompt <tmp>/resume.prompt',
+    '"$driver" yielded <run-id> <q> --prompt <tmp>/resume.prompt',
     '/craft:run --join <run-id>',
   ]);
 });
@@ -79,7 +80,7 @@ test('Given the phase walk, when step 0 is read, then it states when a position 
 
   assertIncludesAll(sut, [
     'stops once',
-    'BOUNDARY-CROSSED(q)',
+    'BOUNDARY-CROSSED(<q>)',
     'before its auto-skip probe',
     'kill -0',
   ]);
@@ -94,9 +95,61 @@ test('Given the phase walk, when its steps are ordered, then step 0 comes before
 test('Given the compact stop protocol, when the ack and the fallback are read, then the ack test comes before the fallback cross', () => {
   const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
 
-  const ack = indexIn(sut, 'BOUNDARY-ACK(q): run <run-id>');
+  const ack = indexIn(sut, 'BOUNDARY-ACK(<q>): run <run-id>');
   const fallback = indexIn(sut, `"$ledger" cross <run-id> <<<'not compacted: no boundary mod answered'`);
   assert.ok(ack < fallback);
+});
+
+test('Given the ack line carries text after the run id, when the compact stop protocol is read, then that text is ignored', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assertIncludesAll(sut, ["Match the prefix and this run's id only. Ignore the text after them."]);
+});
+
+test('Given the phase walk, when step 0 is read, then every command names the phase as a placeholder', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assert.ok(sut.includes(`"$ledger" append <run-id> <q> <<<'BOUNDARY(<q>): compact'`));
+  assert.doesNotMatch(sut, /\(q\)|<run-id> q\b/);
+});
+
+test('Given a person answers a stop, when the Boundary crossing section is read, then the run walks on in the same turn', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, ['then walk on from `<next>` in the same turn', 'unless it asks the run to wait']);
+});
+
+test('Given a split stop, when a message does not ask to continue the run, then the boundary is left for the new session', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, [
+    'after a `split` stop, a message that does not ask to continue the run here',
+    'leave the boundary as it is, so the new session can still join',
+  ]);
+});
+
+test('Given a boundary is already crossed, when the exit codes are read, then the mod is not named as a writer', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, ['by this session or another one', '**Any other non-zero exit.**']);
+  assert.ok(!sut.includes('or by the mod'));
+});
+
+test('Given a compaction lands at a boundary stop, when the rebuild reads the run state, then the pending boundary is settled before the walk resumes', () => {
+  const sut = sliceProse(run, REBUILD_STEP_3, REBUILD_STEP_4);
+
+  assertIncludesAll(sut, [
+    '`pendingBoundary`',
+    'follow **Boundary crossing**',
+    'finish the stop protocol',
+    'cross with `not compacted: no report from the mod` and walk on',
+  ]);
+});
+
+test('Given cross fails on a join, when the Join block is read, then every non-zero exit stops the session', () => {
+  const sut = sliceProse(run, JOIN_START, STEP_0B);
+
+  assertIncludesAll(sut, ['Any other non-zero exit is a STOP too', 'These steps replace the rest of §0']);
 });
 
 test('Given the run skill, when the Boundary crossing section is read, then it sits before the rebuild section and holds the next-turn rule', () => {
