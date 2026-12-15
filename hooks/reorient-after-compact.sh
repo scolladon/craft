@@ -63,7 +63,7 @@ printf 'craft reorient — if you are not the craft orchestrator driving run %s,
 Orchestrator: your context was just compacted. Trust the run ledger over the summary.
 Ledger: %s
 Rebuild (skills/run/SKILL.md, "Rebuild after compaction"):
-1. Re-run §0 steps 0b, 1 and 1b with the flags on this run'"'"'s RESOLVE: line.
+1. Re-run §0 steps 0b, 1 and 1b with the flags on this run'"'"'s last RESOLVE: line.
 2. load() the memory store; consult() the intention view.
 3. Pipe that Resolution into: node %s/engine/bin/run-state.js %s --run %s
 4. Resume every inFlight phase per the resume table, then walk from next.
