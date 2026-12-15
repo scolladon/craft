@@ -408,7 +408,7 @@ claim decides, so a live session and a joiner can never both continue.
 
 | Verb | Caller | Precondition | Effect | Exit |
 |---|---|---|---|---|
-| `cross <run-id>` | orchestrator | trusted pointer; run's last record is `BOUNDARY(<next>): compact\|split`; one stdin outcome line from the grammar | claims `<run-id>.crossings/<next>` with `set -C` (as `claim_impact_id`); appends `BOUNDARY-CROSSED(<next>): <outcome>`; rewrites the pointer with the same line; prints `<run-key> <ledger>` | 0; 2 bad args or outcome; 3 not waiting, or claim taken |
+| `cross <run-id>` | orchestrator | trusted pointer; run's last record is `BOUNDARY(<next>): compact\|split`; one stdin outcome line from the grammar | claims `<run-id>.crossings/<next>` with `set -C` (as `claim_impact_id`); appends `BOUNDARY-CROSSED(<next>): <outcome>`; moves the pointer's mtime (`touch -c`); prints `<run-key> <ledger>` | 0; 2 bad args or outcome; 3 not waiting, or claim taken |
 | `close` | orchestrator | — | also removes `<run-id>.crossings/` | unchanged |
 
 `cross` is the only new verb. It reads the run's last record with the same `LINE_RE` shape
@@ -417,8 +417,10 @@ column of the crossing line is `<next>`. When the append fails after the claim w
 removes its own claim and exits non-zero, so the boundary stays crossable. It takes no session id: with no side file to match,
 nothing would read one (D-4); the `SESSION:` line is a plain `append`.
 
-The pointer rewrite keeps the run-key, so every transcript that already binds still binds. It
-moves the pointer's mtime. The progress mod keys its locate retries on that mtime
+The pointer keeps its text, so every transcript that already binds still binds. Only its mtime
+moves. The crossing is already on the ledger at that point, so a pointer whose mtime cannot move
+is a warning on stderr and `cross` still exits 0: a failure there must not read as "not crossed".
+`touch -c` never recreates a pointer that a concurrent `close` removed. The progress mod keys its locate retries on that mtime
 (`bind.ts` `pointerSignature`, `isExhausted`). Without the move, a joined session whose first
 Bash calls ran before `cross` would have spent its two attempts and never bind.
 
@@ -488,7 +490,7 @@ one sentence.
 |---|---|---|
 | A. Cut slots | new `engine/src/boundaries.js`: `BLOCK_OF` (frozen), `boundaryCuts(effectiveIds): string[]`, `BOUNDARY_MODES` | new `engine/test/boundaries.test.js` |
 | B. Resolve | `engine/src/pipeline-resolve-main.js` `parseArgs` (add `--boundaries`), `main` (add `boundaries` to the output, record line); `engine/src/manifest-vocabulary.js` `PIPELINE_KEYS` (+`boundaries`); `engine/src/manifest-pipeline-edits.js` `validatePipelineKeys` (value check) | `engine/test/pipeline-resolve-main.test.js`, `engine/test/manifest.test.js` |
-| C. Ledger verb | `scripts/run-ledger.sh`: `cmd_cross` (the only new verb, `cross <run-id>`, outcome on stdin); reuse `load_trusted_pointer`, `write_atomically` (pointer rewrite), `has_control_chars`, the `set -C` loop of `claim_impact_id`; `cmd_close` also removes `<run-id>.crossings/`; `usage_exit` text | `test/run-ledger.test.js` helpers `withRun`, `ledgerOf`, `pointerOf` |
+| C. Ledger verb | `scripts/run-ledger.sh`: `cmd_cross` (the only new verb, `cross <run-id>`, outcome on stdin); `redate_pointer` (`touch -c`); reuse `load_trusted_pointer`, `has_control_chars`, the `set -C` loop of `claim_impact_id`; `cmd_close` also removes `<run-id>.crossings/`; `usage_exit` text | `test/run-ledger.test.js` helpers `withRun`, `ledgerOf`, `pointerOf` |
 | D. State | `engine/src/run-state.js` `buildState` (+`pendingBoundary`, `sessions`, `lastSession`), `PREFIX_CHECKS` (+`BOUNDARY(`, `SESSION:`); `engine/src/run-progress.js` `projectProgress` (+`boundary`, `lastSession`) | `engine/test/run-state.test.js`, `engine/test/run-progress.test.js` |
 | E. Mod | new `hooks/progress/boundary.ts`: `mayCompact(state)`, `sessionIdOf(envelope)`, `entrypointOf($, state)`, `withAck(result, runId, next)`, `crossBoundary($)`, `outcomeOf(result)`, constants `BOUNDARY_DELAY_MS` 250, `MAX_COMPACT_TRIES` 40, `COMPACT_FLOOR_TOKENS` 120000, `ENTRYPOINT_TIMEOUT_MS` 2000, `CLI_ENTRYPOINT` `'cli'`, `ACK_PREFIX` `'BOUNDARY-ACK'`, `STALL_TEXT`; `hooks/progress/register.tsx`: the `classic.PostToolUse` handler (today `return next(e)`) keeps `next(e)`'s result and passes it through `withAck` on the main-loop `Bash` path of `onBash`, `onTurnComplete` gets the event (`isAborted`) and schedules `crossBoundary`; `hooks/progress/state.d.ts` `ProgressView.boundary`, `ProgressView.lastSession`, `ProgressState.crossing`, `ProgressState.entrypoint`; atom `SHAPE` → `progress-4`, `EMPTY` gains `crossing: null`, `entrypoint: null`; `bind.ts` `attentionAfterTurn`, `refresh`, `failOpen` reused unchanged; `boundary.ts` declares `BoundaryHost = Host & { session, prompt, clock }` rather than widen `Host` | new `hooks/progress/boundary.test.tsx` on the `claude-code/testing` stubs of `lifecycle.test.tsx` |
 | F. Driver | `engine/src/driver-state.js` `STATUS_VERBS` (+`YIELDED`), `yieldedLine(runId, next)`; `engine/src/driver-state-main.js` `VERBS` (+`yielded`), `runYielded` on `publishAll`; `scripts/driver-state.sh` usage | `engine/test/driver-state.test.js`, `engine/test/driver-state-main.test.js` |
@@ -546,6 +548,7 @@ it took.
 | outcome outside the grammar | exit 2 |
 | a transcript holding only the `cross` stdout | `locate --transcript` binds the run |
 | `cross` exit 0 | pointer line unchanged, pointer mtime moved |
+| the run directory takes no new file, or the pointer's mtime cannot move | exit 0, one crossing line; the second case warns on stderr |
 | `cross` with a session id argument | exit 2 (the verb takes one argument) |
 | the ledger append fails after the claim (read-only ledger) | non-zero exit, no claim left, a later `cross` exits 0 |
 | `close` | removes `.crossings/` |

@@ -228,9 +228,11 @@ orchestrator's very next tool call — never held longer than that.
 5. **`cross`, at a phase boundary.** Reads one outcome line on stdin, held to the outcome
    grammar. It runs only when the ledger's last record is `BOUNDARY(<next>):`. It then claims
    `<run-id>.crossings/<next>` with `set -C`, appends `BOUNDARY-CROSSED(<next>): <outcome>`,
-   rewrites the pointer and prints the run-key and the ledger path. Of any concurrent callers,
-   one gets the claim. Exit 0: crossed. Exit 1: an append or file-system failure; a claim made
-   by this call is released, so a retry can cross. Exit 2: an outcome outside the grammar, or bad
+   moves the pointer's date and prints the run-key and the ledger path. Of any concurrent
+   callers, one gets the claim. Exit 0: crossed; a pointer whose date could not move is a
+   warning on stderr. Exit 1: no open run, an untrusted pointer, a missing ledger, no git work
+   tree, or a failed claim or append; nothing is crossed and a claim made by this call is
+   released, so a retry can cross. Exit 2: an outcome outside the grammar, or bad
    arguments; nothing written. Exit 3: the run is not waiting at a boundary, or the boundary is
    already taken; nothing written.
 6. **`close`, at `Done`.** Removes the pointer, the ledger, the store, its id claims and the

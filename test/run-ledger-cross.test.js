@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { LEDGER_SCRIPT, runsDirOf, runLedger, writeTranscript, bindRun } = require('./helpers/craft-run');
 
 const BOUNDARY_LINE = 'demo implementation BOUNDARY(implementation): compact';
@@ -219,6 +219,49 @@ test('Given a read-only ledger, when cross fails then runs again after the ledge
     assert.notStrictEqual(failed.status, 0);
     assert.deepStrictEqual(leftBehind, []);
     assert.strictEqual(result.status, 0);
+  });
+});
+
+const READ_ONLY_DIR_MODE = 0o555;
+const WRITABLE_DIR_MODE = 0o755;
+
+test('Given a run directory that takes no new file, when cross writes the crossing line, then it exits 0 and prints the run key', () => {
+  withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
+    const sut = runLedger;
+    fs.mkdirSync(crossingsOf(run.main));
+    fs.chmodSync(runsDirOf(run.main), READ_ONLY_DIR_MODE);
+    let result;
+    try {
+      result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    } finally {
+      fs.chmodSync(runsDirOf(run.main), WRITABLE_DIR_MODE);
+    }
+
+    assert.strictEqual(crossingLines(run.ledgerPath).length, 1);
+    assert.strictEqual(result.status, 0);
+    assert.strictEqual(result.stdout, `${run.runKey} ${run.ledgerPath}\n`);
+  });
+});
+
+const EXECUTABLE_MODE = 0o755;
+
+function withFailingTouch(parent) {
+  const stubDir = fs.mkdtempSync(path.join(parent, 'stub-'));
+  fs.writeFileSync(path.join(stubDir, 'touch'), '#!/bin/sh\nexit 1\n', { mode: EXECUTABLE_MODE });
+  return { ...process.env, PATH: `${stubDir}${path.delimiter}${process.env.PATH}` };
+}
+
+test('Given a pointer whose date cannot move, when cross runs, then it exits 0 with a warning and prints the run key', () => {
+  withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
+    const sut = [LEDGER_SCRIPT, 'cross', 'demo'];
+    const env = withFailingTouch(run.parent);
+
+    const result = spawnSync('bash', sut, { cwd: run.main, input: VALID_OUTCOME, encoding: 'utf8', env });
+
+    assert.strictEqual(result.status, 0);
+    assert.strictEqual(result.stdout, `${run.runKey} ${run.ledgerPath}\n`);
+    assert.strictEqual(result.stderr, 'run-ledger: cross: cannot move the pointer date of demo\n');
+    assert.strictEqual(crossingLines(run.ledgerPath).length, 1);
   });
 });
 

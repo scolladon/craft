@@ -491,6 +491,12 @@ append_crossing() {
   die "cross: cannot append to $ledger; the claim is released"
 }
 
+# A mod that gave up on this pointer looks again once its date moves. The crossing is on the
+# ledger by then, so a pointer that keeps its old date is a warning, never a failed crossing.
+redate_pointer() {
+  touch -c "$(pointer_path "$1")" || printf 'run-ledger: cross: cannot move the pointer date of %s\n' "$1" >&2
+}
+
 cmd_cross() {
   [ $# -eq 1 ] || usage_exit
   local run_id="$1" outcome next claims
@@ -503,7 +509,7 @@ cmd_cross() {
   claims="$(crossings_path "$run_id")"
   claim_crossing "$claims" "$next"
   append_crossing "$run_id" "$next" "$outcome" "$claims/$next"
-  write_atomically "$(pointer_path "$run_id")" "$key $ledger"
+  redate_pointer "$run_id"
   printf '%s %s\n' "$key" "$ledger"
 }
 
