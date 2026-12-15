@@ -13,7 +13,9 @@
 
 // Token example: `auto-skip: <phase> — evaluated unnecessary (<signal>)`. The phase is a
 // canonical lowercase id; the trailing dash and parenthetical signal are ignored.
-const AUTO_SKIP_RE = /auto-skip:\s*([a-z][a-z-]*)/g;
+const AUTO_SKIP_TOKEN = 'auto-skip:\\s*([a-z][a-z-]*)';
+const AUTO_SKIP_RE = new RegExp(AUTO_SKIP_TOKEN, 'g');
+const AUTO_SKIP_RECORD_RE = new RegExp(`^${AUTO_SKIP_TOKEN}`);
 
 /**
  * @param {string} text
@@ -24,6 +26,16 @@ export function autoSkipPhasesInText(text) {
   const phases = [];
   for (const match of text.matchAll(AUTO_SKIP_RE)) phases.push(match[1]);
   return phases;
+}
+
+/**
+ * A ledger record carries free text (a deferred finding's title, a verdict's
+ * rationale) that may quote the token, so only a record opening with it counts.
+ * @param {string} record
+ * @returns {string | null} the phase the record auto-skips, null when it is not an auto-skip
+ */
+export function autoSkipPhaseOfRecord(record) {
+  return AUTO_SKIP_RECORD_RE.exec(record)?.[1] ?? null;
 }
 
 /**
