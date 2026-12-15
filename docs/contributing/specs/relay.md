@@ -5,7 +5,10 @@ subjects:
   - engine/src/relay/core.js
   - engine/src/relay/answer-mapping.js
   - engine/src/relay/relay.js
+  - engine/src/relay/connection.js
   - engine/src/relay/daemon-main.js
+  - engine/src/relay/lane-manager.js
+  - engine/src/relay/sockets.js
   - engine/src/relay/hook-main.js
   - engine/src/relay/home.js
   - engine/src/relay/project.js

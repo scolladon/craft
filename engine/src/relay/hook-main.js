@@ -19,9 +19,15 @@ const requestOf = (payload) => {
   }
 };
 
-const replyProblem = (reply) => {
+const refusalOf = (reply) => {
   if (reply === undefined || reply === null) return 'unparseable reply';
   if (reply.ok !== true) return `daemon refused: ${reply.reason}`;
+  return null;
+};
+
+const replyProblem = (reply) => {
+  const refusal = refusalOf(reply);
+  if (refusal) return refusal;
   if (!isObject(reply.answers)) return 'reply without answers';
   return null;
 };
@@ -91,9 +97,9 @@ export const runHook = ({ stdin, env, stdout, stderr, connect }) =>
     exchange({ connect, socketPath: env.RELAY_SOCKET, request }, answerWith({ payload, stdout }, fallBack, resolve), fallBack);
   });
 
-const registerProblem = (reply) => {
-  if (reply === undefined || reply === null) return 'unparseable reply';
-  if (reply.ok !== true) return `daemon refused: ${reply.reason}`;
+const registerReplyProblem = (reply) => {
+  const refusal = refusalOf(reply);
+  if (refusal) return refusal;
   if (typeof reply.lane !== 'string' || !REGISTERED_LANE.test(reply.lane)) return 'reply without a valid lane';
   return null;
 };
@@ -109,7 +115,7 @@ const register = ({ connect, socketDir, request, deadlineMs }, fallBack, onLane)
     },
     (line) => {
       const reply = parseJson(line);
-      const problem = registerProblem(reply);
+      const problem = registerReplyProblem(reply);
       if (problem) return fallBack(problem);
       onLane(reply.lane);
     },

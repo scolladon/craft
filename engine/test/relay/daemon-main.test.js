@@ -6,7 +6,8 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, it } from 'node:test';
 import { laneIdOf } from '../../src/relay/lanes.js';
 import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
-import { MAX_REQUEST_BYTES, MAX_SOCKET_PATH_BYTES, handle, main, requestProblem, socketPathProblem } from '../../src/relay/daemon-main.js';
+import { MAX_REQUEST_BYTES, handle, requestProblem } from '../../src/relay/connection.js';
+import { MAX_SOCKET_PATH_BYTES, main, socketPathProblem } from '../../src/relay/daemon-main.js';
 
 const question = { question: 'Which?', options: [{ label: 'a' }] };
 const ask = (overrides = {}) => ({ op: 'ask', key: 'k', kind: 'question', body: { questions: [question] }, ...overrides });
