@@ -292,7 +292,7 @@ the exact per-knob fold order underneath it.
 
 - **Execution:** `phases.<id>.execution` > `pipeline.profile` > top-level `execution:`.
 - **Model:** manifest `models.<agent>` > the agent's pin > `models.fallback` > the session model.
-- **Per-invocation flags** (`--profile`, `--skip`, `--harness`, `--policy`, `--config`, …) fold over the manifest at **highest**
+- **Per-invocation flags** (`--profile`, `--skip`, `--harness`, `--policy`, `--boundaries`, `--config`, …) fold over the manifest at **highest**
   precedence — tailor a single run without editing the file.
 - **`--config <name>`** selects *which manifest file is read* for the run, instead of
   `.claude/workflow.md`. It does not fold a knob inside the manifest — it chooses which file the
@@ -451,6 +451,44 @@ Both no-op when no run is active.
 craft never writes the user's settings — no script and no orchestrator instruction edits
 `autoCompactWindow`. Raising the window is a one-time choice you make in your own
 configuration.
+
+### Phase boundaries — --boundaries / pipeline.boundaries
+
+A run has three boundaries, where it can stop and start again with a smaller context. They
+sit before the first phase of the next block: before `implementation`, before `review` and
+before `validation`. A boundary whose block has no phase in the run sits at `end` and does
+nothing.
+
+| Mode | What happens at a boundary |
+|---|---|
+| `continue` | Nothing. The run walks on in the same session. This is the default. |
+| `compact` | The session ends a turn, craft compacts it, and the run continues. |
+| `split` | The run stops. You continue it in a new session. |
+
+Pick a mode for one run:
+
+```bash
+/craft:run --boundaries compact add a --dry-run flag to the export command
+```
+
+Or pin it for the repository in `.claude/workflow.md`. The flag wins over the manifest.
+
+```yaml
+pipeline:
+  boundaries: compact
+```
+
+- `compact` compacts only above 120000 context tokens. Below that the run walks on and the
+  ledger records why.
+- A `claude -p` or SDK session walks on uncompacted: no boundary mod answers there.
+- The status line reads `boundary before <next> — type to continue` when a compact boundary
+  stalls. Type anything to continue without the compaction.
+- `split` prints a command: `/craft:run --join <run-id>`. Run it in a new session started in
+  the same directory. Approvals given in the old session do not carry over. Add your own
+  `--policy` to the command if you want one.
+- After a `split` stop, a message typed in the old session that does not ask to continue the
+  run there is answered and leaves the boundary alone, so the new session can still join. When
+  you ask, the old session crosses with `continued in the yielding session`.
 
 ### Run progress — status line (Claude Code)
 

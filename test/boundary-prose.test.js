@@ -240,3 +240,87 @@ test('Given the Done section, when the metrics call is read, then it calls once 
 
   assertIncludesAll(sut, ['sessions[]', '--session <sid>', 'once per id']);
 });
+
+const SPEC_DIR = path.join(ROOT, 'docs', 'contributing', 'specs');
+const GUIDE_DIR = path.join(ROOT, 'docs', 'guides');
+const runRecordSpec = fs.readFileSync(path.join(SPEC_DIR, 'run-record.md'), 'utf8');
+const driverSpec = fs.readFileSync(path.join(SPEC_DIR, 'driver.md'), 'utf8');
+const customizingGuide = fs.readFileSync(path.join(GUIDE_DIR, 'customizing.md'), 'utf8');
+const askRelayGuide = fs.readFileSync(path.join(GUIDE_DIR, 'ask-relay.md'), 'utf8');
+
+const R4_START = /^\*\*R4 — one writer\.\*\*/;
+const SPEC_NEXT_H2 = /^## /;
+const DRIVER_LAYOUT_START = /^## State dir layout/;
+const DRIVER_GRAMMAR_START = /^## Status grammar/;
+const DRIVER_WRITE_ORDER_START = /^## Write order and atomicity/;
+const DRIVER_EXIT_START = /^## Exit codes/;
+const DRIVER_STRIP_START = /^## Strip rule/;
+const BOUNDARIES_GUIDE_START = /^### Phase boundaries/;
+const PROGRESS_GUIDE_START = /^### Run progress/;
+const PER_INVOCATION_FLAGS = /^- \*\*Per-invocation flags\*\*/;
+const CONFIG_FLAG = /^- \*\*`--config/;
+const RUN_IT_START = /^## Run it/;
+const EDGE_BEHAVIOUR_START = /^## Edge behaviour/;
+const DRIVER_RUN_END_PARAGRAPH = [
+  "A run's end is its `status` file, never a turn end or an idle session. With `compact`",
+  'boundaries a driven session ends a turn at each boundary with no `status`; the craft plugin',
+  'compacts the session and starts the next turn itself. Keep waiting while no `status` exists.',
+  "A session idle with no `status` whose ledger's last record is `BOUNDARY(<next>): compact` has",
+  'stalled at that boundary: any message sent to it continues the run uncompacted.',
+].join(' ');
+
+test('Given the run-record spec, when the single-writer rule and the run directory are read, then the mod still only reads and the crossings directory is named', () => {
+  const sut = sliceProse(runRecordSpec, R4_START, SPEC_NEXT_H2);
+
+  assert.ok(sut.includes('The compaction hooks only read.'));
+  assert.ok(runRecordSpec.includes('<run-id>.crossings/'));
+});
+
+test('Given the driver spec, when the write order region is read, then it holds the run-end paragraph', () => {
+  const sut = sliceProse(driverSpec, DRIVER_WRITE_ORDER_START, DRIVER_EXIT_START);
+
+  assert.ok(sut.includes(DRIVER_RUN_END_PARAGRAPH));
+});
+
+test('Given the driver spec, when the layout and the grammar are read, then they name the resume prompt and the YIELDED line', () => {
+  const layout = sliceProse(driverSpec, DRIVER_LAYOUT_START, DRIVER_GRAMMAR_START);
+  const grammar = sliceProse(driverSpec, DRIVER_GRAMMAR_START, DRIVER_WRITE_ORDER_START);
+
+  assert.ok(layout.includes('resume.prompt'));
+  assert.ok(grammar.includes('"YIELDED " run-id " " phase'));
+});
+
+test('Given the driver spec, when the exit codes are read, then they name the yielded verb', () => {
+  const sut = sliceProse(driverSpec, DRIVER_EXIT_START, DRIVER_STRIP_START);
+
+  assert.ok(sut.includes('yielded <run-id> <next> --prompt <file>'));
+  assert.ok(sut.includes('`finished`, `yielded`'));
+  assert.ok(sut.includes('`finished`, `blocked`, `yielded`'));
+});
+
+test('Given the customizing guide, when the boundaries section is read, then it names the flag, the manifest key, the floor, the headless case and the join command', () => {
+  const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
+
+  assertIncludesAll(sut, [
+    '--boundaries',
+    'pipeline.boundaries',
+    '120000',
+    'claude -p',
+    '/craft:run --join',
+    'continued in the yielding session',
+    'boundary before <next> — type to continue',
+  ]);
+});
+
+test('Given the customizing guide, when the precedence list is read, then the per-invocation flags name --boundaries', () => {
+  const sut = sliceProse(customizingGuide, PER_INVOCATION_FLAGS, CONFIG_FLAG);
+
+  assert.ok(sut.includes('--boundaries'));
+});
+
+test('Given the ask-relay guide, when the run and edge sections are read, then they say a joined session prints its run-key through the ledger cross call', () => {
+  const runIt = sliceProse(askRelayGuide, RUN_IT_START, EDGE_BEHAVIOUR_START);
+  const edges = sliceProse(askRelayGuide, EDGE_BEHAVIOUR_START, TO_END);
+
+  assertIncludesAll(`${runIt} ${edges}`, ['--join', 'run-ledger.sh cross']);
+});

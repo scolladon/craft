@@ -27,6 +27,11 @@ const NEW_TOKENS = [
   'PART(',
   'FINDINGS(',
   'HARNESS-BG(',
+  'BOUNDARIES:',
+  'BOUNDARY(',
+  'BOUNDARY-CROSSED(',
+  'BOUNDARY-PASSED(',
+  'SESSION:',
 ];
 const RUN_SKILL_TOKENS = NEW_TOKENS.slice(0, 4);
 
@@ -432,7 +437,7 @@ test('Given the run skill and the run-record spec, when read, then both place th
 
   assert.ok(runSkillText.includes('<git-common-dir>/craft-runs/<run-id>.md'));
   assert.ok(spec.includes('<git-common-dir>/craft-runs/<run-id>.md'));
-  assert.ok(spec.includes('`open`/`append`/`defer`/`verdict`/`close`'));
+  assert.ok(spec.includes('`open`/`append`/`defer`/`verdict`/`cross`/`close`'));
   assert.ok(!spec.includes('snapshot') && !spec.includes('.delta.json'));
 });
 
