@@ -1305,6 +1305,16 @@ test('Given --boundaries compact and no manifest, when main runs, then the mode,
   assert.deepEqual(output.record.filter(line => line.startsWith('BOUNDARIES:')), ['BOUNDARIES: compact before=implementation,review,validation']);
 });
 
+test('Given --boundaries with no following value, when main runs, then it returns 2 naming --boundaries', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+
+  const result = sut([pipelinePath, '--boundaries'], io);
+
+  assert.equal(result, 2);
+  assert.equal(io.stderr.joined(), 'pipeline-resolve: option --boundaries requires a non-flag value\n');
+});
+
 test('Given no --boundaries flag and no manifest value, when main runs, then the mode is continue and no BOUNDARIES record is output', () => {
   const sut = main;
   const io = makeCaptureIo();

@@ -26,6 +26,7 @@ export const BLOCK_OF = Object.freeze({
 function blocksOf(ids) {
   let current = FIRST_BLOCK;
   return ids.map((id) => {
+    // equivalent mutant (true): a non-canonical id gets an undefined block, never > k; the canonical id before it already is the first match → same slots
     if (Object.hasOwn(BLOCK_OF, id)) current = BLOCK_OF[id];
     return current;
   });

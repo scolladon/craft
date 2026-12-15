@@ -298,6 +298,28 @@ test('Given no --prompt, when yielded, then it exits 2 and writes nothing', () =
   });
 });
 
+const MISSHAPEN_YIELDED = [
+  ['a misspelled prompt flag', (prompt) => ['yielded', 'demo', 'implementation', '--promt', prompt]],
+  ['a prompt flag without a file', () => ['yielded', 'demo', 'implementation', '--prompt']],
+  ['an extra trailing argument', (prompt) => ['yielded', 'demo', 'implementation', '--prompt', prompt, 'extra']],
+];
+
+for (const [title, argsOf] of MISSHAPEN_YIELDED) {
+  test(`Given ${title}, when yielded, then it exits 2 with the usage and writes nothing`, () => {
+    const sut = main;
+    withDir((dir) => {
+      const state = stateDir(dir);
+      const prompt = joinPrompt(dir);
+
+      const result = run(sut, argsOf(prompt), { env: envOf(state) });
+
+      assert.equal(result.code, 2);
+      assert.match(result.stderr, /yielded takes <run-id> <next> --prompt <file>/);
+      assert.deepEqual(readdirSync(state), []);
+    });
+  });
+}
+
 test('Given a lookalike policy flag, when yielded, then it exits 3 and writes nothing', () => {
   const sut = main;
   withDir((dir) => {

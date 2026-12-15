@@ -271,6 +271,7 @@ function refuseLeftovers(ctx, leftovers) {
 
 function parseYieldedArgs(args) {
   const [runId, next, promptFlag, prompt, ...extra] = args;
+  // equivalent mutant (next === undefined -> false): next undefined implies promptFlag undefined, so promptFlag !== PROMPT_FLAG already refuses → same error
   if (promptFlag !== PROMPT_FLAG || prompt === undefined || next === undefined || extra.length > 0) {
     return { error: `yielded takes <run-id> <next> ${PROMPT_FLAG} <file>` };
   }

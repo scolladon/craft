@@ -264,6 +264,7 @@ const PREFIX_CHECKS = [
  * @returns {{ next: string, mode: 'compact'|'split' } | null}
  */
 function pendingBoundary(records) {
+  // equivalent mutant (fallback string): BOUNDARY_RE needs the BOUNDARY( prefix, so any other fallback → same null
   const match = BOUNDARY_RE.exec(records.at(-1)?.record ?? '');
   return match ? { next: match[1], mode: match[2] } : null;
 }

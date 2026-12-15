@@ -620,6 +620,7 @@ const MALFORMED_SESSION_CASES = [
   ['65 characters', 'a'.repeat(65)],
   ['an uppercase letter', 'A1b2c3d4'],
   ['a leading dash', '-1b2c3d4e'],
+  ['a repeated SESSION prefix', 'SESSION: a1b2c3d4'],
 ];
 
 for (const [title, id] of MALFORMED_SESSION_CASES) {

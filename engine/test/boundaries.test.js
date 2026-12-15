@@ -50,6 +50,14 @@ for (const [label, ids, expected] of CUT_ROWS) {
   });
 }
 
+test('Given every block-4 phase skipped, when boundaryCuts runs, then the last slot is the literal end', () => {
+  const sut = boundaryCuts;
+
+  const result = sut(without(DEFAULT_IDS, ...BLOCK_FOUR));
+
+  assert.equal(result[2], 'end');
+});
+
 test('Given an inserted id first in the list, when boundaryCuts runs, then slot 1 is not that id', () => {
   const sut = boundaryCuts;
 

@@ -52,7 +52,7 @@ test('Given a run id with a digit and a dash, when yieldedLine runs, then it acc
   assert.deepEqual(result, { line: 'YIELDED demo-2 impact-triage' });
 });
 
-for (const runId of ['Demo', '-demo', '']) {
+for (const runId of ['Demo', '-demo', '', 'demo!', 'demo x']) {
   test(`Given the bad run id ${visible(runId)}, when yieldedLine runs, then it returns an error naming the run id`, () => {
     const sut = yieldedLine;
 
