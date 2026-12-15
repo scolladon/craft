@@ -9,7 +9,7 @@ const SLACK = {
   appToken: 'xapp-test',
   botToken: 'xoxb-test',
   projects: { craft: 'C1' },
-  allowList: ['U1'],
+  allowList: ['U0123ABCD'],
 };
 
 const roots = [];
@@ -57,15 +57,59 @@ describe('loadConfig', () => {
     assert.equal(Object.isFrozen(result), true);
   });
 
-  it('Given numeric ids, When loaded, Then allowList holds strings', () => {
+  it('Given an allow-list entry that is not a member id, When loaded, Then it is refused', () => {
+    // Arrange
+    const sut = refusal;
+
+    // Act
+    const result = ['U1', 'u012ab', '<!here>', 'U012 AB', 7].map((entry) => sut(write({ ...SLACK, allowList: [entry] }), 'slack'));
+
+    // Assert
+    assert.deepEqual(result, Array(5).fill('config refused: missing or invalid key allowList'));
+  });
+
+  it('Given W-prefixed and U-prefixed member ids, When loaded, Then they are kept', () => {
     // Arrange
     const sut = loadConfig;
 
     // Act
-    const result = sut(write({ ...SLACK, allowList: [7] }), 'slack');
+    const result = sut(write({ ...SLACK, allowList: ['U012AB', 'W034CD'] }), 'slack');
 
     // Assert
-    assert.deepEqual(result.allowList, ['7']);
+    assert.deepEqual(result.allowList, ['U012AB', 'W034CD']);
+  });
+
+  it('Given no mention key, When loaded, Then mention is here', () => {
+    // Arrange
+    const sut = loadConfig;
+
+    // Act
+    const result = sut(write(SLACK), 'slack');
+
+    // Assert
+    assert.equal(result.mention, 'here');
+  });
+
+  it('Given mention answerers, When loaded, Then it is kept', () => {
+    // Arrange
+    const sut = loadConfig;
+
+    // Act
+    const result = sut(write({ ...SLACK, mention: 'answerers' }), 'slack');
+
+    // Assert
+    assert.equal(result.mention, 'answerers');
+  });
+
+  it('Given mention everyone, When loaded, Then it is refused naming mention', () => {
+    // Arrange
+    const sut = refusal;
+
+    // Act
+    const result = sut(write({ ...SLACK, mention: 'everyone' }), 'slack');
+
+    // Assert
+    assert.equal(result, 'config refused: missing or invalid key mention');
   });
 
   it('Given a 0644 file, When loaded, Then it is refused naming the file', () => {

@@ -243,6 +243,40 @@ describe('slack adapter', () => {
     assert.ok(Array.isArray(JSON.parse(update.form.blocks)));
   });
 
+  it('Given an ask on a lane absent from the start-time map, When it settles, Then chat.update carries that lane\'s title', async () => {
+    // Arrange
+    const postRef = await sut.post({ id: 'p_0123456789abcdef', project: 'craft', task: 'job-x' }, ASK);
+
+    // Act
+    await sut.settle(postRef, { answered: [{ authorName: '<@U-1>', value: 'B' }] });
+
+    // Assert
+    const [update] = callsOf(fake, 'chat.update');
+    assert.ok(update.form.text.startsWith('craft · job-x: '));
+  });
+
+  it('Given a forgotten lane, When it posts again, Then a new thread root is opened', async () => {
+    // Arrange
+    await sut.post(LANE, ASK);
+
+    // Act
+    sut.forget(LANE.id);
+    await sut.post(LANE, ASK);
+
+    // Assert
+    const roots = callsOf(fake, 'chat.postMessage').filter((call) => call.form.thread_ts === undefined);
+    assert.equal(roots.length, 2);
+  });
+
+  it('Given the default config, When an ask is posted, Then its text starts with <!here>', async () => {
+    // Act
+    await sut.post(LANE, ASK);
+
+    // Assert
+    const ask = callsOf(fake, 'chat.postMessage').at(-1);
+    assert.ok(ask.form.text.startsWith('<!here> '));
+  });
+
   it('Given a notice, When sent, Then it is a thread reply under the root', async () => {
     // Arrange
     const postRef = await sut.post(LANE, ASK);
@@ -836,6 +870,27 @@ describe('slack adapter requests', () => {
 
       // Assert
       assert.equal(error.cause.message, 'project My.App cannot name a Slack channel');
+    } finally {
+      await sut.stop();
+      await fake.close();
+    }
+  });
+});
+
+describe('slack adapter mention answerers', () => {
+  it('Given mention answerers, When an ask is posted, Then its text starts with <@U-1>', async () => {
+    // Arrange
+    const fake = await startFakeSlack();
+    const sut = createSlackAdapter({ config: { ...CONFIG, mention: 'answerers' }, lanes: LANES, log: () => {}, apiBase: fake.apiBase });
+    await sut.start();
+
+    try {
+      // Act
+      await sut.post(LANE, ASK);
+
+      // Assert
+      const ask = callsOf(fake, 'chat.postMessage').at(-1);
+      assert.ok(ask.form.text.startsWith('<@U-1> '));
     } finally {
       await sut.stop();
       await fake.close();

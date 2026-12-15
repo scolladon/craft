@@ -3,13 +3,18 @@ import { dirname, join } from 'node:path';
 import { isObject } from './json.js';
 
 const GROUP_OTHER = 0o077;
+const MEMBER_ID = /^[UW][A-Z0-9]{2,}$/;
+const MENTIONS = ['here', 'answerers'];
+const DEFAULT_MENTION = 'here';
 
 const refuse = reason => new Error(`config refused: ${reason}`);
 
 const isText = value => typeof value === 'string' && value !== '';
 const prefixed = prefix => value => isText(value) && value.startsWith(prefix);
 const isStringMap = value => isObject(value) && Object.values(value).every(isText);
-const isNonEmptyList = value => Array.isArray(value) && value.length > 0;
+const isMemberIdList = value =>
+  Array.isArray(value) && value.length > 0 && value.every(entry => typeof entry === 'string' && MEMBER_ID.test(entry));
+const isMention = value => MENTIONS.includes(value);
 
 // Only chat adapters carry a config: the canned adapter reads none.
 const SCHEMAS = {
@@ -17,11 +22,12 @@ const SCHEMAS = {
     appToken: prefixed('xapp-'),
     botToken: prefixed('xoxb-'),
     projects: isStringMap,
-    allowList: isNonEmptyList,
+    allowList: isMemberIdList,
+    mention: isMention,
   },
 };
 
-const OPTIONAL = { slack: ['projects'] };
+const OPTIONAL = { slack: ['projects', 'mention'] };
 
 function assertPrivate(path, label) {
   let mode;
@@ -61,18 +67,12 @@ function validate(raw, adapterName) {
   }
 }
 
-const normalise = raw => ({
-  ...raw,
-  ...(raw.allowList && { allowList: raw.allowList.map(String) }),
-});
-
 export function loadConfig(path, adapterName) {
   if (!Object.hasOwn(SCHEMAS, adapterName)) throw refuse('unknown adapter');
   assertPrivate(path, 'file');
   assertPrivate(dirname(path), 'dir');
   assertOutsideRepository(path);
   const raw = parse(path);
-  const prepared = isObject(raw) ? normalise(raw) : raw;
-  validate(prepared, adapterName);
-  return Object.freeze(prepared);
+  validate(raw, adapterName);
+  return Object.freeze({ mention: DEFAULT_MENTION, ...raw });
 }

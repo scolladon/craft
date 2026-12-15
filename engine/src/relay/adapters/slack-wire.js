@@ -13,13 +13,18 @@ const FREE_TEXT_HINT = 'reply in thread for free text';
 export const escapeMrkdwn = (text) =>
   String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-const title = (lane) => `${lane.project} · ${lane.task}`;
+export const HERE_MENTION = '<!here>';
+
+export const mentionOf = ({ allowList, mention }) =>
+  mention === 'answerers' ? [...new Set(allowList)].map((id) => `<@${id}>`).join(' ') : HERE_MENTION;
+
+export const titleOf = (lane) => `${lane.project} · ${lane.task}`;
 // verbatim: without it Slack turns a bare @here, a channel name or a URL in model text into a live mention or link.
 const mrkdwn = (text) => ({ type: 'mrkdwn', text, verbatim: true });
 const section = (text) => ({ type: 'section', text: mrkdwn(text) });
 const plain = (text) => ({ type: 'plain_text', text });
 
-export const renderSlackRoot = (lane) => ({ text: title(lane) });
+export const renderSlackRoot = (lane) => ({ text: escapeMrkdwn(titleOf(lane)) });
 
 const button = (actionId, label, value) => ({
   type: 'button',
@@ -48,9 +53,9 @@ const questionBlocks = (questions) => [
 
 const firstLine = (ask) => ask.body.questions[0].question;
 
-export const renderSlackAsk = (lane, ask) => ({
-  text: `${title(lane)}: ${escapeMrkdwn(firstLine(ask))}`,
-  blocks: questionBlocks(ask.body.questions),
+export const renderSlackAsk = (lane, ask, mention) => ({
+  text: `${mention} ${escapeMrkdwn(titleOf(lane))}: ${escapeMrkdwn(firstLine(ask))}`,
+  blocks: [section(mention), ...questionBlocks(ask.body.questions)],
 });
 
 const labelOf = (value) => (Array.isArray(value) ? value.join(MULTI_SELECT_SEPARATOR) : String(value));
@@ -58,11 +63,11 @@ const labelOf = (value) => (Array.isArray(value) ? value.join(MULTI_SELECT_SEPAR
 const answerLines = (winners) =>
   winners.filter((winner) => winner !== null).map((winner) => `answered by ${winner.authorName}: ${escapeMrkdwn(labelOf(winner.value))}`);
 
-export const renderSlackSettled = (lane, ask, outcome) => {
+export const renderSlackSettled = (title, ask, outcome) => {
   // The author mention is relay-built and must stay live; only the label is model/chat text.
   const lines = outcome.expired ? [EXPIRED_NOTICE] : answerLines(outcome.answered);
   return {
-    text: `${title(lane)}: ${lines.join('; ')}`,
+    text: `${escapeMrkdwn(title)}: ${lines.join('; ')}`,
     blocks: [section(escapeMrkdwn(firstLine(ask))), ...lines.map(section)],
   };
 };
