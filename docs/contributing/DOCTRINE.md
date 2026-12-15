@@ -110,3 +110,9 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Rule:** The repository may only turn the feature on; destinations and recipients come from the machine owner's private config.
 - **Evidence:** R-761, R-760
 - **Counter-cases:** none
+
+## D-19 — A cost threshold sits at the estimated break-even plus a margin
+- **Trigger:** A fixed threshold decides whether a costly step is worth running.
+- **Rule:** Place it at the estimated break-even plus a margin and record the estimate's inputs in the ruling; do not derive it from a round multiple of another number.
+- **Evidence:** R-771
+- **Counter-cases:** none
