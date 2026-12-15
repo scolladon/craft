@@ -4,6 +4,7 @@ import { gitDestructivePredicate } from '../../src/guards/git-destructive-predic
 import { gitExtDiffPredicate } from '../../src/guards/git-ext-diff-predicate.js';
 import { parseShellCommands } from '../../src/guards/shell-tokeniser.js';
 import { configChannelReason, gitInvocations, hasInlineAlias, judgeParsed } from '../../src/guards/shell-git-invocations.js';
+import { MAX_ELAPSED_MS, timed } from './helpers/timed.js';
 
 const subcommand = (name, args = [], configKeys = [], dynamicArgCount = 0) => ({
   kind: 'subcommand',
@@ -102,14 +103,6 @@ const ENV_RESPLIT_REASON =
 const MAX_ANCHORS = 256;
 const TOO_MANY_REASON =
   'craft: command not parseable (too many git invocations) — denied fail-closed';
-// Far below the host's ~30 s hook timeout yet loose enough for coverage-instrumented CI runs.
-const MAX_ELAPSED_MS = 3000;
-
-const timed = work => {
-  const start = performance.now();
-  const result = work();
-  return { result, elapsed: performance.now() - start };
-};
 
 describe('shell parsing — bounded work', () => {
   it('Given many git words before a push, when checked, then blocks with the push reason in bounded time', () => {
