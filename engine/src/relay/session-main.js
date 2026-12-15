@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { connect as netConnect } from 'node:net';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { relayHomeOf } from './home.js';
 import { parseLaneTable } from './lanes.js';
 
 export const HOOK_TIMEOUT_S = 86400;
@@ -21,9 +22,6 @@ const SETTINGS_SUFFIX = '.settings.json';
 const USAGE = `usage: relay-session <lane> [${DRIVER_STATE_FLAG} <dir>]`;
 
 class Refusal extends Error {}
-
-export const relayHomeOf = (env, home) =>
-  env.CRAFT_RELAY_HOME ? resolve(env.CRAFT_RELAY_HOME) : join(home, '.config', 'craft-relay');
 
 export const hookPathProblem = (path) =>
   UNQUOTABLE.test(path) ? 'hook path holds a character the settings cannot quote' : null;
