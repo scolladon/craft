@@ -67,12 +67,34 @@ function withFixture(builder, fn) {
   }
 }
 
-function runSync(args) {
+function runSync(args, env = process.env) {
   try {
-    const stdout = execFileSync('bash', [SCRIPT, ...args], { encoding: 'utf8' });
+    const stdout = execFileSync('bash', [SCRIPT, ...args], { encoding: 'utf8', env });
     return { status: 0, stdout, stderr: '' };
   } catch (e) {
     return { status: e.status, stdout: e.stdout || '', stderr: e.stderr || '' };
+  }
+}
+
+// Without a template, macOS's mktemp ignores TMPDIR for the per-user default folder, which a
+// sandboxed host makes read-only. This stand-in refuses exactly that call and passes the others on.
+const MKTEMP_REFUSING_THE_DEFAULT_FOLDER = [
+  '#!/bin/sh',
+  'for last; do :; done',
+  'case "$last" in *XXXXXX*) exec /usr/bin/mktemp "$@" ;; esac',
+  'echo "mktemp: mkdtemp failed on the default folder: Operation not permitted" >&2',
+  'exit 1',
+  '',
+].join('\n');
+const STUB_MODE = 0o755;
+
+function withReadOnlyDefaultTempFolder(fn) {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-adapter-agents-bin-'));
+  fs.writeFileSync(path.join(bin, 'mktemp'), MKTEMP_REFUSING_THE_DEFAULT_FOLDER, { mode: STUB_MODE });
+  try {
+    fn({ ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+  } finally {
+    fs.rmSync(bin, { recursive: true, force: true });
   }
 }
 
@@ -85,6 +107,20 @@ test('Given a fully in-sync fixture tree, when --check runs, then it exits 0 and
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout, CLEAN_FIXTURE_SUMMARY);
     assert.strictEqual(result.stderr, '');
+  });
+});
+
+test('Given a host whose default temp folder is read-only, when --check runs on a synced tree, then it still exits 0 with the summary', () => {
+  withFixture(buildCleanFixtureTree, (root) => {
+    withReadOnlyDefaultTempFolder((env) => {
+      // Act
+      const result = runSync(['--check', '--root', root], env);
+
+      // Assert
+      assert.strictEqual(result.stderr, '');
+      assert.strictEqual(result.status, 0);
+      assert.strictEqual(result.stdout, CLEAN_FIXTURE_SUMMARY);
+    });
   });
 });
 
