@@ -1,7 +1,8 @@
 // One Slack channel per project, created on the project's first ask. Slack is the only record of
 // it: after a daemon restart the channel is found again by its name.
 
-const CHANNEL_NAME = /^[a-z0-9][a-z0-9_-]{0,79}$/;
+import { CHANNEL_NAME } from '../project.js';
+
 const PAGE_SIZE = '200';
 
 export const slackFailure = (method, reason) => Object.assign(new Error(`slack ${method} failed: ${reason}`), { reason });
@@ -17,6 +18,7 @@ export const createOnce = () => {
       attempt.catch(() => attempts.delete(key));
       return attempt;
     },
+    forget: (key) => attempts.delete(key),
   };
 };
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createChannels, slackFailure } from '../../../src/relay/adapters/slack-channels.js';
+import { createChannels, createOnce, slackFailure } from '../../../src/relay/adapters/slack-channels.js';
 
 const CONFIG = { allowList: ['U-1', 'U-2'] };
 
@@ -240,5 +240,22 @@ describe('slack channels', () => {
 
     // Assert
     assert.equal(result, 'C-NEW');
+  });
+});
+
+describe('createOnce', () => {
+  it('Given a settled attempt for a key, When the key is forgotten, Then the next run makes a new attempt', async () => {
+    // Arrange
+    const sut = createOnce();
+    let made = 0;
+    const make = async () => ++made;
+    await sut.run('k', make);
+
+    // Act
+    sut.forget('k');
+    await sut.run('k', make);
+
+    // Assert
+    assert.equal(made, 2);
   });
 });
