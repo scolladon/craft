@@ -156,14 +156,16 @@ async function acked<T extends { additionalContext?: string[] }>(
   return acknowledged
 }
 
+// A crossing that throws after its guard is set would never be retried, so a failed ledger
+// read keeps the last view; the orchestrator's claim refuses a boundary already crossed.
 function storeOf($: Ctx): ProgressStore {
   return {
     refreshed: async () => {
-      await refreshBound($)
+      await failOpen($, 'boundary refresh', () => refreshBound($))
       return read($, progress)
     },
     patch: patch => commit($, patch),
-    afterCompact: () => onSessionCompact($),
+    afterCompact: () => failOpen($, 'boundary compact', () => onSessionCompact($)),
   }
 }
 

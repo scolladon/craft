@@ -1,4 +1,4 @@
-import { WORKING, failOpen } from './bind'
+import { CLOSED, WORKING, failOpen } from './bind'
 import type { Host, Patch } from './bind'
 import type { Envelope, ProgressState } from './state'
 
@@ -21,6 +21,7 @@ export function sessionIdOf(envelope: Envelope | null): string | null {
 }
 
 function pendingCompactNext(state: ProgressState): string | null {
+  if (state.attention === CLOSED) return null
   const boundary = state.view?.boundary ?? null
   if (boundary === null || boundary.mode !== COMPACT_MODE) return null
   const lastSession = state.view?.lastSession ?? null

@@ -37,13 +37,19 @@ type Behaviour = {
   submitAbsent?: boolean
   onCompact?: (ledger: Ledger) => void
 }
-type Ledger = { lines: string[]; mtimeMs: number; run: string }
+type Ledger = { lines: string[]; mtimeMs: number; run: string; listing?: 'denied' | 'closed' }
 
 const compacted = (tokensBefore: number, tokensAfter: number) => ({
   messages: [MESSAGE],
   tokensBefore,
   tokensAfter,
 })
+
+const entriesOf = (ledger: Ledger) => {
+  const pointer = { ...POINTER, name: `${ledger.run}.pointer` }
+  const record = { ...POINTER, name: `${ledger.run}.md`, size: ledger.lines.length, mtimeMs: ledger.mtimeMs }
+  return ledger.listing === 'closed' ? [] : [pointer, record]
+}
 
 function rig(on: On, ledger: Ledger, behaviour: Behaviour = {}) {
   const state = {
@@ -65,7 +71,7 @@ function rig(on: On, ledger: Ledger, behaviour: Behaviour = {}) {
     return result(0, e.argv[2] === 'dir' ? `${RUNS}\n` : `${ledger.run} ${RUNS}/${ledger.run}.md\n`)
   })
   on('fs.exists', () => ok(true))
-  on('fs.list', () => ok([{ ...POINTER, name: `${ledger.run}.pointer` }, { name: `${ledger.run}.md`, kind: 'file' as const, size: ledger.lines.length, mtimeMs: ledger.mtimeMs, isLink: false }]))
+  on('fs.list', () => ledger.listing === 'denied' ? { deny: 'list exploded' } : ok(entriesOf(ledger)))
   on('fs.read', () => ok(ledger.lines.join('\n')))
   on('ui.status', (_, e) => { state.statuses.push(e.text); return ok(undefined) })
   on('ui.log', (_, e) => { state.logs.push(`${e.to}|${e.text}`); return ok(undefined) })
@@ -150,7 +156,7 @@ test('Given exactly 120000 tokens, when the turn completes, then the session com
 })
 
 test('Given usage with no tokens, when the turn completes, then the session compacts', async ($, on) => {
-  const sut = await crossAt(on, $, { tokens: undefined, usageWithoutTokens: true })
+  const sut = await crossAt(on, $, { usageWithoutTokens: true })
 
   expect(sut.compactCalls).toBe(1)
 })
@@ -304,6 +310,41 @@ test('Given the ledger is crossed while the compaction runs, when it ends, then 
   await sut.clock.settle()
 
   expect(sut.state.compactCalls).toBe(1)
+  expect(sut.state.submitCalls).toBe(0)
+})
+
+test('Given the ledger folder stops listing while the compaction runs, when it ends, then the prompt is still submitted and the failure is logged', async ($, on) => {
+  const sut = await crossAt(on, $, { onCompact: ledger => { ledger.listing = 'denied' } })
+
+  expect(sut.submitted).toEqual([prompt('demo', 'implementation', 'compacted 412000->81000')])
+  expect(sut.logs.some(line => line.includes('list exploded'))).toBe(true)
+})
+
+test('Given the ledger folder stops listing after the ack, when the turn completes, then the session still compacts and the prompt is submitted', async ($, on) => {
+  const ledger = ledgerOf(PENDING)
+  const sut = rig(on, ledger)
+  await $.classic.PostToolUse(bash() as never)
+  ledger.listing = 'denied'
+
+  await $.turn.complete(turnComplete() as never)
+  await sut.clock.advance(DELAY)
+  await sut.clock.settle()
+
+  expect(sut.state.compactCalls).toBe(1)
+  expect(sut.state.submitted).toEqual([prompt('demo', 'implementation', 'compacted 412000->81000')])
+})
+
+test('Given the run was closed after the ack, when the turn completes, then nothing compacts and no prompt is submitted', async ($, on) => {
+  const ledger = ledgerOf(PENDING)
+  const sut = rig(on, ledger)
+  await $.classic.PostToolUse(bash() as never)
+  ledger.listing = 'closed'
+
+  await $.turn.complete(turnComplete() as never)
+  await sut.clock.advance(DELAY)
+  await sut.clock.settle()
+
+  expect(sut.state.compactCalls).toBe(0)
   expect(sut.state.submitCalls).toBe(0)
 })
 

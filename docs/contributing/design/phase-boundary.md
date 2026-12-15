@@ -282,6 +282,7 @@ returns the pending `next` when all three hold, else `null`:
 
 Each input is on disk or in the process env, so the predicate gives the same answer before and
 after a mod reload (section 8). A `null` envelope (atom reset) gives `null`: fail closed (D-1).
+So does a closed run: the ledger is gone, but the last view still holds its boundary.
 
 **Entrypoint read.** `entrypointOf($, state)` in `boundary.ts` runs `$.process.run(['printenv',
 'CLAUDE_CODE_ENTRYPOINT'], { timeoutMs: ENTRYPOINT_TIMEOUT_MS })` (2000) the first time the
@@ -437,6 +438,8 @@ appends … The compaction hooks only read.") stands unamended (R-770).
 | Resumed session (`--resume`, same id) | Same transcript, same key, same id, so `lastSession` still matches. A pending boundary is crossed by the first turn, from the mod or the person. A `claude -p --resume` has entrypoint `sdk-cli`: its prompt is a person's message, crossed with `the person spoke first`. |
 | Forked copy (`--resume` on a live session) | New session id, not the last `SESSION:` id: the fork's mod never acks and never compacts. If its orchestrator crosses a pending boundary, the claim picks one winner; the loser exits 3 and stops. A fork that won walks on uncompacted at every later compact boundary (no ack). |
 | Joined session in `compact` mode (the rescue of section 7) | Join step 4 appends `SESSION: <its id>` in the same call as `cross`, so it is the last id and the session acks at the next boundary. If that `append` failed after `cross` succeeded, the session is not the last id: it walks on uncompacted at each compact boundary, with `no boundary mod answered` on each crossing line. Nothing else writes a `SESSION:` line. That is fine: uncompacted is today's `continue` behaviour, the user's `autoCompactWindow` still guards the window (R-374), and the cost is context, never a lost or doubled crossing. |
+| The ledger cannot be read while the mod crosses | The mod logs the failure, keeps the last view and goes on to the submit. Stopping there would be silent: the `crossing` guard is already set, so no later turn end retries. When the view was out of date, the claim refuses the second crossing. |
+| The run is closed after the ack | `mayCompact` is `null`: no compaction, no submit. |
 | Two `--join` at once | One `set -C` claim wins; the other exits 3. |
 | Old session and joiner at once | Same claim. |
 | Two submits (reload after submit) | The second `cross` exits 3; the orchestrator replies one line. |
