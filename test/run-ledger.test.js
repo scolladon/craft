@@ -768,6 +768,30 @@ test('Given an open run, when several defer calls run at once, then every call g
   }
 });
 
+// Seen on an ubuntu-26.04 runner: mkdir got EEXIST from the kernel yet exited 0.
+const MKDIR_SUCCEEDING_ON_EXISTING = '#!/bin/sh\nfor last; do :; done\n[ -d "$last" ] && exit 0\nexec /bin/mkdir "$@"\n';
+
+test('Given I1 claimed but not yet stored and a mkdir on PATH that exits 0 on an existing directory, when defer runs, then it gets I2', () => {
+  withRun({ worktree: false }, (run) => {
+    runLedger(run.main, ['defer', 'demo', 'review'], VALID_ENTRY);
+    fs.writeFileSync(impactsOf(run.main), `${IMPACTS_HEADER}\n`);
+    const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-mkdir-shim-'));
+    fs.writeFileSync(path.join(shimDir, 'mkdir'), MKDIR_SUCCEEDING_ON_EXISTING, { mode: 0o755 });
+    const sut = (input) => spawnSync('bash', [LEDGER_SCRIPT, 'defer', 'demo', 'review'], {
+      cwd: run.main,
+      input,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${shimDir}${path.delimiter}${process.env.PATH}` },
+    });
+
+    const result = sut(SECOND_ENTRY);
+
+    fs.rmSync(shimDir, { recursive: true, force: true });
+    assert.strictEqual(result.status, 0);
+    assert.strictEqual(result.stdout, 'I2\n');
+  });
+});
+
 test('Given no open run, when defer runs with a valid entry, then it exits 1', () => {
   withRepo(({ main }) => {
     const sut = runLedger;
