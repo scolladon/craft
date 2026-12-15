@@ -7,6 +7,7 @@ import {
   MAX_REASON_CHARS,
   STATUS_VERBS,
   stripPolicyFlags,
+  yieldedLine,
 } from '../src/driver-state.js';
 
 // Test titles go through TAP, where a raw line separator or invisible character
@@ -26,13 +27,51 @@ function mulberry32(seed) {
   };
 }
 
-test('Given the module, when STATUS_VERBS is read, then it lists FINISHED and BLOCKED, frozen', () => {
+test('Given the module, when STATUS_VERBS is read, then it lists FINISHED, BLOCKED and YIELDED, frozen', () => {
   const sut = STATUS_VERBS;
 
   const result = [...sut];
 
-  assert.deepEqual(result, ['FINISHED', 'BLOCKED']);
+  assert.deepEqual(result, ['FINISHED', 'BLOCKED', 'YIELDED']);
   assert.ok(Object.isFrozen(sut));
+});
+
+test('Given a run id and the next phase, when yieldedLine runs, then it returns the YIELDED line', () => {
+  const sut = yieldedLine;
+
+  const result = sut('demo', 'implementation');
+
+  assert.deepEqual(result, { line: 'YIELDED demo implementation' });
+});
+
+test('Given a run id with a digit and a dash, when yieldedLine runs, then it accepts it', () => {
+  const sut = yieldedLine;
+
+  const result = sut('demo-2', 'impact-triage');
+
+  assert.deepEqual(result, { line: 'YIELDED demo-2 impact-triage' });
+});
+
+for (const runId of ['Demo', '-demo', '']) {
+  test(`Given the bad run id ${visible(runId)}, when yieldedLine runs, then it returns an error naming the run id`, () => {
+    const sut = yieldedLine;
+
+    const result = sut(runId, 'implementation');
+
+    assert.equal(result.line, undefined);
+    assert.match(result.error, /invalid run id/);
+    assert.ok(result.error.includes(JSON.stringify(runId)));
+  });
+}
+
+test('Given a capitalised next phase, when yieldedLine runs, then it returns an error naming the phase id', () => {
+  const sut = yieldedLine;
+
+  const result = sut('demo', 'Implementation');
+
+  assert.equal(result.line, undefined);
+  assert.match(result.error, /invalid phase id/);
+  assert.ok(result.error.includes('"Implementation"'));
 });
 
 test('Given a merged PR url, when finishedLine runs, then it returns the FINISHED line', () => {
