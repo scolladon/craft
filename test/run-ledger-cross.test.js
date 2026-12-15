@@ -69,8 +69,8 @@ const GRAMMAR_MESSAGE = 'cross: the outcome is outside the grammar';
 const CONTROL_OUTCOMES = [
   ['U+0085', 'joined\u0085'],
   ['U+009B', 'joined\u009b'],
-  ['U+2028', 'joined '],
-  ['U+2029', 'joined '],
+  ['U+2028', 'joined\u2028'],
+  ['U+2029', 'joined\u2029'],
   ['an embedded newline', 'joined\nx'],
   ['\\x01', 'joined\x01'],
 ];
@@ -94,10 +94,10 @@ const GRAMMAR_OUTCOMES = [
   ['compacted 5->', 'compacted 5->'],
   ['jumped', 'jumped'],
   ['not compacted: because', 'not compacted: because'],
-  ['joined with a trailing e acute (U+00E9)', 'joinedé'],
-  ['joined with an em dash (U+2014)', 'joined —'],
-  ['joined with a euro sign (U+20AC)', 'joined €'],
-  ['joined with a no-break space (U+00A0)', 'joined '],
+  ['joined with a trailing e acute (U+00E9)', 'joined\u00e9'],
+  ['joined with an em dash (U+2014)', 'joined \u2014'],
+  ['joined with a euro sign (U+20AC)', 'joined \u20ac'],
+  ['joined with a no-break space (U+00A0)', 'joined\u00a0'],
 ];
 
 for (const [label, outcome] of GRAMMAR_OUTCOMES) {
@@ -112,6 +112,32 @@ for (const [label, outcome] of GRAMMAR_OUTCOMES) {
       assert.ok(result.stderr.includes(GRAMMAR_MESSAGE), result.stderr);
       assert.ok(!result.stderr.includes(CONTROL_MESSAGE), result.stderr);
       assert.strictEqual(fs.readFileSync(run.ledgerPath, 'utf8'), before);
+    });
+  });
+}
+
+const ACCEPTED_OUTCOMES = [
+  'compacted',
+  'not compacted: context 119999 below 120000',
+  'not compacted: compaction skipped',
+  'not compacted: compaction failed',
+  'not compacted: compaction refused',
+  'not compacted: no boundary mod answered',
+  'not compacted: the person spoke first',
+  'not compacted: no report from the mod',
+  'joined',
+  'continued in the yielding session',
+];
+
+for (const outcome of ACCEPTED_OUTCOMES) {
+  test(`Given the outcome ${outcome}, when cross runs, then it exits 0 and ledgers that outcome`, () => {
+    withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
+      const sut = runLedger;
+
+      const result = sut(run.main, ['cross', 'demo'], outcome);
+
+      assert.strictEqual(result.status, 0);
+      assert.strictEqual(linesOf(run.ledgerPath).pop(), `demo implementation BOUNDARY-CROSSED(implementation): ${outcome}`);
     });
   });
 }
@@ -208,9 +234,16 @@ test('Given a crossed boundary, when close runs, then the crossings directory is
   });
 });
 
+const PINNED_GIT_ENV = {
+  PATH: process.env.PATH,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
+
 function crossAsync(cwd, outcome) {
   return new Promise((resolve) => {
-    const child = spawn('bash', [LEDGER_SCRIPT, 'cross', 'demo'], { cwd });
+    const child = spawn('bash', [LEDGER_SCRIPT, 'cross', 'demo'], { cwd, env: PINNED_GIT_ENV });
     child.on('error', () => resolve({ status: null }));
     child.on('close', (status) => resolve({ status }));
     child.stdin.end(outcome);
