@@ -378,11 +378,11 @@ Add your own --policy if you want one. Approvals given here do not carry over.
    joining `--policy`. Load memory and intention as at step 1c.
 4. Instead of `open`, one Bash call:
    ```
-   "$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF'
-   SESSION: <session-id>
+   "$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
    RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>
    EOF
    ```
+   The heredoc stays quoted, so no flag text is ever expanded; only the session id is.
    `cross` prints `<run-key> <ledger>` exactly as `open` does. That puts the key into this
    transcript, so the reorient and steer hooks, the progress mod and the relay `taskOf` all
    bind with no change of theirs.
@@ -433,7 +433,7 @@ appends … The compaction hooks only read.") stands unamended (R-770).
 | `claude -p` (or any SDK entrypoint) | `entrypoint` is `sdk-cli`, so no ack. The orchestrator crosses `no boundary mod answered` and walks on uncompacted in the same turn. Without this, P10: the turn would end, the process with it, and the run would stop in silence. |
 | Resumed session (`--resume`, same id) | Same transcript, same key, same id, so `lastSession` still matches. A pending boundary is crossed by the first turn, from the mod or the person. A `claude -p --resume` has entrypoint `sdk-cli`: its prompt is a person's message, crossed with `the person spoke first`. |
 | Forked copy (`--resume` on a live session) | New session id, not the last `SESSION:` id: the fork's mod never acks and never compacts. If its orchestrator crosses a pending boundary, the claim picks one winner; the loser exits 3 and stops. A fork that won walks on uncompacted at every later compact boundary (no ack). |
-| Joined session in `compact` mode (the rescue of section 7) | Join step 4 appends `SESSION: <its id>` right after `cross`, so it is the last id and the session acks at the next boundary. If that `append` failed after `cross` succeeded, the session is not the last id: it walks on uncompacted at each compact boundary, with `no boundary mod answered` on each crossing line. Nothing else writes a `SESSION:` line. That is fine: uncompacted is today's `continue` behaviour, the user's `autoCompactWindow` still guards the window (R-374), and the cost is context, never a lost or doubled crossing. |
+| Joined session in `compact` mode (the rescue of section 7) | Join step 4 appends `SESSION: <its id>` in the same call as `cross`, so it is the last id and the session acks at the next boundary. If that `append` failed after `cross` succeeded, the session is not the last id: it walks on uncompacted at each compact boundary, with `no boundary mod answered` on each crossing line. Nothing else writes a `SESSION:` line. That is fine: uncompacted is today's `continue` behaviour, the user's `autoCompactWindow` still guards the window (R-374), and the cost is context, never a lost or doubled crossing. |
 | Two `--join` at once | One `set -C` claim wins; the other exits 3. |
 | Old session and joiner at once | Same claim. |
 | Two submits (reload after submit) | The second `cross` exits 3; the orchestrator replies one line. |

@@ -170,11 +170,17 @@ Continue in a new session started in this same directory:
 Add your own --policy if you want one. Approvals given here do not carry over.
 ```
 
-Join step 4, one Bash call (the session-id line follows DC-P3 below):
+Session-id suffix, added after `<<'EOF'` on the line that opens the heredoc. It is the same
+text at §0 step 4 (mode other than `continue`) and in join step 4:
 
 ```
-"$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF'
-SESSION: <session-id>
+ && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
+```
+
+Join step 4, one Bash call:
+
+```
+"$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
 RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>
 EOF
 ```
@@ -216,14 +222,13 @@ plan's own commit bumps.
 ## Decision candidates
 
 The rulings settle every choice in the design. Five details the design leaves open block a
-part. The plan writes each part with the recommended option. The orchestrator must confirm or
-change it before the part that uses it starts.
+part. All five are settled on option (a), the recommended one. The parts are written with it.
 
 | # | Unit | Gap | Options (≤3) | Recommendation |
 |---|---|---|---|---|
 | DC-P1 | Part 6, `compaction refused` vs `compaction failed` | Design section 5 says a throw on the last try is "refused when a turn was running, else failed", but does not say how the mod knows that a turn is running. | (a) A turn runs when the atom's `attention` equals `WORKING` at the last rejected try. `onTurnStart` sets that field on every main-loop `turn.start`, and `onTurnComplete` replaces it. No new field. (b) Every exhausted throw is `compaction refused`, because the documented rejection is "rejects while a turn runs". `compaction failed` then never occurs. (c) A new atom field `turnRunning`, set and cleared by the turn handlers. | (a): it uses existing durable state and keeps both grammar words reachable. |
 | DC-P2 | Part 5, CI's pinned Claude Code | `.github/workflows/ci.yml` installs `@anthropic-ai/claude-code@2.1.311`. The design's APIs (`$.session.compact` results, `$.session.usage`, `$.prompt.submit`, `mock.clock`, `isAborted`) were proven on 2.1.347. Unproven hunch: 2.1.311 lacks part of them. To prove it, run `claude plugin test .` under 2.1.311. | (a) Bump the pin to 2.1.347 in Part 5. (b) Keep 2.1.311, and run the mod tests under it once before merge. (c) Bump to whatever is latest when Part 5 runs. | (a): the evidence base is 2.1.347. |
-| DC-P3 | Part 7, the `SESSION:` value | The join heredoc is quoted (`<<'EOF'`), so `$CLAUDE_CODE_SESSION_ID` cannot expand in it. The design's live check writes the id "from `$CLAUDE_CODE_SESSION_ID`". | (a) Chain `printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" \| "$ledger" append <run-id> resolve` into the same Bash call. This applies at §0 step 4 and in join step 4, where the printf comes before the RESOLVE heredoc. (b) Read the id with `printenv` in the 0-driver probe call, and have the model write it literally. (c) Make the heredoc unquoted. | (a): no extra tool call, no model-copied id, and the flags in `RESOLVE:` still never expand. An empty variable gives a malformed `SESSION:` line, so run-state warns, `lastSession` is `null`, and the session walks on uncompacted. That outcome is safe. |
+| DC-P3 | Part 7, the `SESSION:` value | The join heredoc is quoted (`<<'EOF'`), so `$CLAUDE_CODE_SESSION_ID` cannot expand in it. The design's live check writes the id "from `$CLAUDE_CODE_SESSION_ID`". | (a) Chain `printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" \| "$ledger" append <run-id> resolve` into the same Bash call. This applies at §0 step 4 and in join step 4. The printf comes after the RESOLVE heredoc, on the line that opens it, so the `open … && … append` pin and the `cross … && … append` pin both keep their text. (b) Read the id with `printenv` in the 0-driver probe call, and have the model write it literally. (c) Make the heredoc unquoted. | (a): no extra tool call, no model-copied id, and the flags in `RESOLVE:` still never expand. An empty variable gives a malformed `SESSION:` line, so run-state warns, `lastSession` is `null`, and the session walks on uncompacted. That outcome is safe. |
 | DC-P4 | Part 7, `not compacted: no report from the mod` | It is in the grammar, but no writer is named. | (a) The orchestrator writes it when a plugin continue prompt arrives whose `Boundary outcome:` line is missing or outside the grammar, because `cross` would exit 2 on it. (b) Drop it from the grammar. That needs a design edit and a change to the `cross` regex. (c) The mod writes it when `compact` resolved but `usage` failed. | (a): it gives the reason a reachable writer, with no design change. |
 | DC-P5 | Part 1, bad mode source | "A bad value exits 2" does not say what happens when the flag is valid and the manifest value is bad. | (a) Exit 2 whenever either present source is not a mode. This fails closed, and manifest-lint rejects the same value. (b) Validate only the source that wins. (c) Warn on stderr and use the flag. | (a). |
 
@@ -1418,7 +1423,9 @@ Test-strategy items:
 | Mod compaction rows (floor below/at, counts, N rejections then success, give-up refused + stall, cleared mid-retry, second turn end, no `--policy`) | 6 |
 | Docs pins: tokens, `BOUNDARY-ACK(` prefix, join step, next-turn rule, `yielded` row, driver turn-end paragraph, last `RESOLVE:`, R4 unchanged | 7 (skill), 8 (specs and guides) |
 | readme-drift and design-lint stay green | 8 gate (and every part's ci.sh) |
-| Live check + `claude -p` check, O1, O2, O4 probes | After the merge, outside the parts (design "Live check"); each needs the owner's OK and a token estimate |
+| Live check + `claude -p` check; the live check records O1 | Before the merge, on the worktree plugin, by the orchestrator (design "Live check"). No part runs it. |
+| O2 and O4 probes | Interactive probes, by the orchestrator. The design is safe under either answer, so no part waits for them. |
+| One real run in `compact`, one in `split` | After the merge. Each needs a token estimate and the owner's OK. |
 
 The design names `test/driver-contract.test.js` and `test/craft-run.test.js` as homes for the
 docs pins. test/craft-run.test.js tests the run-repo helper, not prose. The new pins
