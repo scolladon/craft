@@ -193,6 +193,13 @@ const NO_TEMP_WRITE_PROFILE = [
   '(subpath "/private/tmp") (subpath "/private/var") (subpath "/tmp") (subpath "/var"))',
 ].join(' ');
 
+// A process that already runs inside a sandbox cannot apply a profile of its own.
+function sandboxExecSkipReason() {
+  if (process.platform !== 'darwin') return 'sandbox-exec is macOS-only';
+  const probe = spawnSync('sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true']);
+  return probe.status !== 0 && 'sandbox-exec cannot apply a profile on this host';
+}
+
 function crashReason(status) {
   return new RegExp(`^craft git-no-ext-diff: failed \\(exit ${status}\\), call denied$`, 'm');
 }
@@ -255,19 +262,28 @@ function sleepMs(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-// The hook forks its first child only after its traps are set, so a child is the cue that a
-// signal now meets the traps rather than bash's default disposition.
-function waitForFirstChild(pid) {
+// The hook starts node only after its traps are set, so a `node` that leaves a marker behind
+// before it becomes the real one is the cue that a signal now meets the traps rather than bash's
+// default disposition. A process listing would give the same cue, but a sandboxed host refuses one.
+function withMarkingNode(act) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'craft-hook-node-')));
+  const marker = path.join(dir, 'node-started');
+  fs.writeFileSync(path.join(dir, 'node'), '#!/bin/sh\n: > "$NODE_STARTED"\nexec "$REAL_NODE" "$@"\n', { mode: STUB_MODE });
+  const env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, NODE_STARTED: marker, REAL_NODE: process.execPath };
+  return act({ env, marker }).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
+}
+
+function waitForFile(file) {
   const deadline = Date.now() + CHILD_POLL_TIMEOUT_MS;
-  while (spawnSync('pgrep', ['-P', String(pid)]).status !== 0) {
-    if (Date.now() > deadline) throw new Error(`no child of ${pid} within ${CHILD_POLL_TIMEOUT_MS} ms`);
+  while (!fs.existsSync(file)) {
+    if (Date.now() > deadline) throw new Error(`no ${path.basename(file)} within ${CHILD_POLL_TIMEOUT_MS} ms`);
     sleepMs(CHILD_POLL_INTERVAL_MS);
   }
 }
 
 function runGitHookSignalledWhileReading(signal) {
-  return new Promise((resolve, reject) => {
-    const child = spawn('/bin/bash', [GIT_HOOK]);
+  return withMarkingNode(({ env, marker }) => new Promise((resolve, reject) => {
+    const child = spawn('/bin/bash', [GIT_HOOK], { env });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
@@ -275,7 +291,7 @@ function runGitHookSignalledWhileReading(signal) {
     child.on('error', reject);
     child.on('close', (status) => resolve({ status, stdout, stderr }));
     try {
-      waitForFirstChild(child.pid);
+      waitForFile(marker);
     } catch (err) {
       // the hook would otherwise block on its open stdin and keep the test process alive
       child.kill('SIGKILL');
@@ -285,7 +301,7 @@ function runGitHookSignalledWhileReading(signal) {
     }
     child.kill(signal);
     child.stdin.end(DENY_DIFF_PAYLOAD);
-  });
+  }));
 }
 
 function assertCrashDeny(result, status) {
@@ -520,7 +536,7 @@ test(
 
 test(
   'Given no writable temp directory, when git-no-ext-diff runs on a matching command, then it still denies with the engine reason',
-  { skip: process.platform !== 'darwin' && 'sandbox-exec is macOS-only' },
+  { skip: sandboxExecSkipReason() },
   () => {
     const sut = () => spawnSync('sandbox-exec', ['-p', NO_TEMP_WRITE_PROFILE, '/bin/bash', GIT_HOOK], {
       input: DENY_DIFF_PAYLOAD,
