@@ -64,7 +64,7 @@ Evidence under `<main-repo-dir>/.claude/spike-boundary/` (not committed); P10 to
 | P6 | A submitted prompt arrives as a user turn with `origin: { kind: 'plugin', name }`, wrapped as "The <name> plugin sent a message". | session probe |
 | P7 | `$.session.usage()` returns `{ context: { tokens, window, percent }, … }`; `context.tokens` is absent right after a compaction. | `hookprobe/hookprobe.mod.log` |
 | P8 | A turn end whose last ledger line was not the yield token was ignored by the probe mod. | `hookprobe/hookprobe.mod.log` last line |
-| P9 | Not known: whether craft's own `session.compact` handler runs when craft's own module starts the compaction. | open probe O1 |
+| P9 | The host skips craft's own `session.compact` handler when craft's own module starts the compaction, as a re-entry. | live check, CLI 2.1.348 (O1) |
 | P10 | Under `claude -p` the process ends with the turn: `session.end` came 6 ms after `turn.complete`, and the 250 ms timer's `$.session.compact` was refused ("no session is bound in this process"). A `-p` run that ended its turn at a compact boundary would stay stopped, in silence. | `printprobe/ack.mod.log`, `printprobe/probe2.mod.log` |
 | P11 | `CLAUDE_CODE_ENTRYPOINT` is `sdk-cli` under `claude -p`, `cli` in interactive and `--bg` sessions. A child process of the mod inherits it, so `$.process.run(['printenv', 'CLAUDE_CODE_ENTRYPOINT'])` reads it. | `sdk-cli`: `printprobe/*.log`; `cli`: the interactive and `--bg` sessions of the same spike |
 | P12 | A module `classic.PostToolUse` handler is awaited before the next tool call starts: a 1.5 s handler delayed the next call by as much. | `printprobe/probe2.mod.log`, `post start` / `post end` stamps |
@@ -620,6 +620,10 @@ equivalent tokens. It proves the ack line in the `append` result, which needs th
 written from `$CLAUDE_CODE_SESSION_ID` to equal the transcript file name; then the compaction
 by craft's own module, the submit and the `cross`. It records O1.
 
+Run 2026-12-15 (CLI 2.1.348, on a copy with the floor lowered to 1000 tokens): one ack, `compacted
+17230->2274`, one crossing, then the next phase started. The `claude -p` run below gave its expected
+lines.
+
 Same check, plus one `claude -p` run of the same stub, same flags, `--debug-file`. Expected: no
 `BOUNDARY-ACK(` line, a `BOUNDARY-CROSSED(<next>): not compacted: no boundary mod answered`
 line, then the stub's next step in the same turn, and no `session.compact` call in the debug
@@ -629,7 +633,7 @@ file. It shows a print-mode run walks on uncompacted (P10, P11). A few thousand 
 
 | # | Question | Command | What it proves |
 |---|---|---|---|
-| O1 | Does craft's own `session.compact` handler run, or deadlock, when craft's module starts the compaction? | the live check with `--debug-file`, then `grep 'craft@.*session.compact' <debug-file>` | Nothing in the design depends on it: the code refreshes itself. A deadlock would show as no `settled` line and a `compaction failed` crossing. |
+| O1 | Does craft's own `session.compact` handler run, or deadlock, when craft's module starts the compaction? | the live check with `--debug-file`, then `grep 'craft@.*session.compact' <debug-file>` | Answered: neither. The log says `session.compact skipped: re-entry`, and the code refreshes itself as designed. |
 | O2 | Does an interrupted turn fire `turn.complete` with `isAborted: true` (P14 saw only `false`)? | a throwaway mod logging the whole `turn.complete` event, interactive session, Esc mid-turn | If it does, the skip works as designed. If it reports `false`, the mod compacts an interrupted stop and the claim keeps one crossing (section 5, "Aborted turn"). If no `turn.complete` fires, nothing compacts and the person's next message crosses. |
 | O4 | Does `$.prompt.submit` reject or queue while a turn runs? | the O2 mod, submitting during a person's turn | Either way safe: a queued prompt meets a crossed boundary and `cross` exits 3. |
 
