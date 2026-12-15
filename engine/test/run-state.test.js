@@ -554,6 +554,111 @@ test('Given with-effective.md, when deriveRunState runs with and without its EFF
   assert.deepEqual(result, sut(withoutEffective, RUN_ID, resolution));
 });
 
+const BOUNDARY_LINE = 'demo implementation BOUNDARY(implementation): compact';
+const NO_AWAITING_RESOLUTION = makeResolution(DEFAULT_IDS, []);
+
+test('Given a ledger whose last record is a compact boundary, when deriveRunState runs, then pendingBoundary holds the next phase and the mode', () => {
+  const sut = deriveRunState;
+
+  const result = sut([BOUNDARY_LINE], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.pendingBoundary, { next: 'implementation', mode: 'compact' });
+});
+
+test('Given a boundary followed by BOUNDARY-CROSSED, when deriveRunState runs, then pendingBoundary is null', () => {
+  const sut = deriveRunState;
+
+  const result = sut([BOUNDARY_LINE, 'demo implementation BOUNDARY-CROSSED(implementation): joined'], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.pendingBoundary, null);
+});
+
+test('Given a boundary followed by a PHASE-START record, when deriveRunState runs, then pendingBoundary is null', () => {
+  const sut = deriveRunState;
+
+  const result = sut([BOUNDARY_LINE, 'demo implementation PHASE-START(implementation): 2026-09-22T10:00:00Z'], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.pendingBoundary, null);
+});
+
+test('Given a split boundary followed by a line of another run, when deriveRunState runs, then the boundary is still pending', () => {
+  const lines = ['demo review BOUNDARY(review): split', 'other review PHASE-START(review): 2026-09-22T10:00:00Z'];
+  const sut = deriveRunState;
+
+  const result = sut(lines, RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.pendingBoundary, { next: 'review', mode: 'split' });
+});
+
+test('Given a last record BOUNDARY(review): continue, when deriveRunState runs, then pendingBoundary is null and a warning names the record', () => {
+  const sut = deriveRunState;
+
+  const result = sut(['demo review BOUNDARY(review): continue'], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.pendingBoundary, null);
+  assert.ok(result.state.warnings.includes('malformed BOUNDARY record: BOUNDARY(review): continue'));
+});
+
+const SESSION_8 = 'a1b2c3d4';
+const SESSION_64 = 'f'.repeat(64);
+
+function sessionLine(id) {
+  return `demo resolve SESSION: ${id}`;
+}
+
+test('Given SESSION lines of 8 and 64 characters, when deriveRunState runs, then both ids are kept in ledger order and the last is lastSession', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), sessionLine(SESSION_64)], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.sessions, [SESSION_8, SESSION_64]);
+  assert.equal(result.state.lastSession, SESSION_64);
+});
+
+const MALFORMED_SESSION_CASES = [
+  ['7 characters', 'a'.repeat(7)],
+  ['65 characters', 'a'.repeat(65)],
+  ['an uppercase letter', 'A1b2c3d4'],
+  ['a leading dash', '-1b2c3d4e'],
+  ['a repeated SESSION prefix', 'SESSION: a1b2c3d4'],
+];
+
+for (const [title, id] of MALFORMED_SESSION_CASES) {
+  test(`Given a SESSION id with ${title}, when deriveRunState runs, then it is dropped and a warning names the record`, () => {
+    const sut = deriveRunState;
+
+    const result = sut([sessionLine(SESSION_8), sessionLine(id)], RUN_ID, NO_AWAITING_RESOLUTION);
+
+    assert.deepEqual(result.state.sessions, [SESSION_8]);
+    assert.ok(result.state.warnings.includes(`malformed SESSION record: SESSION: ${id}`));
+  });
+}
+
+test('Given no SESSION line, when deriveRunState runs, then sessions is empty and lastSession is null', () => {
+  const sut = deriveRunState;
+
+  const result = sut([], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.sessions, []);
+  assert.equal(result.state.lastSession, null);
+});
+
+test('Given a valid SESSION line then a malformed one, when deriveRunState runs, then lastSession is null', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), sessionLine('A1b2c3d4')], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.lastSession, null);
+});
+
+test('Given a malformed SESSION line then a valid one, when deriveRunState runs, then lastSession is the valid id', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine('A1b2c3d4'), sessionLine(SESSION_8)], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.lastSession, SESSION_8);
+});
+
 for (const separator of ['\u2028', '\u2029']) {
   test(`Given a PHASE-DONE outcome holding the code point ${separator.codePointAt(0).toString(16)}, when deriveRunState runs, then the phase still completes`, () => {
     const lines = [

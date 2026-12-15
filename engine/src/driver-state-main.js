@@ -1,12 +1,12 @@
 /**
  * Bin-facing entrypoint for driver-state: lets a driven run report how it
- * ended (finished / blocked) through files in the driver's state directory.
+ * ended (finished / blocked / yielded) through files in the driver's state directory.
  * Every refusal happens before the first write; `status` is written last.
  */
 
 import * as nodeFs from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { blockedLine, finishedLine, stripPolicyFlags } from './driver-state.js';
+import { blockedLine, finishedLine, stripPolicyFlags, yieldedLine } from './driver-state.js';
 
 const EXIT_OK = 0;
 const EXIT_NOT_DRIVEN = 1;
@@ -17,6 +17,7 @@ const EXIT_WRITE_FAILED = 5;
 
 const ENV_VAR = 'CRAFT_DRIVER_STATE';
 const STATUS_FILE = 'status';
+const RESUME_FILE = 'resume.prompt';
 const ELECTION_FILE = 'next.md';
 const PROMPT_FILE = 'next.prompt';
 const ELECTION_FLAG = '--election';
@@ -26,7 +27,7 @@ const EEXIST = 'EEXIST';
 const STDIN_MARK = '-';
 
 const USAGE =
-  'usage: driver-state active | finished <pr-url> [--election <md> --prompt <file>] | blocked <phase-id> <reason…|->';
+  'usage: driver-state active | finished <pr-url> [--election <md> --prompt <file>] | blocked <phase-id> <reason…|-> | yielded <run-id> <next> --prompt <file>';
 
 const STDIN_FD = 0;
 
@@ -258,10 +259,56 @@ function runFinished(ctx, args) {
   }
   const { files, leftovers } = electionFiles(valid.inputs);
   if (leftovers.length > 0) {
-    ctx.io.stderr.write(`driver-state: prompt carries policy flags: ${leftovers.join(' ')}\n`);
-    return EXIT_POLICY_LEFTOVER;
+    return refuseLeftovers(ctx, leftovers);
   }
   return publishAll(ctx, [...files, [STATUS_FILE, `${valid.line}\n`]]);
+}
+
+function refuseLeftovers(ctx, leftovers) {
+  ctx.io.stderr.write(`driver-state: prompt carries policy flags: ${leftovers.join(' ')}\n`);
+  return EXIT_POLICY_LEFTOVER;
+}
+
+function parseYieldedArgs(args) {
+  const [runId, next, promptFlag, prompt, ...extra] = args;
+  // equivalent mutant (next === undefined -> false): next undefined implies promptFlag undefined, so promptFlag !== PROMPT_FLAG already refuses → same error
+  if (promptFlag !== PROMPT_FLAG || prompt === undefined || next === undefined || extra.length > 0) {
+    return { error: `yielded takes <run-id> <next> ${PROMPT_FLAG} <file>` };
+  }
+  return { runId, next, prompt };
+}
+
+function validateYielded(ctx, args) {
+  const parsed = parseYieldedArgs(args);
+  if (parsed.error) {
+    return { code: fail(parsed.error, ctx.io) };
+  }
+  const built = yieldedLine(parsed.runId, parsed.next);
+  if (built.error) {
+    return { code: fail(built.error, ctx.io) };
+  }
+  try {
+    return { line: built.line, promptText: ctx.fs.readFileSync(parsed.prompt, 'utf8') };
+  } catch (error) {
+    return { code: fail(`cannot read input: ${error.message}`, ctx.io) };
+  }
+}
+
+function runYielded(ctx, args) {
+  const valid = validateYielded(ctx, args);
+  if (valid.code !== undefined) {
+    return valid.code;
+  }
+  const guard = guardStatus(ctx);
+  if (guard !== EXIT_OK) {
+    return guard;
+  }
+  const stripped = stripPolicyFlags(valid.promptText);
+  if (stripped.leftovers.length > 0) {
+    return refuseLeftovers(ctx, stripped.leftovers);
+  }
+  const resume = `${stripped.prompt.trimEnd()}\n`;
+  return publishAll(ctx, [[RESUME_FILE, resume], [STATUS_FILE, `${valid.line}\n`]]);
 }
 
 function runActive(ctx) {
@@ -269,7 +316,12 @@ function runActive(ctx) {
   return EXIT_OK;
 }
 
-const VERBS = Object.freeze({ active: runActive, finished: runFinished, blocked: runBlocked });
+const VERBS = Object.freeze({
+  active: runActive,
+  finished: runFinished,
+  blocked: runBlocked,
+  yielded: runYielded,
+});
 
 /**
  * @param {string[]} argv

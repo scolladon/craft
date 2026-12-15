@@ -31,7 +31,7 @@ jobs:
         run: bash scripts/ci.sh
 
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code@2.1.311
+        run: npm install -g @anthropic-ai/claude-code@2.1.347
 
       - name: Run-progress mod gate
         run: claude plugin validate . && claude plugin test .

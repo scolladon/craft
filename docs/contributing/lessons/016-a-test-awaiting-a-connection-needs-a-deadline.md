@@ -7,9 +7,9 @@ phases: [implementation, review]
 kind: trap
 trigger: writing a test that awaits a socket, a server reply or a child process
 evidence:
-  - engine/test/relay/hook-main.test.js:37-41
-  - engine/test/relay/hook-main.test.js:304
-  - engine/test/relay/daemon-main.test.js:736
+  - engine/test/relay/hook-main.test.js:38-42
+  - engine/test/relay/hook-main.test.js:305
+  - engine/test/relay/daemon-main.test.js:737
   - scripts/ci.sh:43
 source: { run: ask-relay-v1, phase: review, date: 2026-12-10 }
 status: active
@@ -35,4 +35,4 @@ A test whose awaited promise depends on the code under test fails by hanging, no
 
 ## Evidence
 
-`engine/test/relay/hook-main.test.js:37-41` is the deadline helper and line 304 a row that uses it; `engine/test/relay/daemon-main.test.js:736` releases its client in a `finally`. Remove the deadline or the `finally`, break the behaviour, and the file hangs. `scripts/ci.sh:43` now bounds each test, so the gate fails late on that bound, without naming what was awaited.
+`engine/test/relay/hook-main.test.js:38-42` is the deadline helper and line 305 a row that uses it; `engine/test/relay/daemon-main.test.js:737` releases its client in a `finally`. Remove the deadline or the `finally`, break the behaviour, and the file hangs. `scripts/ci.sh:43` now bounds each test, so the gate fails late on that bound, without naming what was awaited.

@@ -60,6 +60,7 @@ commit can write — so a cloned repository can never plant a pointer or a ledge
   <run-id>.md         the run's ledger, from `open` at §0 step 4 until `close` at Done
   <run-id>.pointer    "<run-key> <abs-ledger-path>"   written by open, removed by close
   <run-id>.impacts.md  the run's discovered-impacts store, from open to close; written only by defer and verdict
+  <run-id>.crossings/  one empty file per crossed boundary, claimed by cross with set -C; removed by open and close
 $TMPDIR/craft-review.XXXXXX/<dim>.c<N>.json normalised review findings, out of tree
 ```
 
@@ -73,7 +74,7 @@ like a bare repository is never taken for the git dir.
 
 ## Token vocabulary
 
-Eight more fixed, greppable tokens join the existing run-record family (`NO-OP(<phase>):`,
+Thirteen more fixed, greppable tokens join the existing run-record family (`NO-OP(<phase>):`,
 `GATE(<phase>):`, `auto-skip:`, `WAIVER:`, `POLICY(...)`, `INTENTION-DRIFT(<page>):`,
 `INTENTION-WAIVE(<page>):`, `STUB-FOUND(<file>):`, `STUB-WAIVE(<file>):`,
 `SLOP-FOUND(<file>):`, `SLOP-WAIVE(<file>):`, `MODEL-RETRY(<role>):`,
@@ -89,6 +90,13 @@ Eight more fixed, greppable tokens join the existing run-record family (`NO-OP(<
 | `PART(<n>): <sha> size=<size> outcome=<pass\|blocked>` | `^PART\((\d+)\): ([0-9a-f]{7,40}) size=(\S+) outcome=(pass\|blocked)$` | implementation procedure 2 |
 | `FINDINGS(<dimension>): c<cycle> <path> n=<count>` | `^FINDINGS\(([^():\s]+)\): c(\d+) (\S+) n=(\d+)$` | review procedure 2 |
 | `HARNESS-BG(<phase>:<technique-id>): pid=<pid> out=<path> spec=<path\|none>` | `^HARNESS-BG\(([a-z][a-z0-9-]*):([^():\s]+)\): pid=(\d+) out=(\S+) spec=(\S+)$` | validation procedure 1 (background) |
+| `BOUNDARIES: <mode> before=<s1>,<s2>,<s3>` | `^BOUNDARIES: (compact\|split) before=…$` | `Resolution.record[]`, run skill §0 step 4 |
+| `BOUNDARY(<next>): <mode>` | `^BOUNDARY\(([a-z][a-z0-9-]*)\): (compact\|split)$` | run skill walk step 0 |
+| `BOUNDARY-CROSSED(<next>): <outcome>` | the outcome grammar of the run skill's "Boundary crossing" | `run-ledger.sh cross` |
+| `BOUNDARY-PASSED(<next>): <reason>` | the two reasons: `background <phase> running`, `nothing ran since the last boundary` | run skill walk step 0 |
+| `SESSION: <session-id>` | `^SESSION: ([0-9a-f][0-9a-f-]{7,63})$` | run skill §0 step 4 and the join step |
+
+`BOUNDARY-ACK(<next>):` lives only in a tool result, never in the ledger.
 
 A record that starts with a new token's literal prefix but fails that token's full regex
 adds a `warnings[]` entry (`run-state`) instead of parsing.
@@ -197,14 +205,15 @@ after whatever is already there.
 
 ## Write cadence and the single-writer rule
 
-`run-ledger.sh` is the one write surface — `open`/`append`/`defer`/`verdict`/`close` —
+`run-ledger.sh` is the one write surface — `open`/`append`/`defer`/`verdict`/`cross`/`close` —
 and also the locate surface (`locate --transcript`/`locate --run`) the compaction hooks
 read through. Every ledger line is appended in the tool call that produces it or in the
 orchestrator's very next tool call — never held longer than that.
 
 1. **`open`, at §0 step 4.** Creates the ledger, the pointer and the impacts store and
    appends the seeded `Resolution.record[]` lines in the same call. It refuses — exit 3, nothing written — a
-   run-id whose trusted pointer and ledger exist; see Inherited edges.
+   run-id whose trusted pointer and ledger exist; see Inherited edges. It removes the crossing
+   claims that a crashed run of the same id left.
 2. **`append`, at every phase boundary and whenever a line is produced.** Phase walk
    step 4 appends `PHASE-START(<phase.id>):` at phase entry — `append` writes the
    time, never the orchestrator; step 7 appends `PHASE-DONE(<phase.id>):` together
@@ -217,8 +226,21 @@ orchestrator's very next tool call — never held longer than that.
 4. **`verdict`**, in the `impact-triage` phase, one per entry. Records the judgement in
    the store and appends the `TRIAGED` line. The rationale is exactly one line with no
    control character.
-5. **`close`, at `Done`.** Removes the pointer, the ledger, the store and its id claims, once the run
-   record has been read for the final message. On an already-closed run it is a silent
+5. **`cross <run-id> <next>`, at a phase boundary.** Reads one outcome line on stdin, held to
+   the outcome grammar. It runs only when the ledger's last record is `BOUNDARY(<next>):` for
+   that same `<next>`, so a late call never takes a later boundary. The run belongs to the
+   session on its last `SESSION:` line: with `continued in the yielding session`, the caller's
+   `CLAUDE_CODE_SESSION_ID` must be that id. It then claims
+   `<run-id>.crossings/<next>` with `set -C`, appends `BOUNDARY-CROSSED(<next>): <outcome>`,
+   moves the pointer's date and prints the run-key and the ledger path. Of any concurrent
+   callers, one gets the claim. Exit 0: crossed; a pointer whose date could not move is a
+   warning on stderr. Exit 1: no open run, an untrusted pointer, a missing ledger, no git work
+   tree, or a failed claim or append; nothing is crossed and a claim made by this call is
+   released, so a retry can cross. Exit 2: an outcome outside the grammar, or bad
+   arguments; nothing written. Exit 3: the run is not waiting at the boundary before `<next>`,
+   another session holds it, or the boundary is already taken; nothing written.
+6. **`close`, at `Done`.** Removes the pointer, the ledger, the store, its id claims and the
+   crossing claims, once the run record has been read for the final message. On an already-closed run it is a silent
    exit 0, so a restarted session that re-runs it loses nothing.
 
 **R4 — one writer.** Only the orchestrator appends to the ledger and the store — through

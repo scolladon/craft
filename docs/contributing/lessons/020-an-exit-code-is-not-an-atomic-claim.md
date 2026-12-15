@@ -6,13 +6,13 @@ phases: [implementation, review, validation]
 kind: trap
 trigger: a shell script claims a name with an external command's exit code as the lock
 evidence:
-  - scripts/run-ledger.sh:319
-  - test/run-ledger.test.js:752
-  - test/run-ledger.test.js:774
+  - scripts/run-ledger.sh:336
+  - test/run-ledger.test.js:753
+  - test/run-ledger.test.js:775
 source: { run: ledger-claim-race, phase: validation, date: 2026-12-14 }
 status: active
 supersedes: []
-last-verified: 2026-12-14
+last-verified: 2026-12-15
 ---
 # 020 — An exit code is not an atomic claim
 
@@ -35,4 +35,4 @@ The mkdir syscall is atomic, but a `mkdir` binary's exit code is not guaranteed 
 
 ## Evidence
 
-The claim at `scripts/run-ledger.sh:319` uses the noclobber redirect. The concurrent test at `test/run-ledger.test.js:752` failed on ubuntu-26.04 before the fix. The shim test at `test/run-ledger.test.js:774` prints `I1` instead of `I2` when the claim trusts `mkdir`, and passes with the redirect.
+The claim at `scripts/run-ledger.sh:336` uses the noclobber redirect. The concurrent test at `test/run-ledger.test.js:753` failed on ubuntu-26.04 before the fix. The shim test at `test/run-ledger.test.js:775` prints `I1` instead of `I2` when the claim trusts `mkdir`, and passes with the redirect.

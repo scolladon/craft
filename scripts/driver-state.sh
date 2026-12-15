@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Thin wrapper: report how a driven run ended (active | finished | blocked).
+# Thin wrapper: report how a driven run ended (active | finished | blocked | yielded).
 # All arguments are forwarded to the driver-state bin; its exit code is kept.
 set -euo pipefail
 

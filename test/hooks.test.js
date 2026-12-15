@@ -995,6 +995,7 @@ test(
       assert.match(lines[0], /^craft reorient — if you are not the craft orchestrator driving run demo\b/);
       assert.ok(lines.includes(`Ledger: ${bound.ledgerPath}`));
       assert.ok(result.stdout.includes(`node ${repoRoot}/engine/bin/run-state.js ${bound.ledgerPath} --run demo`));
+      assert.match(result.stdout, /^4\. When sessions is not empty and lastSession is not the CLAUDE_CODE_SESSION_ID of this session \(null matches only a session that has no id\), another session holds the run: .* and stop\. /m);
       assert.ok(result.stdout.includes('demo resolve RESOLVE: --profile lean'));
       assert.ok(!lines.some((line) => line.startsWith('other ')));
       assert.ok(result.stdout.includes('Ledger tail (last 3 of 3 lines of run demo):'));

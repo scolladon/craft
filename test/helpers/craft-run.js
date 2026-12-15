@@ -8,16 +8,25 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { UNSIGNED_COMMIT_CONFIG } = require('./commit-signing');
+const { pinnedGitEnv } = require('./tmp-git-repo');
 
 const LEDGER_SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'run-ledger.sh');
 const LEDGER_HEADER = '# craft run record (append-only)';
 const IMPACTS_HEADER = '# craft discovered impacts (append-only)';
 
+const REPO_LOCATING_VARS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY'];
+
+// The ambient config stays, because specs break it on purpose. What would aim git at another
+// repository goes: a git hook sets GIT_DIR, and a fixture must never be written there.
+function envAimedAtFixture() {
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !REPO_LOCATING_VARS.includes(name)));
+}
+
 function git(cwd, args) {
   return execFileSync(
     'git',
     ['-C', cwd, ...UNSIGNED_COMMIT_CONFIG, '-c', 'user.email=craft-run@example.com', '-c', 'user.name=craft-run', ...args],
-    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] },
+    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: envAimedAtFixture() },
   );
 }
 
@@ -51,8 +60,8 @@ function addWorktree(main, dirName = 'repo-demo', branch = 'feat/demo') {
   return worktreePath;
 }
 
-function runLedger(cwd, args, input = '') {
-  const result = spawnSync('bash', [LEDGER_SCRIPT, ...args], { cwd, input, encoding: 'utf8' });
+function runLedger(cwd, args, input = '', env = {}) {
+  const result = spawnSync('bash', [LEDGER_SCRIPT, ...args], { cwd, input, encoding: 'utf8', env: { ...pinnedGitEnv(), ...env } });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

@@ -3,6 +3,16 @@
  */
 
 import { PIPELINE_KEYS } from './manifest-vocabulary.js';
+import { BOUNDARY_MODES } from './boundaries.js';
+
+/**
+ * @param {unknown} value
+ * @param {string[]} errors
+ */
+function validateBoundaries(value, errors) {
+  if (BOUNDARY_MODES.includes(value)) return;
+  errors.push(`pipeline.boundaries must be one of ${BOUNDARY_MODES.join(', ')}: ${JSON.stringify(value)}`);
+}
 
 /**
  * Derive a human-readable label for a pipeline.insert entry.
@@ -105,4 +115,5 @@ export function validatePipelineKeys(pipeline, errors) {
   if (Object.hasOwn(pipeline, 'insert')) {
     validateInsert(pipeline.insert, errors);
   }
+  if (Object.hasOwn(pipeline, 'boundaries')) validateBoundaries(pipeline.boundaries, errors);
 }

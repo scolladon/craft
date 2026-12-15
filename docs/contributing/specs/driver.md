@@ -45,6 +45,7 @@ without `--driver-state` it is dropped with a stderr note, with it silently.
 | `status` | craft, last | one line, see Status grammar |
 | `next.md` | craft | the rationale for the elected next item |
 | `next.prompt` | craft | the ready-to-paste next prompt, every bare `--policy` token stripped |
+| `resume.prompt` | craft | the join prompt of a yielded run, every bare `--policy` token stripped |
 | anything else | the driver | craft never reads or writes it |
 
 ## Status grammar
@@ -54,10 +55,15 @@ finished = "FINISHED " url            url   = ^https?://[\x21-\x7e]+$  (printabl
 blocked  = "BLOCKED " phase ": " reason   phase = ^[a-z][a-z0-9-]*$
 reason   = 1..240 code points; control, format and line-separator characters become spaces,
            whitespace runs collapse to one space, trimmed; a longer reason is truncated, not refused
+yielded  = "YIELDED " run-id " " phase       run-id = ^[a-z0-9][a-z0-9-]*$
 ```
 
 The file is one `\n`-terminated line; split it on the first space. Example:
-`FINISHED https://example.test/org/repo/pull/70`.
+`FINISHED https://example.test/org/repo/pull/70`. A reader treats a verb it does not know as a
+stop of the entry.
+
+`YIELDED` means the run stopped before `<phase>` at a `split` boundary and its ledger stays open.
+The join prompt is in `resume.prompt`.
 
 `FINISHED` means merged: the run writes it only after its own integrate phase merged the PR, and
 an unmerged run writes `BLOCKED integrate: not merged <pr-or-branch>`. A driver that must be sure
@@ -66,7 +72,8 @@ checks the merge with its VCS host on reading `FINISHED`. Stops before the run s
 
 ## Write order and atomicity
 
-`next.md`, then `next.prompt`, then `status`. Each file is written to `<file>.tmp.<pid>` in the
+`next.md`, then `next.prompt`, then `status`. A yielded run writes `resume.prompt`, then
+`status`. Each file is written to `<file>.tmp.<pid>` in the
 state dir and moved into place: `next.*` by rename, `status` by a hard link that fails when the
 target exists, so a `status` that appears between the check and the write is never replaced.
 `status` is the run's last tool call. It is never overwritten: an existing `status` (checked with
@@ -75,32 +82,44 @@ that supports hard links; elsewhere the link fails and the call exits 5 with no 
 Once `status` is linked it is published: a temp that cannot be removed afterwards is a warning
 on stderr and the call still exits 0.
 
+A run's end is its `status` file, never a turn end or an idle session. With `compact`
+boundaries a driven session ends a turn at each boundary with no `status`; the craft plugin
+compacts the session and starts the next turn itself. Keep waiting while no `status` exists.
+A session idle with no `status` whose ledger's last record is `BOUNDARY(<next>): compact` has
+stalled at that boundary: any message sent to it continues the run uncompacted.
+
+To continue a yielded entry, the driver reads the text of `resume.prompt`, then removes `status`
+and `resume.prompt`: one state dir serves one entry. It then starts a new session with that text
+as its prompt, in the same directory as the first one and with the same `CRAFT_DRIVER_STATE`.
+
 ## Exit codes
 
 `scripts/driver-state.sh finished <pr-url> [--election <md> --prompt <prompt>]` and
 `blocked <phase-id> <reason…>`, or `blocked <phase-id> -` to read the reason from stdin (the run
-passes free text this way, through a quoted heredoc, so no shell expands it):
+passes free text this way, through a quoted heredoc, so no shell expands it), and
+`yielded <run-id> <next> --prompt <file>`:
 
 | Exit | Verb | Meaning |
 |---|---|---|
 | 0 | all | written (`active`: driven, directory printed) |
 | 1 | `active` only | not driven |
 | 2 | all | bad env, bad grammar, missing or extra args, unreadable election or prompt file; nothing written |
-| 3 | `finished` | after stripping, the prompt still holds a token that reads as `--policy` (see Strip rule); nothing written |
-| 4 | `finished`, `blocked` | `status` already exists, before or during the call; it is never replaced |
-| 5 | `finished`, `blocked` | a filesystem write failed; a temp file this call created is removed (a pre-existing one is left alone) and `status` is never written after a failure |
+| 3 | `finished`, `yielded` | after stripping, the prompt still holds a token that reads as `--policy` (see Strip rule); nothing written |
+| 4 | `finished`, `blocked`, `yielded` | `status` already exists, before or during the call; it is never replaced |
+| 5 | `finished`, `blocked`, `yielded` | a filesystem write failed; a temp file this call created is removed (a pre-existing one is left alone) and `status` is never written after a failure |
 
 ## Strip rule
 
-Before `next.prompt` is written, every bare whitespace-delimited `--policy <value>` (the value
+Before `next.prompt` or `resume.prompt` is written, every bare whitespace-delimited `--policy <value>` (the value
 is the next token on the same line holding `=`) and every `--policy=…` token is removed.
-Pre-approval never travels through an election.
+Pre-approval never travels through an election or a join.
 
 A token the strip keeps but a reader could still take for the flag — invisible characters inside
 it, Unicode dashes, non-ASCII homoglyphs, another case, punctuation or markdown emphasis glued to
 it (`(--policy`, `--policy:`, `**--policy**`) — is
 not removed but reported. Detection fails closed: any non-ASCII letter may stand in for the
-letter at its place, so `--` followed by any six non-ASCII letters (`--привет`) is reported too. Either way the call exits 3 and the run writes the status without an election.
+letter at its place, so `--` followed by any six non-ASCII letters (`--привет`) is reported too. Either way the call exits 3 and writes nothing. On `finished` the run then writes
+the status without an election.
 
 Quoted or backticked mentions are kept. Residual risk: an orchestrator could still read a quoted
 mention as a flag, so the driver's own outward guard stays the real boundary.

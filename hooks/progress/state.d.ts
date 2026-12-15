@@ -15,6 +15,8 @@ export type ProgressView = {
   next: string | null
   background: { phase: string; pid: number }[]
   warnings: string[]
+  boundary: { next: string; mode: 'compact' | 'split' } | null
+  lastSession: string | null
 }
 
 export type Envelope = { transcriptPath: string; cwd: string }
@@ -34,6 +36,8 @@ export type ProgressState = {
   gate: LedgerGate | null
   view: ProgressView | null
   attention: string
+  crossing: string | null
+  entrypoint: string | null
 }
 
 declare module 'claude-code' {

@@ -6,6 +6,7 @@ import { parsePipeline } from './descriptor.js';
 import { resolvePipeline } from './resolve.js';
 import { applyCliOverlay } from './cli-overlay.js';
 import { parseManifestContent } from './frontmatter.js';
+import { applyBoundaries, resolveBoundaryMode } from './boundaries.js';
 import { validatePhases, RESERVED_HARNESS_KEYS, validateManifest } from './manifest.js';
 import { mergePolicyScopes, normalizePolicyBlock, POLICY_ACTIONS, VERDICTS, containUserPolicyPath } from './policy.js';
 
@@ -111,13 +112,14 @@ function parsePolicyToken(token, io) {
  *
  * @param {string[]} argv
  * @param {{ stderr: { write(s: string): void } }} io
- * @returns {{ pipelinePath: string|null, manifestPath: string|null, profile: string|undefined, skip: string[]|undefined, harness: Array<{phase: string, knob: string, value: unknown}>|undefined, perInvocationPolicy: Record<string,string>|undefined }|null}
+ * @returns {{ pipelinePath: string|null, manifestPath: string|null, profile: string|undefined, skip: string[]|undefined, boundaries: string|undefined, harness: Array<{phase: string, knob: string, value: unknown}>|undefined, perInvocationPolicy: Record<string,string>|undefined }|null}
  */
 function parseArgs(argv, io) {
   let pipelinePath = null;
   let manifestPath = null;
   let profile;
   let skip;
+  let boundaries;
   let harness;
   let perInvocationPolicy;
 
@@ -136,6 +138,11 @@ function parseArgs(argv, io) {
       const value = takeValue(i, arg);
       if (value === null) return null;
       profile = value;
+      i++;
+    } else if (arg === '--boundaries') {
+      const value = takeValue(i, arg);
+      if (value === null) return null;
+      boundaries = value;
       i++;
     } else if (arg === '--skip') {
       const value = takeValue(i, arg);
@@ -188,7 +195,7 @@ function parseArgs(argv, io) {
     }
   }
 
-  return { pipelinePath, manifestPath, profile, skip, harness, perInvocationPolicy };
+  return { pipelinePath, manifestPath, profile, skip, boundaries, harness, perInvocationPolicy };
 }
 
 const USER_POLICY_ROOT = join(homedir(), '.claude');
@@ -247,10 +254,10 @@ export function main(argv, io, deps = {}) {
   const parsed = parseArgs(argv, io);
   if (parsed === null) return 2;
 
-  const { pipelinePath, manifestPath, profile, skip, harness, perInvocationPolicy } = parsed;
+  const { pipelinePath, manifestPath, profile, skip, boundaries, harness, perInvocationPolicy } = parsed;
 
   if (!pipelinePath) {
-    io.stderr.write('Usage: pipeline-resolve <pipeline.yml> [manifest.yml] [--profile <name>] [--skip <csv>] [--harness <phase>.<knob>=<value>]…\n');
+    io.stderr.write('Usage: pipeline-resolve <pipeline.yml> [manifest.yml] [--profile <name>] [--skip <csv>] [--harness <phase>.<knob>=<value>]… [--boundaries <continue|compact|split>]\n');
     return 2;
   }
 
@@ -270,6 +277,12 @@ export function main(argv, io, deps = {}) {
       io.stderr.write(`pipeline-resolve: failed to parse manifest: ${err.message}\n`);
       return 2;
     }
+  }
+
+  const boundaryMode = resolveBoundaryMode(boundaries, manifest?.pipeline?.boundaries);
+  if (boundaryMode.error) {
+    io.stderr.write(`pipeline-resolve: ${boundaryMode.error}\n`);
+    return 2;
   }
 
   const effectiveManifest = applyCliOverlay(manifest ?? {}, { profile, skip, harness });
@@ -330,6 +343,6 @@ export function main(argv, io, deps = {}) {
     return 2;
   }
 
-  io.stdout.write(JSON.stringify({ ...resolution, policy: effectivePolicy }, null, 2) + '\n');
+  io.stdout.write(JSON.stringify({ ...applyBoundaries(resolution, boundaryMode.mode), policy: effectivePolicy }, null, 2) + '\n');
   return 0;
 }

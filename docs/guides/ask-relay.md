@@ -176,6 +176,7 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 | The daemon is down when the session asks | The hook prints nothing and the session prompt appears. |
 | The daemon stops while a hook waits | The socket closes, the hook prints nothing, the session prompt appears. The post stays open in Slack. |
 | The hook is killed at 86400 s | The session raises a permission request for the question. It is not relayed. The daemon marks the post expired after 120 s. |
+| A session joined with `/craft:run --join <run-id>` | It prints the run-key through `run-ledger.sh cross` before it asks anything, so its first relayed question already names the run. |
 | Two sessions on one lane | Both work. Typed replies are refused while both have an open question. Buttons work. |
 | Two driven sessions on one lane | Each gets its own settings file, named by its state dir. A later launch never changes the state dir an earlier session resumes with. |
 | `CRAFT_DRIVER_STATE` exported in the launching shell | Dropped, with the note on stderr. The session runs undriven. Pass `--driver-state` to drive it. |

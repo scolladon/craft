@@ -32,6 +32,8 @@ const REVIEW = 'review';
  * @property {string[]} inFlight
  * @property {string | null} next
  * @property {{ phase: string, pid: number }[]} background
+ * @property {{ next: string, mode: 'compact'|'split' } | null} boundary
+ * @property {string | null} lastSession
  * @property {string[]} warnings
  */
 
@@ -158,6 +160,8 @@ export function projectProgress(lines, runId) {
     inFlight: state.inFlight.map((entry) => entry.phase),
     next: state.next,
     background: runningBackground(state),
+    boundary: state.pendingBoundary,
+    lastSession: state.lastSession,
     warnings: [...warnings, ...state.warnings],
   };
 }

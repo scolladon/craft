@@ -23,6 +23,8 @@ const view = (
   next,
   background: [],
   warnings: [],
+  boundary: null,
+  lastSession: null,
 })
 
 const done = (count: number) =>

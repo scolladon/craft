@@ -6,12 +6,13 @@
  */
 
 /** @type {ReadonlyArray<string>} */
-export const STATUS_VERBS = Object.freeze(['FINISHED', 'BLOCKED']);
+export const STATUS_VERBS = Object.freeze(['FINISHED', 'BLOCKED', 'YIELDED']);
 
 export const MAX_REASON_CHARS = 240;
 
 const URL_RE = /^https?:\/\/[\x21-\x7e]+$/;
 const PHASE_ID_RE = /^[a-z][a-z0-9-]*$/;
+const RUN_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const POLICY_FLAG = '--policy';
 const POLICY_FLAG_INLINE_PREFIX = '--policy=';
 const WHITESPACE_RUN = /\s+/g;
@@ -31,6 +32,21 @@ const LOOKALIKE_FLAG = /^-+[p?][o?][l?][i?][c?][y?](?:=|$)/;
 const SEPARATOR_SPLIT = /(\s+)/;
 const LINE_BREAK = /[\n\r]/;
 const FLAG_VALUE_MARK = '=';
+
+/**
+ * @param {string} runId
+ * @param {string} next
+ * @returns {{ line: string } | { error: string }}
+ */
+export function yieldedLine(runId, next) {
+  if (!RUN_ID_RE.test(runId)) {
+    return { error: `invalid run id: ${JSON.stringify(runId)}` };
+  }
+  if (!PHASE_ID_RE.test(next)) {
+    return { error: `invalid phase id: ${JSON.stringify(next)}` };
+  }
+  return { line: `${STATUS_VERBS[2]} ${runId} ${next}` };
+}
 
 /**
  * @param {string} prUrl

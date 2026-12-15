@@ -249,6 +249,156 @@ test('Given election and prompt, when finished, then files publish in order with
   });
 });
 
+const JOIN_PROMPT = '/craft:run --join demo --policy integrate=always\n';
+
+function joinPrompt(dir, text = JOIN_PROMPT) {
+  const prompt = join(dir, 'join.prompt');
+  writeFileSync(prompt, text);
+  return prompt;
+}
+
+test('Given a prompt carrying a policy, when yielded, then resume.prompt is written before status with the policy stripped', () => {
+  const sut = main;
+  withDir((dir) => {
+    const state = stateDir(dir);
+    const prompt = joinPrompt(dir);
+    const snapshots = [];
+    const fs = {
+      ...realFs,
+      renameSync: (from, to) => {
+        realFs.renameSync(from, to);
+        snapshots.push(readdirSync(state).sort());
+      },
+      linkSync: (from, to) => {
+        realFs.linkSync(from, to);
+        snapshots.push(readdirSync(state).filter((n) => !n.includes('.tmp.')).sort());
+      },
+    };
+
+    const result = run(sut, ['yielded', 'demo', 'implementation', '--prompt', prompt], { env: envOf(state), fs });
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(snapshots, [['resume.prompt'], ['resume.prompt', 'status']]);
+    assert.equal(readFileSync(join(state, 'resume.prompt'), 'utf8'), '/craft:run --join demo\n');
+    assert.equal(readFileSync(join(state, 'status'), 'utf8'), 'YIELDED demo implementation\n');
+    assert.deepEqual(noTmp(state), []);
+  });
+});
+
+test('Given no --prompt, when yielded, then it exits 2 and writes nothing', () => {
+  const sut = main;
+  withDir((dir) => {
+    const state = stateDir(dir);
+
+    const result = run(sut, ['yielded', 'demo', 'implementation'], { env: envOf(state) });
+
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /yielded takes <run-id> <next> --prompt <file>/);
+    assert.deepEqual(readdirSync(state), []);
+  });
+});
+
+const MISSHAPEN_YIELDED = [
+  ['a misspelled prompt flag', (prompt) => ['yielded', 'demo', 'implementation', '--promt', prompt]],
+  ['a prompt flag without a file', () => ['yielded', 'demo', 'implementation', '--prompt']],
+  ['an extra trailing argument', (prompt) => ['yielded', 'demo', 'implementation', '--prompt', prompt, 'extra']],
+];
+
+for (const [title, argsOf] of MISSHAPEN_YIELDED) {
+  test(`Given ${title}, when yielded, then it exits 2 with the usage and writes nothing`, () => {
+    const sut = main;
+    withDir((dir) => {
+      const state = stateDir(dir);
+      const prompt = joinPrompt(dir);
+
+      const result = run(sut, argsOf(prompt), { env: envOf(state) });
+
+      assert.equal(result.code, 2);
+      assert.match(result.stderr, /yielded takes <run-id> <next> --prompt <file>/);
+      assert.deepEqual(readdirSync(state), []);
+    });
+  });
+}
+
+test('Given a lookalike policy flag, when yielded, then it exits 3 and writes nothing', () => {
+  const sut = main;
+  withDir((dir) => {
+    const state = stateDir(dir);
+    const prompt = joinPrompt(dir, '/craft:run --join demo **--policy** integrate=always\n');
+
+    const result = run(sut, ['yielded', 'demo', 'implementation', '--prompt', prompt], { env: envOf(state) });
+
+    assert.equal(result.code, 3);
+    assert.match(result.stderr, /prompt carries policy flags/);
+    assert.deepEqual(readdirSync(state), []);
+  });
+});
+
+test('Given an existing status, when yielded, then it exits 4 and the status bytes are unchanged', () => {
+  const sut = main;
+  withDir((dir) => {
+    const state = stateDir(dir);
+    const prompt = joinPrompt(dir);
+    writeFileSync(join(state, 'status'), 'BLOCKED a: b\n');
+
+    const result = run(sut, ['yielded', 'demo', 'implementation', '--prompt', prompt], { env: envOf(state) });
+
+    assert.equal(result.code, 4);
+    assert.equal(readFileSync(join(state, 'status'), 'utf8'), 'BLOCKED a: b\n');
+    assert.deepEqual(readdirSync(state), ['status']);
+  });
+});
+
+test('Given a rename failing on resume.prompt, when yielded, then it exits 5 with no temp and no status', () => {
+  const sut = main;
+  withDir((dir) => {
+    const state = stateDir(dir);
+    const prompt = joinPrompt(dir);
+    const fs = {
+      ...realFs,
+      renameSync: (from, to) => {
+        if (to.endsWith('resume.prompt')) {
+          throw new Error('disk gone');
+        }
+        realFs.renameSync(from, to);
+      },
+    };
+
+    const result = run(sut, ['yielded', 'demo', 'implementation', '--prompt', prompt], { env: envOf(state), fs });
+
+    assert.equal(result.code, 5);
+    assert.match(result.stderr, /^driver-state: cannot write resume\.prompt: disk gone/);
+    assert.deepEqual(readdirSync(state), []);
+  });
+});
+
+test('Given a bad run id, when yielded, then it exits 2 and writes nothing', () => {
+  const sut = main;
+  withDir((dir) => {
+    const state = stateDir(dir);
+    const prompt = joinPrompt(dir);
+
+    const result = run(sut, ['yielded', 'Demo', 'implementation', '--prompt', prompt], { env: envOf(state) });
+
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /invalid run id/);
+    assert.deepEqual(readdirSync(state), []);
+  });
+});
+
+test('Given an unreadable prompt file, when yielded, then it exits 2 and writes nothing', () => {
+  const sut = main;
+  withDir((dir) => {
+    const state = stateDir(dir);
+
+    const result = run(sut, ['yielded', 'demo', 'implementation', '--prompt', join(dir, 'absent')], { env: envOf(state) });
+
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /cannot read input: /);
+    assert.deepEqual(readdirSync(state), []);
+  });
+});
+
 test('Given only --election, when finished, then it exits 2 and writes nothing', () => {
   const sut = main;
   withDir((dir) => {

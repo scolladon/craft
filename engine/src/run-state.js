@@ -28,6 +28,9 @@ const PART_RE = /^PART\((\d+)\): ([0-9a-f]{7,40}) size=(\S+) outcome=(pass|block
 const FINDINGS_RE = new RegExp(`^FINDINGS\\((${TOKEN_ID})\\): c(\\d+) (\\S+) n=(\\d+)$`);
 const HARNESS_BG_RE = new RegExp(`^HARNESS-BG\\((${PHASE_ID}):(${TOKEN_ID})\\): pid=(\\d+) out=(\\S+) spec=(\\S+)$`);
 const GATE_RE = new RegExp(`^GATE\\((${PHASE_ID})\\): (green|red)$`);
+const BOUNDARY_RE = new RegExp(`^BOUNDARY\\((${PHASE_ID})\\): (compact|split)$`);
+const SESSION_RE = /^SESSION: ([0-9a-f][0-9a-f-]{7,63})$/;
+const SESSION_PREFIX = 'SESSION:';
 export const NO_OP_RELEASE_RE = new RegExp(`^NO-OP\\((${PHASE_ID})\\):`);
 
 /**
@@ -251,7 +254,44 @@ const PREFIX_CHECKS = [
   { name: 'AWAITING(propose)', prefix: 'AWAITING(', regex: AWAITING_RE },
   { name: 'PHASE-START', prefix: 'PHASE-START(', regex: PHASE_START_RE },
   { name: 'PHASE-DONE', prefix: 'PHASE-DONE(', regex: PHASE_DONE_RE },
+  { name: 'BOUNDARY', prefix: 'BOUNDARY(', regex: BOUNDARY_RE },
+  { name: 'SESSION', prefix: SESSION_PREFIX, regex: SESSION_RE },
 ];
+
+/**
+ * The boundary the run is waiting at: only a last record of this run can be one.
+ * @param {{ record: string }[]} records
+ * @returns {{ next: string, mode: 'compact'|'split' } | null}
+ */
+function pendingBoundary(records) {
+  // equivalent mutant (fallback string): BOUNDARY_RE needs the BOUNDARY( prefix, so any other fallback → same null
+  const match = BOUNDARY_RE.exec(records.at(-1)?.record ?? '');
+  return match ? { next: match[1], mode: match[2] } : null;
+}
+
+/**
+ * Session id of every SESSION record, in ledger order; null for a malformed one.
+ * @param {{ record: string }[]} records
+ * @returns {(string | null)[]}
+ */
+function sessionIds(records) {
+  return records
+    .filter(({ record }) => record.startsWith(SESSION_PREFIX))
+    .map(({ record }) => SESSION_RE.exec(record)?.[1] ?? null);
+}
+
+/**
+ * @param {{ record: string }[]} records
+ * @returns {{ pendingBoundary: object|null, sessions: string[], lastSession: string|null }}
+ */
+function boundaryFields(records) {
+  const ids = sessionIds(records);
+  return {
+    pendingBoundary: pendingBoundary(records),
+    sessions: ids.filter((id) => id !== null),
+    lastSession: ids.at(-1) ?? null,
+  };
+}
 
 /**
  * @param {{ record: string }[]} records
@@ -315,6 +355,7 @@ function buildState(records, runId, effectiveIds, ledgerAwaiting, warnings) {
     next,
     awaitingHarnesses,
     ...foldCollections(records, warnings),
+    ...boundaryFields(records),
     warnings,
   };
 }

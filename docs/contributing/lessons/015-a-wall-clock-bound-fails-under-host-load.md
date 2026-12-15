@@ -7,7 +7,7 @@ kind: trap
 trigger: a gate goes red on a timing assertion while the machine is busy with other work
 evidence:
   - engine/test/guards/helpers/timed.js:8
-  - engine/test/manifest.test.js:3974
+  - engine/test/manifest.test.js:3999
   - engine/test/findings.test.js:809
 source: { run: ask-relay-v1, phase: implementation, date: 2026-12-10 }
 status: active
@@ -34,6 +34,6 @@ A test that asserts elapsed time measures the machine as well as the code. A rat
 
 ## Evidence
 
-`engine/test/manifest.test.js:3974` is a ratio check on wall time. Run it while a mutation run occupies every core: it fails. Run it alone: it passes. The guard tests failed the same way on a 3000 ms bound; `engine/test/guards/helpers/timed.js:8` now holds that bound against process CPU time, which a loaded host does not stretch.
+`engine/test/manifest.test.js:3999` is a ratio check on wall time. Run it while a mutation run occupies every core: it fails. Run it alone: it passes. The guard tests failed the same way on a 3000 ms bound; `engine/test/guards/helpers/timed.js:8` now holds that bound against process CPU time, which a loaded host does not stretch.
 
 `engine/test/findings.test.js:809` is a second ratio check. It failed once in a full gate at a load of 7 under `nice -n 19` (ratio 24 against a limit of 20, on samples under one millisecond) and passed 3 of 3 alone, with no source change.
