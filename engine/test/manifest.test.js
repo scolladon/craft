@@ -2559,6 +2559,29 @@ test('Given a manifest carrying an adr key, when validateManifest runs, then it 
   assert.ok(result.errors.includes('unknown top-level key: adr'), result.errors.join('; '));
 });
 
+test('Given a manifest with relay: slack, when validateManifest runs, then it is ok with no error', () => {
+  const sut = validateManifest;
+
+  const result = sut({ relay: 'slack' }, { fileExists: ALWAYS_EXISTS });
+
+  assert.deepEqual(result, { ok: true, errors: [] });
+});
+
+for (const [label, value, expected] of [
+  ['zulip', 'zulip', 'unknown relay: zulip (expected slack)'],
+  ['null', null, 'relay must be the string slack'],
+  ['a list', ['slack'], 'relay must be the string slack'],
+  ['a mapping', { adapter: 'slack', channel: 'x' }, 'relay must be the string slack'],
+]) {
+  test(`Given relay ${label}, when validateManifest runs, then the only error is the relay problem`, () => {
+    const sut = validateManifest;
+
+    const result = sut({ relay: value }, { fileExists: ALWAYS_EXISTS });
+
+    assert.deepEqual(result.errors, [expected]);
+  });
+}
+
 test('Given intention { source: file, covers: ["", 1] } when validateManifest runs, then error contains "intention.covers must be a list of non-empty strings"', () => {
   const sut = validateManifest;
 
