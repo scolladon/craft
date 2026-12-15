@@ -13,9 +13,10 @@ import {
   WORKING,
 } from './bind'
 import type { Host, Patch } from './bind'
+import { entrypointOf, mayCompact, needsEntrypoint, withAck } from './boundary'
 import type { ProgressState, ProgressView } from './state'
 
-const SHAPE = 'progress-3'
+const SHAPE = 'progress-4'
 const BASH_TOOL = 'Bash'
 const ASK_TOOL = 'AskUserQuestion'
 const EMPTY: ProgressState = {
@@ -26,6 +27,8 @@ const EMPTY: ProgressState = {
   gate: null,
   view: null,
   attention: '',
+  crossing: null,
+  entrypoint: null,
 }
 
 const progress = atom({ plugin: 'craft', key: 'progress' } as const, EMPTY, {
@@ -126,6 +129,24 @@ function onBash($: Ctx, e: MainLoopEnvelope & { agent_id?: string }) {
   return e.agent_id === undefined ? onMainLoop($, e) : refreshBound($)
 }
 
+async function acked<T extends { additionalContext?: string[] }>(
+  $: Ctx,
+  result: T,
+): Promise<T> {
+  let acknowledged = result
+  await failOpen($, 'boundary', async () => {
+    const before = await read($, progress)
+    if (needsEntrypoint(before)) {
+      await commit($, { entrypoint: await entrypointOf($, before) })
+    }
+    const state = await read($, progress)
+    const next = mayCompact(state)
+    if (next === null || state.view === null) return
+    acknowledged = withAck(result, state.view.run, next)
+  })
+  return acknowledged
+}
+
 export const register: Register = on => {
   on('classic.SessionStart', async ($, e, next) => {
     await failOpen($, 'classic.SessionStart', () => onMainLoop($, e))
@@ -133,10 +154,11 @@ export const register: Register = on => {
   })
 
   on('classic.PostToolUse', async ($, e, next) => {
-    if (e.tool_name === BASH_TOOL) {
-      await failOpen($, 'classic.PostToolUse', () => onBash($, e))
-    }
-    return next(e)
+    if (e.tool_name !== BASH_TOOL) return next(e)
+    await failOpen($, 'classic.PostToolUse', () => onBash($, e))
+    const result = await next(e)
+    if (e.agent_id !== undefined) return result
+    return acked($, result)
   })
 
   on('turn.start', async ($, e, next) => {
