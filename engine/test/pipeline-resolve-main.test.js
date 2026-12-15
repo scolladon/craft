@@ -1292,6 +1292,76 @@ test('Given user file with two unknown verdicts in policy, when main runs, then 
 // NoCoverage pipeline-resolve-main.js:231:82 and 278:98 BooleanLiteral ()=>false:
 //   Same as above — fileExists is never called, so ()=>false ≡ ()=>true here.
 
+test('Given --boundaries compact and no manifest, when main runs, then the mode, the three slots and one record line are output', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+
+  const result = sut(['--boundaries', 'compact', pipelinePath], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  const output = JSON.parse(io.stdout.joined());
+  assert.equal(output.boundaries.mode, 'compact');
+  assert.deepEqual(output.boundaries.before, ['implementation', 'review', 'validation']);
+  assert.deepEqual(output.record.filter(line => line.startsWith('BOUNDARIES:')), ['BOUNDARIES: compact before=implementation,review,validation']);
+});
+
+test('Given no --boundaries flag and no manifest value, when main runs, then the mode is continue and no BOUNDARIES record is output', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+
+  const result = sut([pipelinePath], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  const output = JSON.parse(io.stdout.joined());
+  assert.equal(output.boundaries.mode, 'continue');
+  assert.equal(output.record.some(line => line.startsWith('BOUNDARIES:')), false);
+});
+
+test('Given manifest pipeline.boundaries split and no flag, when main runs, then the mode is split', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+  const manifestPath = writeTmp('split.md', '---\npipeline:\n  boundaries: split\n---\nbody\n');
+
+  const result = sut([pipelinePath, manifestPath], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.equal(JSON.parse(io.stdout.joined()).boundaries.mode, 'split');
+});
+
+test('Given manifest pipeline.boundaries split and --boundaries compact, when main runs, then the flag wins', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+  const manifestPath = writeTmp('split-flag.md', '---\npipeline:\n  boundaries: split\n---\nbody\n');
+
+  const result = sut(['--boundaries', 'compact', pipelinePath, manifestPath], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.equal(JSON.parse(io.stdout.joined()).boundaries.mode, 'compact');
+});
+
+test('Given --boundaries fast, when main runs, then it returns 2 with the mode error and no stdout', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+
+  const result = sut(['--boundaries', 'fast', pipelinePath], io);
+
+  assert.equal(result, 2);
+  assert.equal(io.stderr.joined(), 'pipeline-resolve: boundaries must be one of continue, compact, split: "fast"\n');
+  assert.equal(io.stdout.joined(), '');
+});
+
+test('Given manifest pipeline.boundaries fast and a valid --boundaries flag, when main runs, then it returns 2', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+  const manifestPath = writeTmp('fast.md', '---\npipeline:\n  boundaries: fast\n---\nbody\n');
+
+  const result = sut(['--boundaries', 'compact', pipelinePath, manifestPath], io);
+
+  assert.equal(result, 2);
+  assert.equal(io.stderr.joined(), 'pipeline-resolve: boundaries must be one of continue, compact, split: "fast"\n');
+  assert.equal(io.stdout.joined(), '');
+});
+
 test('Given the same manifest with and without relay: slack, when main runs, then both resolutions are identical', () => {
   const sut = main;
   const withRelay = makeCaptureIo();

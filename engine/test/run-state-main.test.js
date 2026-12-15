@@ -57,6 +57,9 @@ const EXPECTED_MID_REVIEW_STATE = {
   parts: [{ n: 1, sha: 'abc1234', size: 'pure-module', outcome: 'pass' }],
   findings: [{ dimension: 'code', cycle: 1, path: '/tmp/craft-review.fixture/code.c1.json', count: 3 }],
   background: [],
+  pendingBoundary: null,
+  sessions: [],
+  lastSession: null,
   warnings: [],
 };
 const EXPECTED_MID_REVIEW_STDOUT = `${JSON.stringify(EXPECTED_MID_REVIEW_STATE, null, 2)}\n`;

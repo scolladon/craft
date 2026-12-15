@@ -18,6 +18,30 @@ function readFixture(name) {
   return readFileSync(join(HERE, 'fixtures', 'run-ledger', name), 'utf8').split('\n');
 }
 
+test('Given a ledger ending on a compact boundary with one SESSION line, when projectProgress runs, then boundary and lastSession are set', () => {
+  const sut = projectProgress;
+  const lines = [
+    'demo resolve EFFECTIVE: workspace,design',
+    'demo resolve SESSION: a1b2c3d4e5f6',
+    'demo design BOUNDARY(design): compact',
+  ];
+
+  const result = sut(lines, RUN_ID);
+
+  assert.deepEqual(result.boundary, { next: 'design', mode: 'compact' });
+  assert.equal(result.lastSession, 'a1b2c3d4e5f6');
+});
+
+test('Given a ledger with no boundary and no SESSION line, when projectProgress runs, then boundary and lastSession are null', () => {
+  const sut = projectProgress;
+  const lines = readFixture('with-effective.md');
+
+  const result = sut(lines, RUN_ID);
+
+  assert.equal(result.boundary, null);
+  assert.equal(result.lastSession, null);
+});
+
 test('Given with-effective.md, when projectProgress runs for demo, then items follow the EFFECTIVE order with statuses from the ledger', () => {
   const sut = projectProgress;
   const lines = readFixture('with-effective.md');
