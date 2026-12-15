@@ -100,13 +100,14 @@ const taskOf = ({ spawn, projectDir, payload, owner }) => {
 const requestFor = ({ spawn, env, payload, common }) => {
   const project = projectOf(common);
   if (!CHANNEL_NAME.test(project)) return { reason: 'project name cannot name a Slack channel' };
-  const owner = basename(env.CLAUDE_JOB_DIR ?? '').toLowerCase();
+  const owner = basename(env.CLAUDE_JOB_DIR).toLowerCase();
   if (!OWNER_ID.test(owner)) return { reason: 'unreadable job id' };
   const located = taskOf({ spawn, projectDir: env.CLAUDE_PROJECT_DIR, payload, owner });
   if (located.reason) return located;
   return { request: { op: 'register', repo: repoKeyOf(common), project, task: located.task, owner } };
 };
 
+// The caller has checked that env.CLAUDE_JOB_DIR is set: that is what makes the session a background one.
 export const discoverRegistration = async ({ env, payload, run, readOptIn }) => {
   const projectDir = env.CLAUDE_PROJECT_DIR;
   if (!projectDir) return SILENT;

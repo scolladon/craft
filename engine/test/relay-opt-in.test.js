@@ -87,6 +87,7 @@ function randomValues(count) {
 describe('relayOptInOf', () => {
   for (const [label, manifest] of [
     ['null', null],
+    ['undefined', undefined],
     ['a string', 'We use craft.'],
     ['a list', ['relay']],
     ['a mapping without relay', { Note: 'x' }],

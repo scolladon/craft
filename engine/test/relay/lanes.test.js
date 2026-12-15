@@ -103,6 +103,8 @@ describe('registerProblem', () => {
     ['null', null, 'request must be an object'],
     ['another op', { ...REQUEST, op: 'ask' }, 'only register is accepted'],
     ['a short repo', { ...REQUEST, repo: 'abc' }, 'repo must be 16 hex digits'],
+    ['a repo with a leading character', { ...REQUEST, repo: 'x0123456789abcdef' }, 'repo must be 16 hex digits'],
+    ['a repo with a trailing character', { ...REQUEST, repo: '0123456789abcdefx' }, 'repo must be 16 hex digits'],
     ['an uppercase repo', { ...REQUEST, repo: 'ABCDEF0123456789' }, 'repo must be 16 hex digits'],
     ['a project with a space', { ...REQUEST, project: 'a b' }, 'project cannot name a Slack channel'],
     ['a list as project', { ...REQUEST, project: ['tsgit'] }, 'project cannot name a Slack channel'],

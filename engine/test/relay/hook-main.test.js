@@ -572,6 +572,31 @@ describe('runPluginHook', () => {
     assert.equal(sut.stderr.out, FALLBACK('unparseable stdin'));
   });
 
+  it('Given a control reply whose lane is a list holding a valid lane, When it runs, Then the lane is refused', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: true, lane: [LANE] }));
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('reply without a valid lane'));
+  });
+
+  it('Given stdin holding the JSON value null, When it runs, Then stderr is the unparseable stdin line', async () => {
+    // Arrange
+    const sut = hook('null', env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('unparseable stdin'));
+  });
+
   it('Given a project that is not inside a git work tree, When it runs, Then nothing is printed and nothing connects', async () => {
     // Arrange
     const run = optedInRun({ revParse: { status: 128, stdout: '' } });

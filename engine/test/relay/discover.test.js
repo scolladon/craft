@@ -241,6 +241,19 @@ describe('discoverRegistration', () => {
     });
   }
 
+  it('Given rev-parse that exits 1 after printing a repository, When discovered, Then it is silent and the manifest is never looked up', async () => {
+    // Arrange
+    const fixture = realCommon();
+    const overrides = { 'rev-parse': { status: 1, stdout: `${fixture.common}\nfalse\n` } };
+
+    // Act
+    const { result, calls } = await discover({ overrides, ...fixture });
+
+    // Assert
+    assert.deepEqual(result, { silent: true });
+    assert.equal(calls.length, 1);
+  });
+
   it('Given a common dir that does not exist, When discovered, Then it is silent', async () => {
     // Arrange
     const root = join(tmp(), 'tsgit');
@@ -269,6 +282,8 @@ describe('discoverRegistration', () => {
     ['a tree entry', { status: 0, stdout: `${SHA} tree 4\n` }, NOT_A_FILE],
     ['an oversized blob', { status: 0, stdout: `${SHA} blob 65537\n` }, OVER],
     ['garbage output', { status: 0, stdout: 'garbage\n' }, { reason: 'manifest lookup failed (exit 0)' }],
+    ['batch-check exit 1 with a blob line', { status: 1, stdout: `${SHA} blob 20\n` }, { reason: 'manifest lookup failed (exit 1)' }],
+    ['a blob line led by a newline', { status: 0, stdout: `\n${SHA} blob 20` }, { reason: 'manifest lookup failed (exit 0)' }],
   ];
   for (const [label, response, expected] of lookupRows) {
     it(`Given ${label}, When discovered, Then the reason is ${expected.reason}`, async () => {
@@ -417,6 +432,28 @@ describe('discoverRegistration', () => {
   it('Given a located run, When discovered, Then the task is its first word', async () => {
     // Arrange
     const overrides = { locate: { status: 0, stdout: 'relay-mention /x/ledger.jsonl\n' } };
+
+    // Act
+    const { result } = await discover({ overrides });
+
+    // Assert
+    assert.equal(result.request.task, 'relay-mention');
+  });
+
+  it('Given a located run with no ledger path, When discovered, Then the task is the bare run id', async () => {
+    // Arrange
+    const overrides = { locate: { status: 0, stdout: 'relay-mention\n' } };
+
+    // Act
+    const { result } = await discover({ overrides });
+
+    // Assert
+    assert.equal(result.request.task, 'relay-mention');
+  });
+
+  it('Given a located run led by a space, When discovered, Then the task is still the run id', async () => {
+    // Arrange
+    const overrides = { locate: { status: 0, stdout: ' relay-mention /x/ledger.jsonl\n' } };
 
     // Act
     const { result } = await discover({ overrides });

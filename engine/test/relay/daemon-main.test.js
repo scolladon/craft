@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, it } from 'node:test';
 import { laneIdOf } from '../../src/relay/lanes.js';
 import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
-import { MAX_REQUEST_BYTES, handle, requestProblem } from '../../src/relay/connection.js';
+import { MAX_REQUEST_BYTES, handle, handleRegister, requestProblem } from '../../src/relay/connection.js';
 import { MAX_SOCKET_PATH_BYTES, main, socketPathProblem } from '../../src/relay/daemon-main.js';
 
 const question = { question: 'Which?', options: [{ label: 'a' }] };
@@ -776,6 +776,18 @@ describe('handle', () => {
     assert.deepEqual(lines, ['socket-error lane=a error=reset by peer']);
   });
 
+  it('Given a control connection that errors, When the error is emitted, Then it is logged as the control connection', () => {
+    // Arrange
+    const { lines, context } = contextWith({});
+    const socket = fakeSocket();
+    const sut = handleRegister(context);
+    sut(socket);
+    // Act
+    socket.emit('error', new Error('reset by peer'));
+    // Assert
+    assert.deepEqual(lines, ['socket-error control error=reset by peer']);
+  });
+
   it('Given a waiter whose socket was destroyed before its answer, When the answer is delivered, Then it is logged undelivered and nothing is written', async () => {
     // Arrange
     const socket = fakeSocket();
@@ -891,6 +903,19 @@ describe('main start-up side effects', () => {
     // Assert
     assert.equal(result.code, 1);
     assert.match(stderr, /^relay: refused to start: lane a: .+\n$/);
+  });
+
+  it('Given a control socket that cannot listen, When the daemon starts, Then it refuses naming the control socket', async () => {
+    // Arrange
+    const layout = env.layout();
+    mkdirSync(join(layout.sockDir, '_register.sock', 'inner'), { recursive: true });
+    const fake = fakeAdapter();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(cannedArgs(layout), { createAdapter: fake.create });
+    // Assert
+    assert.equal(result.code, 1);
+    assert.match(stderr, /^relay: refused to start: control: .+\n$/);
   });
 
   it('Given a heartbeat flag of 7 seconds, When the daemon starts, Then the heartbeat interval is 7000 ms', async () => {

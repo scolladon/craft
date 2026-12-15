@@ -31,6 +31,7 @@ describe('slug', () => {
     ['two CJK characters', '', '日本'],
     ['_x', 'x'],
     ['a.', 'a-'],
+    ['a  b', 'a-b'],
   ];
   for (const [label, expected, raw] of rows) {
     it(`Given ${label}, When slugged, Then it is ${expected === '' ? 'empty' : expected}`, () => {
@@ -72,6 +73,7 @@ describe('projectOf', () => {
   const rows = [
     ['/x/tsgit/.git', 'tsgit'],
     ['/x/tsgit.git', 'tsgit'],
+    ['/x/my.github', 'my-github'],
     ['/x/My.App/.git', 'my-app'],
   ];
   for (const [commonDir, expected] of rows) {

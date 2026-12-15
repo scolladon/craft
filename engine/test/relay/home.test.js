@@ -18,6 +18,7 @@ describe('REGISTERED_LANE', () => {
   for (const refused of [
     'p_0123456789abcde',
     'p_0123456789abcdef0',
+    'xp_0123456789abcdef',
     'p_0123456789ABCDEF',
     '../x',
     'p_0123456789abcdef/x',

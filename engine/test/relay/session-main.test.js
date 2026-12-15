@@ -257,6 +257,24 @@ describe('relay-session', () => {
       assert.deepEqual(readdirSync(join(home, 'sessions')), ['a.settings.json']);
     });
 
+    it('Given a permissive umask, When the settings are written, Then the file is still mode 0600', async () => {
+      // Arrange
+      const sut = main;
+      const previousMask = process.umask(0o022);
+
+      // Act
+      let result;
+      try {
+        result = await sut(['a'], io, { hookPath: HOOK });
+      } finally {
+        process.umask(previousMask);
+      }
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(statSync(settingsFile()).mode & 0o777, 0o600);
+    });
+
     it('Given a pre-existing wider settings file, When rewritten, Then it ends mode 0600', async () => {
       // Arrange
       const sut = main;

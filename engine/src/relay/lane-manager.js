@@ -12,14 +12,15 @@ export const createLaneManager = ({ relay, adapter, log, sockDir, laneCap, liste
   const slots = new Map();
   const retiring = new Map();
 
+  // Every lane the registry holds has its slot: both are set, and both are dropped, in one synchronous step.
   const isBusy = (id) => {
     const slot = slots.get(id);
-    return slot === undefined || !slot.listening || slot.context.sockets.size > 0 || !relay.isIdle(id);
+    return !slot.listening || slot.context.sockets.size > 0 || !relay.isIdle(id);
   };
   const registry = createLaneRegistry({ cap: laneCap, isBusy });
 
+  // The lane was picked idle in this same synchronous step, so no client is connected to it.
   const tearDown = async (id, slot) => {
-    for (const socket of slot.context.sockets) socket.destroy();
     await closeServer(await slot.ready);
     rmSync(laneSocketPath(sockDir, id), { force: true });
     await adapter.forget?.(id);
@@ -31,6 +32,7 @@ export const createLaneManager = ({ relay, adapter, log, sockDir, laneCap, liste
     slots.delete(id);
     const done = tearDown(id, slot)
       .catch((error) => log(`evict-failed lane=${id} error=${error.message}`))
+      // equivalent mutant (delete removed): only memory differs. A finished teardown kept here is a settled promise, and waiting on it changes no outcome.
       .finally(() => retiring.delete(id));
     retiring.set(id, done);
     return done;
@@ -54,6 +56,7 @@ export const createLaneManager = ({ relay, adapter, log, sockDir, laneCap, liste
 
   const forgetFailed = (id, slot, error) => {
     if (slots.get(id) === slot) {
+      // equivalent mutant (slots.delete removed): only memory differs. The registry forgets the lane too, so the stale slot is never looked up.
       slots.delete(id);
       registry.remove(id);
     }

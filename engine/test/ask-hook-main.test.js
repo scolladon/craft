@@ -163,6 +163,20 @@ describe('runAskHook', () => {
     });
   }
 
+  it('Given an opted-in manifest and the default parser, When the ask hook runs, Then it reaches the relay instead of failing on the manifest', async () => {
+    // Arrange
+    const stderr = capture();
+    const stdout = capture();
+    const sut = runAskHook;
+
+    // Act
+    await sut({ stdin: askPayload, env: env(), stdout, stderr, connect, run: stubRun(), home: '/unused-home' });
+
+    // Assert
+    assert.equal(stdout.out, '');
+    assert.equal(stderr.out, 'relay-hook: relay not running (ENOENT); falling back to the session prompt\n');
+  });
+
   it('Given a found manifest and a parser that cannot load, When the ask hook runs, Then it falls back and says why', async () => {
     // Arrange
     const stderr = capture();
