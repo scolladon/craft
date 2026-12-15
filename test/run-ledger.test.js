@@ -16,6 +16,7 @@ const {
   writeTranscript,
   bindRun,
 } = require('./helpers/craft-run');
+const { pinnedGitEnv } = require('./helpers/tmp-git-repo');
 
 const RUN_KEY_PATTERN = /^demo@\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const PAST_STAMP = '2026-01-01T00:00:00Z';
@@ -151,7 +152,7 @@ test('Given demo already open with records, when the open-and-append chain of a 
     runLedger(main, ['append', 'demo', 'resolve'], 'RESOLVE: none\n');
     const before = fs.readFileSync(ledgerOf(main), 'utf8');
     const chain = '"$LEDGER" open demo && "$LEDGER" append demo resolve <<\'EOF\'\nRESOLVE: --skip review\nEOF\n';
-    const sut = (cwd) => spawnSync('bash', ['-c', chain], { cwd, env: { ...process.env, LEDGER: LEDGER_SCRIPT }, encoding: 'utf8' });
+    const sut = (cwd) => spawnSync('bash', ['-c', chain], { cwd, env: { ...pinnedGitEnv(), LEDGER: LEDGER_SCRIPT }, encoding: 'utf8' });
 
     const result = sut(main);
 
@@ -436,7 +437,7 @@ test('Given a date earlier on PATH that prints a fixed future time, when append 
       cwd: run.main,
       input,
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${shimDir}${path.delimiter}${process.env.PATH}` },
+      env: { ...pinnedGitEnv(), PATH: `${shimDir}${path.delimiter}${process.env.PATH}` },
     });
     const before = utcNowSeconds();
 
@@ -660,7 +661,7 @@ const CLAIM_TIMEOUT_MS = 10000;
 // would orphan it, so the whole process group goes on timeout.
 function deferWithDeadline(cwd, entry, deadlineMs) {
   return new Promise((resolve) => {
-    const child = spawn('bash', [LEDGER_SCRIPT, 'defer', 'demo', 'review'], { cwd, detached: true });
+    const child = spawn('bash', [LEDGER_SCRIPT, 'defer', 'demo', 'review'], { cwd, detached: true, env: pinnedGitEnv() });
     let stderr = '';
     child.stderr.on('data', (chunk) => {
       stderr += chunk;
@@ -736,7 +737,7 @@ test('Given an open run whose ledger was removed, when defer runs, then it exits
 
 function deferAsync(cwd, entry) {
   return new Promise((resolve) => {
-    const child = spawn('bash', [LEDGER_SCRIPT, 'defer', 'demo', 'review'], { cwd });
+    const child = spawn('bash', [LEDGER_SCRIPT, 'defer', 'demo', 'review'], { cwd, env: pinnedGitEnv() });
     let stdout = '';
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
@@ -781,7 +782,7 @@ test('Given I1 claimed but not yet stored and a mkdir on PATH that exits 0 on an
       cwd: run.main,
       input,
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${shimDir}${path.delimiter}${process.env.PATH}` },
+      env: { ...pinnedGitEnv(), PATH: `${shimDir}${path.delimiter}${process.env.PATH}` },
     });
 
     const result = sut(SECOND_ENTRY);
@@ -1101,7 +1102,7 @@ test('Given the repository reached through a symlinked parent, when a run opens 
     try {
       fs.symlinkSync(parent, link);
       const viaLink = path.join(link, 'repo');
-      const logicalEnv = { ...process.env, PWD: viaLink };
+      const logicalEnv = { ...pinnedGitEnv(), PWD: viaLink };
       const openResult = spawnSync('bash', [LEDGER_SCRIPT, 'open', 'demo'], { cwd: viaLink, env: logicalEnv, encoding: 'utf8' });
       const transcriptPath = writeTranscript(parent, [openResult.stdout]);
       const sut = (args) => spawnSync('bash', [LEDGER_SCRIPT, ...args], { cwd: viaLink, env: logicalEnv, encoding: 'utf8' });

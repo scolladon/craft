@@ -55,4 +55,4 @@ function createTmpGitRepo(relativeFilePaths) {
   return { root, env, cleanup };
 }
 
-module.exports = { createTmpGitRepo };
+module.exports = { createTmpGitRepo, pinnedGitEnv };
