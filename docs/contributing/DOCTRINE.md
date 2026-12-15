@@ -116,3 +116,9 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Rule:** Place it at the estimated break-even plus a margin and record the estimate's inputs in the ruling; do not derive it from a round multiple of another number.
 - **Evidence:** R-771
 - **Counter-cases:** none
+
+## D-20 — A new default waits for one real run on its path
+- **Trigger:** A new behaviour is ready, but no real run has exercised its path end to end.
+- **Rule:** Ship it opt-in, and flip the default after one real run passes.
+- **Evidence:** R-767
+- **Counter-cases:** none
