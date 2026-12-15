@@ -253,7 +253,7 @@ test('Given compact rejects 40 times while the session waits on the person, when
   expect(sut.state.submitted).toEqual([prompt('demo', 'implementation', 'not compacted: compaction failed')])
 })
 
-test('Given the ledger is crossed while compact is retrying, when the next try starts, then no prompt is submitted', async ($, on) => {
+test('Given the ledger is crossed while compact is retrying, when the next try starts, then no prompt is submitted and no rejection is logged', async ($, on) => {
   const ledger = ledgerOf(PENDING)
   const sut = rig(on, ledger, { compactAbsent: true })
   await $.classic.PostToolUse(bash() as never)
