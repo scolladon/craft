@@ -49,7 +49,7 @@ export const DEPRECATED_AGENT_NAMES = Object.freeze(new Set([
 ]));
 
 /** Sub-keys accepted under the `pipeline` key. */
-export const PIPELINE_KEYS = Object.freeze(new Set(['profile', 'skip', 'insert', 'reorder']));
+export const PIPELINE_KEYS = Object.freeze(new Set(['profile', 'skip', 'insert', 'reorder', 'boundaries']));
 
 /** Valid source identifiers for the `backlog` key. */
 export const BACKLOG_SOURCES = Object.freeze(new Set(['file', 'custom']));

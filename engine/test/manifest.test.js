@@ -363,6 +363,31 @@ test('Given pipeline.reorder: [] in manifest (empty list), when validateManifest
   assert.deepEqual(result, { ok: true, errors: [] });
 });
 
+// ─── pipeline.boundaries validation ──────────────────────────────────────────
+
+for (const mode of ['continue', 'compact', 'split']) {
+  test(`Given pipeline.boundaries set to ${mode}, when validateManifest runs, then it returns ok`, () => {
+    const sut = validateManifest;
+
+    const result = sut({ pipeline: { boundaries: mode } }, { fileExists: ALWAYS_EXISTS });
+
+    assert.deepEqual(result, { ok: true, errors: [] });
+  });
+}
+
+for (const value of ['fast', ['compact']]) {
+  test(`Given pipeline.boundaries set to ${JSON.stringify(value)}, when validateManifest runs, then one error names pipeline.boundaries`, () => {
+    const sut = validateManifest;
+
+    const result = sut({ pipeline: { boundaries: value } }, { fileExists: ALWAYS_EXISTS });
+
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors, [
+      `pipeline.boundaries must be one of continue, compact, split: ${JSON.stringify(value)}`,
+    ]);
+  });
+}
+
 // ─── retrieval and execution (shape-only) ────────────────────────────────────
 
 test('Given a manifest with retrieval as empty object, when validateManifest runs, then it returns ok', () => {
