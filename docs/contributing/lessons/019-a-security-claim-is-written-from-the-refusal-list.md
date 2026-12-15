@@ -6,13 +6,13 @@ phases: [design, planning, implementation, review]
 kind: trap
 trigger: writing a sentence that says what a launcher or guard never lets a caller do
 evidence:
-  - scripts/relay.sh:145-160
-  - docs/guides/ask-relay.md:125-126
-  - engine/test/relay/relay-sh.test.js:446
+  - scripts/relay.sh:144-158
+  - docs/guides/ask-relay.md:169-170
+  - engine/test/relay/relay-sh.test.js:460
 source: { run: relay-driven-session, phase: review, date: 2026-12-11 }
 status: active
 supersedes: []
-last-verified: 2026-12-13
+last-verified: 2026-12-15
 ---
 # 019 — A security claim is written from the refusal list, not from the intent
 
@@ -33,4 +33,4 @@ A sentence with "never", "only" or "cannot" about a boundary is a claim about ev
 
 ## Evidence
 
-`scripts/relay.sh:145-160` is `refuse_settings_flags`: three flag families and nothing else. `docs/guides/ask-relay.md:125-126` is the corrected wording, which names the settings file and says the other arguments pass through. `engine/test/relay/relay-sh.test.js:446` is the row whose stub records the caller's extra arguments after the launcher's own.
+`scripts/relay.sh:144-158` is `refuse_settings_flags`: three flag families and nothing else. `docs/guides/ask-relay.md:169-170` is the corrected wording, which names the settings file and says the other arguments pass through. `engine/test/relay/relay-sh.test.js:460` is the row whose stub records the caller's extra arguments after the launcher's own.

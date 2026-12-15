@@ -12,7 +12,7 @@ evidence:
 source: { run: relay-driven-session, phase: implementation, date: 2026-12-11 }
 status: active
 supersedes: []
-last-verified: 2026-12-13
+last-verified: 2026-12-15
 ---
 # 018 — A new ruling needs the README rulings count bumped
 

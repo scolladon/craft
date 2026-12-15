@@ -98,3 +98,15 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Rule:** Drop it and say so in one stderr line; neither drop it silently nor refuse the call.
 - **Evidence:** R-755
 - **Counter-cases:** none
+
+## D-17 — The craft manifest holds consumer settings
+- **Trigger:** A new setting of a consumer repository could live in its own file or as a key of the craft manifest.
+- **Rule:** Put it in `.claude/workflow.md`, and reuse craft's manifest parser rather than add a file.
+- **Evidence:** R-757
+- **Counter-cases:** none
+
+## D-18 — The repository says yes, the machine owner says where and who
+- **Trigger:** A committed file of a repository could steer something that leaves the machine, such as a channel, a recipient or a credential.
+- **Rule:** The repository may only turn the feature on; destinations and recipients come from the machine owner's private config.
+- **Evidence:** R-761, R-760
+- **Counter-cases:** none

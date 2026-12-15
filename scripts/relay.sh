@@ -9,6 +9,7 @@ ENGINE_DIR="${SCRIPTS_DIR}/../engine"
 RELAY_HOME="${CRAFT_RELAY_HOME:-$HOME/.config/craft-relay}"
 LANES="$RELAY_HOME/lanes"
 SOCK_DIR="$RELAY_HOME/sock"
+CONTROL_SOCKET="_register.sock"
 STATE_DIR="$RELAY_HOME/state"
 PID_FILE="$STATE_DIR/daemon.pid"
 OUT_FILE="$STATE_DIR/daemon.out"
@@ -46,6 +47,8 @@ lane_ids() {
 
 sockets_ready() {
   local id
+  [ -S "$SOCK_DIR/$CONTROL_SOCKET" ] || return 1
+  [ -f "$LANES" ] || return 0
   while read -r id; do
     [ -S "$SOCK_DIR/$id.sock" ] || return 1
   done < <(lane_ids)
@@ -72,10 +75,6 @@ fail_start() {
 
 cmd_start() {
   local config_args=() running
-  if [ ! -f "$LANES" ]; then
-    echo "relay: no lane table at $LANES" >&2
-    exit 1
-  fi
   running="$(recorded_pid)"
   if is_relay_pid "$running"; then
     echo "relay: already running (pid $running)" >&2

@@ -549,3 +549,73 @@ describe('relay daemon restart', () => {
       assert.deepEqual(result.answers, { 'Pick?': 'A' });
     }));
 });
+
+const REGISTER_FIELDS = { op: 'register', repo: '0123456789abcdef', project: 'tsgit', task: 'relay-mention', owner: '1f2e3d4c' };
+const REGISTERED_ID = 'p_de307eba1d86a66f';
+const BARE_ENV = { PATH: process.env.PATH };
+
+const startBareDaemon = async (dir, extraArgs = []) => {
+  const daemon = spawn(process.execPath, [
+    DAEMON, '--adapter', 'canned', '--lanes', join(dir, 'missing'),
+    '--sock-dir', join(dir, 'sock'), '--state', join(dir, 'state'), ...extraArgs,
+  ], { env: BARE_ENV });
+  try {
+    await untilExists(join(dir, 'sock', '_register.sock'));
+  } catch (error) {
+    daemon.kill('SIGKILL');
+    throw error;
+  }
+  return daemon;
+};
+
+describe('relay daemon registered lanes', () => {
+  it('Given no lanes file and the canned adapter, When a lane registers and asks, Then the answer comes back', async () => {
+    // Arrange
+    const dir = mkdtempSync('/tmp/r-');
+    const daemon = await startBareDaemon(dir, ['--canned-delay-s', '0']);
+    try {
+      const registered = await sendAndAwait(join(dir, 'sock', '_register.sock'), REGISTER_FIELDS);
+      const sut = sendAndAwait;
+
+      // Act
+      const result = await sut(join(dir, 'sock', `${registered.lane}.sock`), sameAsk);
+
+      // Assert
+      assert.deepEqual(registered, { ok: true, lane: REGISTERED_ID });
+      assert.equal(result.ok, true);
+    } finally {
+      daemon.kill('SIGKILL');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('Given an open ask on a registered lane, When a second lane registers, Then the first ask is still open', async () => {
+    // Arrange
+    const dir = mkdtempSync('/tmp/r-');
+    const daemon = await startBareDaemon(dir, ['--canned-delay-s', '30']);
+    const control = join(dir, 'sock', '_register.sock');
+    try {
+      const first = await sendAndAwait(control, REGISTER_FIELDS);
+      const held = connect(join(dir, 'sock', `${first.lane}.sock`));
+      const heard = [];
+      let closed = false;
+      held.on('data', (chunk) => heard.push(String(chunk)));
+      held.on('close', () => { closed = true; });
+      held.write(`${JSON.stringify(sameAsk)}\n`);
+      await untilLogged(dir, / post key=sid:same-action /);
+
+      // Act
+      const second = await sendAndAwait(control, { ...REGISTER_FIELDS, task: 'other-task' });
+      await wait(100);
+
+      // Assert
+      assert.equal(second.ok, true);
+      assert.deepEqual(heard, []);
+      assert.equal(closed, false);
+      held.destroy();
+    } finally {
+      daemon.kill('SIGKILL');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

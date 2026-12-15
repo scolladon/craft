@@ -1291,3 +1291,16 @@ test('Given user file with two unknown verdicts in policy, when main runs, then 
 //
 // NoCoverage pipeline-resolve-main.js:231:82 and 278:98 BooleanLiteral ()=>false:
 //   Same as above — fileExists is never called, so ()=>false ≡ ()=>true here.
+
+test('Given the same manifest with and without relay: slack, when main runs, then both resolutions are identical', () => {
+  const sut = main;
+  const withRelay = makeCaptureIo();
+  const without = makeCaptureIo();
+
+  const withCode = sut([pipelinePath, writeTmp('with-relay.md', '---\nrelay: slack\n---\n# W\n')], withRelay);
+  const withoutCode = sut([pipelinePath, writeTmp('without-relay.md', '---\n---\n# W\n')], without);
+
+  assert.equal(withCode, 0);
+  assert.equal(withoutCode, 0);
+  assert.equal(withRelay.stdout.joined(), without.stdout.joined());
+});

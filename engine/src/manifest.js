@@ -28,6 +28,7 @@ import {
   HYGIENE_GATES,
 } from './manifest-vocabulary.js';
 import { validateHarness } from './manifest-harness.js';
+import { relayProblem, RELAY_KEY } from './relay-opt-in.js';
 import { validatePipelineKeys } from './manifest-pipeline-edits.js';
 
 /** A plain tool name: an identifier, no MCP dunder-server-tool shape. */
@@ -363,6 +364,16 @@ function validateHygiene(hygiene, errors) {
   }
 }
 
+/**
+ * Validate the `relay` opt-in value.
+ * @param {unknown} value
+ * @param {string[]} errors
+ */
+function validateRelay(value, errors) {
+  const problem = relayProblem(value);
+  if (problem !== null) errors.push(problem);
+}
+
 const LESSONS_MAX_INJECTED = 'max_injected';
 
 /**
@@ -606,6 +617,9 @@ export function validateManifest(manifest, opts) {
         break;
       case 'lessons':
         validateLessons(value, errors);
+        break;
+      case RELAY_KEY:
+        validateRelay(value, errors);
         break;
       case 'extends':
         validateExtends(value, fileExists, errors);

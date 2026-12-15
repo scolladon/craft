@@ -4,13 +4,17 @@ import { askBody } from '../../../src/relay/answer-mapping.js';
 import { EXPIRED_NOTICE, REPLY_GRAMMAR } from '../../../src/relay/core.js';
 import {
   escapeMrkdwn,
+  HERE_MENTION,
+  mentionOf,
   parseSlackEnvelope,
   renderSlackAsk,
   renderSlackRoot,
   renderSlackSettled,
+  titleOf,
 } from '../../../src/relay/adapters/slack-wire.js';
 
 const LANE = { id: 'a', project: 'craft', task: 'task one' };
+const TITLE = 'craft · task one';
 const BOT = 'U-BOT';
 
 const questionPayload = (questions) => ({
@@ -33,7 +37,7 @@ describe('slack render', () => {
     const ask = askOf(questionPayload([question('Pick one?', ['Alpha', 'Beta'])]));
 
     // Act
-    const result = JSON.stringify(sut(LANE, ask));
+    const result = JSON.stringify(sut(LANE, ask, HERE_MENTION));
 
     // Assert
     for (const wanted of ['Pick one?', 'Alpha', 'Beta', 'craft', 'task one']) assert.ok(result.includes(wanted), wanted);
@@ -46,7 +50,7 @@ describe('slack render', () => {
     const ask = askOf(questionPayload([question('Hey <!channel> & co', ['A'])]));
 
     // Act
-    const result = JSON.stringify(sut(LANE, ask));
+    const result = JSON.stringify(sut(LANE, ask, HERE_MENTION));
 
     // Assert
     assert.ok(result.includes('&lt;!channel&gt; &amp; co'));
@@ -68,7 +72,7 @@ describe('slack render', () => {
     const ask = askOf(questionPayload([question(SESSION_TEXT, [SESSION_TEXT, 'B'], true)]));
 
     // Act
-    const result = mrkdwnObjects(sut(LANE, ask));
+    const result = mrkdwnObjects(sut(LANE, ask, HERE_MENTION));
 
     // Assert
     assert.equal(result.filter((object) => object.text.includes('@here')).length, 2);
@@ -81,7 +85,7 @@ describe('slack render', () => {
     const ask = askOf(questionPayload([question(SESSION_TEXT, ['A'])]));
 
     // Act
-    const result = mrkdwnObjects(sut(LANE, ask, { answered: [{ value: SESSION_TEXT, authorName: '<@U-1>' }] }));
+    const result = mrkdwnObjects(sut(TITLE, ask, { answered: [{ value: SESSION_TEXT, authorName: '<@U-1>' }] }));
 
     // Assert
     assert.equal(result.length, 2);
@@ -95,7 +99,7 @@ describe('slack render', () => {
     const ask = askOf(questionPayload([question('Q?', ['A', long])]));
 
     // Act
-    const result = sut(LANE, ask);
+    const result = sut(LANE, ask, HERE_MENTION);
 
     // Assert
     const actions = result.blocks.find((block) => block.type === 'actions');
@@ -103,7 +107,7 @@ describe('slack render', () => {
     assert.deepEqual(actions.elements.map((element) => element.action_id), ['q0.opt0', 'q0.opt1']);
     assert.equal(actions.elements[1].value, long);
     assert.equal(actions.elements[1].text.text.length, 75);
-    assert.equal(result.text, 'craft · task one: Q?');
+    assert.equal(result.text, '<!here> craft · task one: Q?');
   });
 
   it('Given a multi-select question, When rendered, Then it holds checkboxes and a Submit button', () => {
@@ -112,7 +116,7 @@ describe('slack render', () => {
     const ask = askOf(questionPayload([question('Q?', ['A', 'B'], true)]));
 
     // Act
-    const result = sut(LANE, ask);
+    const result = sut(LANE, ask, HERE_MENTION);
 
     // Assert
     const actions = result.blocks.find((block) => block.type === 'actions');
@@ -127,8 +131,8 @@ describe('slack render', () => {
     const many = askOf(questionPayload([question('Q1?', ['A']), question('Q2?', ['B'])]));
 
     // Act
-    const single = JSON.stringify(sut(LANE, one));
-    const multiple = JSON.stringify(sut(LANE, many));
+    const single = JSON.stringify(sut(LANE, one, HERE_MENTION));
+    const multiple = JSON.stringify(sut(LANE, many, HERE_MENTION));
 
     // Assert
     assert.ok(single.includes('reply in thread for free text'));
@@ -154,8 +158,8 @@ describe('slack render', () => {
     const winner = { value: ['A', 'B'], authorName: '<@U-OWNER>' };
 
     // Act
-    const answered = sut(LANE, ask, { answered: [winner] });
-    const expired = sut(LANE, ask, { expired: true });
+    const answered = sut(TITLE, ask, { answered: [winner] });
+    const expired = sut(TITLE, ask, { expired: true });
 
     // Assert
     assert.ok(JSON.stringify(answered).includes('answered by <@U-OWNER>: A, B'));
@@ -288,12 +292,13 @@ describe('slack render shapes', () => {
     const ask = askOf(questionPayload([question('Q?', ['A'])]));
 
     // Act
-    const result = sut(LANE, ask);
+    const result = sut(LANE, ask, HERE_MENTION);
 
     // Assert
     assert.deepEqual(result, {
-      text: 'craft · task one: Q?',
+      text: '<!here> craft · task one: Q?',
       blocks: [
+        { type: 'section', text: mrkdwn('<!here>') },
         { type: 'section', text: mrkdwn('Q?') },
         {
           type: 'actions',
@@ -311,10 +316,10 @@ describe('slack render shapes', () => {
     const ask = askOf(questionPayload([question('Q?', ['A'], true)]));
 
     // Act
-    const result = sut(LANE, ask);
+    const result = sut(LANE, ask, HERE_MENTION);
 
     // Assert
-    assert.deepEqual(result.blocks[1], {
+    assert.deepEqual(result.blocks[2], {
       type: 'actions',
       block_id: 'q0',
       elements: [
@@ -332,7 +337,7 @@ describe('slack render shapes', () => {
     const second = { value: 'B', authorName: '<@U-2>' };
 
     // Act
-    const result = sut(LANE, ask, { answered: [first, null, second] });
+    const result = sut(TITLE, ask, { answered: [first, null, second] });
 
     // Assert
     assert.deepEqual(result, {
@@ -440,5 +445,114 @@ describe('parseSlackEnvelope without actions', () => {
 
     // Assert
     assert.deepEqual(result, { kind: 'ack-only', envelopeId: 'env-1' });
+  });
+});
+
+describe('slack mentions', () => {
+  const ALPHABET = ['<', '>', '&', '@', '!', '#', '|', 'a', 'b', 'Z', ' '];
+  const seeded = (seed) => () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const textOf = (random) => Array.from({ length: 1 + Math.floor(random() * 12) }, () => ALPHABET[Math.floor(random() * ALPHABET.length)]).join('');
+  // plain_text (button labels) is never parsed by Slack for mentions: a value is an action payload, never rendered: only text Slack may parse is checked.
+  const parsedTexts = (node) => {
+    if (typeof node === 'string') return [node];
+    if (node === null || typeof node !== 'object') return [];
+    if (node.type === 'plain_text' || node.type === 'button') return [];
+    return Object.entries(node).filter(([key]) => key !== 'value').flatMap(([, child]) => parsedTexts(child));
+  };
+  const LIVE_MARKER = /<[@!#]/;
+
+  it('Given an allow-list and no or the here mention, When the mention is built, Then it is the here mention', () => {
+    // Arrange
+    const sut = mentionOf;
+    const allowList = ['U01', 'W02'];
+
+    // Act
+    const result = [sut({ allowList }), sut({ allowList, mention: 'here' })];
+
+    // Assert
+    assert.deepEqual(result, ['<!here>', '<!here>']);
+  });
+
+  it('Given mention answerers and a repeated member, When the mention is built, Then each member appears once', () => {
+    // Arrange
+    const sut = mentionOf;
+
+    // Act
+    const result = sut({ allowList: ['U01', 'W02', 'U01'], mention: 'answerers' });
+
+    // Assert
+    assert.equal(result, '<@U01> <@W02>');
+  });
+
+  it('Given a three-question ask, When rendered with a mention, Then one mention block leads the post and the text starts with the mention', () => {
+    // Arrange
+    const sut = renderSlackAsk;
+    const ask = askOf(questionPayload([question('A?', ['x']), question('B?', ['y']), question('C?', ['z'])]));
+
+    // Act
+    const result = sut(LANE, ask, '<@U01>');
+
+    // Assert
+    assert.deepEqual(result.blocks[0], { type: 'section', text: { type: 'mrkdwn', text: '<@U01>', verbatim: true } });
+    assert.equal(JSON.stringify(result.blocks).split('<@U01>').length - 1, 1);
+    assert.ok(result.text.startsWith('<@U01> craft · task one: A?'));
+  });
+
+  it('Given the root, the settled render and the expiry, When rendered, Then none holds <!here> or a member mention other than answered by', () => {
+    // Arrange
+    const ask = askOf(questionPayload([question('Q?', ['A'])]));
+
+    // Act
+    const result = JSON.stringify([
+      renderSlackRoot(LANE),
+      renderSlackSettled(TITLE, ask, { answered: [{ value: 'A', authorName: '<@U-1>' }] }),
+      renderSlackSettled(TITLE, ask, { expired: true }),
+    ]);
+
+    // Assert
+    assert.equal(result.includes('<!here>'), false);
+    assert.deepEqual([...new Set(result.match(/<@[^>]*>/g))], ['<@U-1>']);
+  });
+
+  it('Given a lane whose project and task hold <!channel> and <@U1>, When root, ask and settled are rendered, Then those markers appear only escaped', () => {
+    // Arrange
+    const lane = { id: 'a', project: '<!channel>', task: '<@U1>' };
+    const ask = askOf(questionPayload([question('Q?', ['A'])]));
+
+    // Act
+    const root = renderSlackRoot(lane).text;
+    const posted = renderSlackAsk(lane, ask, HERE_MENTION).text;
+    const settled = renderSlackSettled(titleOf(lane), ask, { expired: true }).text;
+
+    // Assert
+    assert.equal(root, '&lt;!channel&gt; · &lt;@U1&gt;');
+    assert.equal(posted, '<!here> &lt;!channel&gt; · &lt;@U1&gt;: Q?');
+    assert.equal(settled.startsWith('&lt;!channel&gt; · &lt;@U1&gt;: '), true);
+  });
+
+  it('Given 300 seeded random questions, labels, projects and tasks, When rendered, Then no string outside the mention holds <@, <! or <#', () => {
+    // Arrange
+    const random = seeded(7);
+    const offenders = [];
+
+    // Act
+    for (let round = 0; round < 300; round++) {
+      const lane = { id: 'a', project: textOf(random), task: textOf(random) };
+      const ask = askOf(questionPayload([question(textOf(random), [textOf(random)], round % 2 === 0)]));
+      const posted = renderSlackAsk(lane, ask, HERE_MENTION);
+      const outside = [
+        ...parsedTexts(renderSlackRoot(lane)),
+        ...parsedTexts(posted.blocks.slice(1)),
+        posted.text.slice(HERE_MENTION.length),
+        ...parsedTexts(renderSlackSettled(titleOf(lane), ask, { expired: true })),
+      ];
+      offenders.push(...outside.filter((text) => LIVE_MARKER.test(text)));
+    }
+
+    // Assert
+    assert.deepEqual(offenders, []);
   });
 });

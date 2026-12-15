@@ -4,7 +4,7 @@
 
 import { createSubscribers } from './routing.js';
 import { createChannels, createOnce, slackFailure } from './slack-channels.js';
-import { isoOfTs, parseSlackEnvelope, renderSlackAsk, renderSlackRoot, renderSlackSettled } from './slack-wire.js';
+import { isoOfTs, mentionOf, parseSlackEnvelope, renderSlackAsk, renderSlackRoot, renderSlackSettled, titleOf } from './slack-wire.js';
 
 const DEFAULT_API_BASE = 'https://slack.com/api';
 const DEFAULT_RECONNECT_MS = 5000;
@@ -24,6 +24,7 @@ export const createSlackAdapter = ({
   now = Date.now,
 }) => {
   const threads = createOnce();
+  const mention = mentionOf(config);
   let botId;
   let socket;
   let stopped = false;
@@ -170,11 +171,11 @@ export const createSlackAdapter = ({
     },
     settle: async (postRef, outcome) => {
       subscribers.settle((each) => each.ts === postRef.ts);
-      const lane = lanes.get(postRef.laneId);
-      const { text, blocks } = renderSlackSettled(lane, { kind: postRef.kind, body: postRef.body }, outcome);
+      const { text, blocks } = renderSlackSettled(postRef.title, { kind: postRef.kind, body: postRef.body }, outcome);
       await call('chat.update', { channel: postRef.channel, ts: postRef.ts, text, blocks: JSON.stringify(blocks) });
     },
     notice,
+    forget: (laneId) => threads.forget(laneId),
     candidates: async function* (postRef, since) {
       const subscriber = subscribers.add(postRef, Number(postRef.ts));
       try {
@@ -189,9 +190,9 @@ export const createSlackAdapter = ({
     },
     post: async (lane, ask) => {
       const { channel, rootTs } = await threadOf(lane);
-      const { text, blocks } = renderSlackAsk(lane, ask);
+      const { text, blocks } = renderSlackAsk(lane, ask, mention);
       const { ts } = await call('chat.postMessage', { channel, thread_ts: rootTs, text, blocks: JSON.stringify(blocks) });
-      return { laneId: lane.id, channel, rootTs, ts, at: isoOfTs(ts), kind: ask.kind, body: ask.body };
+      return { laneId: lane.id, channel, rootTs, ts, at: isoOfTs(ts), kind: ask.kind, body: ask.body, title: titleOf(lane) };
     },
   };
 };

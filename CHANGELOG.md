@@ -14,8 +14,12 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - A doctrine file (`docs/DOCTRINE.md`, or `paths.doctrine`) that the decisions phase reads and grows from your rulings, and a `doctrine-lint` check that every doctrine citation points at a live ruling.
 - An ask relay (`scripts/relay.sh`) that puts a background Claude Code session's `AskUserQuestion` calls to a person in Slack and returns the answer to the session; see `docs/guides/ask-relay.md`.
 - `scripts/relay.sh session <lane> --driver-state <dir>` launches a relayed session that is also driven: the dir reaches the session through the launcher's settings file, and an exported `CRAFT_DRIVER_STATE` is never passed on, with a note on stderr when no `--driver-state` is given; see `docs/guides/ask-relay.md`.
+- `relay: slack` in a repository's committed `.claude/workflow.md` routes a background session's questions through the running relay, with no lane row and no restart. Each repository gets its own channel, and `mention` in `config.json` picks `<!here>` or the allow-listed members for each post; see `docs/guides/ask-relay.md`.
 
 ### Changed
+- `relay.sh start` no longer needs a `lanes` file.
+- The Slack `allowList` now accepts member ids only.
+- Each question post mentions `<!here>` by default.
 - The decisions phase escalates only on a conflict with a ruling or doctrine entry, an irreversible or outward-facing choice, or an uncovered trade-off; the rest are adopted and listed in the PR body with their basis.
 
 ## [2.1.0] - 2026-10-30

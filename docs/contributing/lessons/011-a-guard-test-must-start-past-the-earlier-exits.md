@@ -4,6 +4,8 @@ subjects:
   - hooks/progress/progress.test.tsx
   - hooks/progress/register.tsx
   - hooks/progress/status-line.test.tsx
+  - engine/src/relay/discover.js
+  - engine/test/relay/discover.test.js
 phases: [implementation, review]
 kind: trap
 trigger: a test pins a guard that sits behind earlier early-return exits
@@ -13,10 +15,12 @@ evidence:
   - hooks/progress/progress.test.tsx:250
   - hooks/progress/register.tsx:62
   - hooks/progress/status-line.test.tsx:142
+  - engine/test/relay/discover.test.js:213
+  - engine/src/relay/discover.js:59
 source: { run: run-visibility-task-list, phase: review, date: 2026-10-27 }
 status: active
 supersedes: []
-last-verified: 2026-10-30
+last-verified: 2026-12-15
 ---
 # 011 — A guard test must start past the earlier exits
 
@@ -51,3 +55,9 @@ A later run repeated the trap in a pure renderer test: a "no cycle number once r
 put review out of flight, so the cycle lookup never ran and a mutant reading the last child
 survived. The replacement at `hooks/progress/status-line.test.tsx:142` keeps review in flight with
 every cycle completed, and the mutant now fails it.
+
+A third time, in a hook that looks up a git directory: the row for "inside the git directory"
+answered with a path that did not exist, so the later `realpath` failed and gave the same silent
+outcome. Deleting the guard at `engine/src/relay/discover.js:59` left 43 of 43 tests green. The row at
+`engine/test/relay/discover.test.js:213` uses a directory that exists and counts the calls made, and
+it now fails without the guard.

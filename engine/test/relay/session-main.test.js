@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_HOOK_PATH, HOOK_TIMEOUT_S, buildSettings, hookPathProblem, main, relayHomeOf } from '../../src/relay/session-main.js';
+import { DEFAULT_HOOK_PATH, HOOK_TIMEOUT_S, buildSettings, hookPathProblem, main } from '../../src/relay/session-main.js';
 
 const BIN = fileURLToPath(new URL('../../bin/relay-session.js', import.meta.url));
 const HOOK = '/opt/craft/relay-hook.js';
@@ -47,42 +47,6 @@ describe('relay-session', () => {
     assert.equal(io.stdout.text, '');
     assert.equal(existsSync(join(home, 'sessions')) && existsSync(settingsFile()), false);
   };
-
-  describe('relayHomeOf', () => {
-    it('Given CRAFT_RELAY_HOME unset, When the relay home is resolved, Then it is .config/craft-relay under the home dir', () => {
-      // Arrange
-      const sut = relayHomeOf;
-
-      // Act
-      const result = sut({}, '/h');
-
-      // Assert
-      assert.equal(result, '/h/.config/craft-relay');
-    });
-
-    it('Given CRAFT_RELAY_HOME empty, When resolved, Then it falls back to the default', () => {
-      // Arrange
-      const sut = relayHomeOf;
-
-      // Act
-      const result = sut({ CRAFT_RELAY_HOME: '' }, '/h');
-
-      // Assert
-      assert.equal(result, '/h/.config/craft-relay');
-    });
-
-    it('Given CRAFT_RELAY_HOME set to a relative path, When resolved, Then it is made absolute', () => {
-      // Arrange
-      const sut = relayHomeOf;
-
-      // Act
-      const result = sut({ CRAFT_RELAY_HOME: 'rel/dir' }, '/h');
-
-      // Assert
-      assert.equal(isAbsolute(result), true);
-      assert.ok(result.endsWith('/rel/dir'));
-    });
-  });
 
   describe('DEFAULT_HOOK_PATH', () => {
     it('Given the default hook path, When read, Then it is absolute and names engine/bin/relay-hook.js', () => {
@@ -291,6 +255,24 @@ describe('relay-session', () => {
         hooks: { PreToolUse: [{ matcher: 'AskUserQuestion', hooks: [{ type: 'command', command: `"${HOOK}"`, timeout: 86400 }] }] },
       });
       assert.deepEqual(readdirSync(join(home, 'sessions')), ['a.settings.json']);
+    });
+
+    it('Given a permissive umask, When the settings are written, Then the file is still mode 0600', async () => {
+      // Arrange
+      const sut = main;
+      const previousMask = process.umask(0o022);
+
+      // Act
+      let result;
+      try {
+        result = await sut(['a'], io, { hookPath: HOOK });
+      } finally {
+        process.umask(previousMask);
+      }
+
+      // Assert
+      assert.equal(result, 0);
+      assert.equal(statSync(settingsFile()).mode & 0o777, 0o600);
     });
 
     it('Given a pre-existing wider settings file, When rewritten, Then it ends mode 0600', async () => {

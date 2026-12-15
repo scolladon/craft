@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'node:test';
-import { runHook } from '../../src/relay/hook-main.js';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { runHook, runPluginHook } from '../../src/relay/hook-main.js';
 
 const askPayload = {
   session_id: 'sid-1',
@@ -404,5 +404,491 @@ describe('runHook', () => {
     assert.equal(outcome.connections(), 0);
     assert.equal(outcome.stdout, '');
     assert.equal(outcome.stderr, UNRELAYABLE);
+  });
+});
+
+const LANE = 'p_0123456789abcdef';
+const SHA = 'a'.repeat(40);
+const BLOB_LINE = `${SHA} blob 20\n`;
+const MANIFEST = '---\nrelay: slack\n---\n';
+const FALLBACK = (reason) => `relay-hook: ${reason}; falling back to the session prompt\n`;
+
+describe('runPluginHook', () => {
+  let dir;
+  let common;
+  let servers;
+  let connects;
+  let calls;
+
+  beforeEach(() => {
+    dir = mkdtempSync('/tmp/r-');
+    common = join(dir, 'tsgit', '.git');
+    mkdirSync(common, { recursive: true });
+    mkdirSync(join(dir, 'sock'));
+    servers = [];
+    connects = 0;
+    calls = [];
+  });
+
+  afterEach(() => {
+    mock.restoreAll();
+    for (const server of servers) server.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const env = (extra = {}) => ({
+    CLAUDE_JOB_DIR: '/jobs/1f2e3d4c',
+    CLAUDE_PROJECT_DIR: join(dir, 'tsgit'),
+    CRAFT_RELAY_HOME: dir,
+    ...extra,
+  });
+
+  const optedInRun = (overrides = {}) => (command, args) => {
+    calls.push([command, ...args]);
+    if (command === 'bash') return { status: 0, stdout: '' };
+    if (args.includes('rev-parse')) return overrides.revParse ?? { status: 0, stdout: `${common}\nfalse\n` };
+    if (args.includes('--batch-check')) return { status: 0, stdout: overrides.batch ?? BLOB_LINE };
+    return { status: 0, stdout: MANIFEST };
+  };
+
+  const countingConnect = (...args) => {
+    connects += 1;
+    return connect(...args);
+  };
+
+  const listen = async (path, onConnection) => {
+    const server = createServer(onConnection);
+    servers.push(server);
+    await new Promise((resolve) => server.listen(path, resolve));
+  };
+
+  const controlPath = () => join(dir, 'sock', '_register.sock');
+  const lanePath = () => join(dir, 'sock', `${LANE}.sock`);
+
+  const hook = (stdin, environment, extra = {}) => {
+    const stdout = capture();
+    const stderr = capture();
+    const done = runPluginHook({
+      stdin,
+      env: environment,
+      stdout,
+      stderr,
+      connect: countingConnect,
+      run: optedInRun(),
+      home: '/unused-home',
+      readOptIn: async () => ({ optedIn: true }),
+      registerDeadlineMs: 2000,
+      ...extra,
+    });
+    return { stdout, stderr, done };
+  };
+
+  const ask = JSON.stringify(askPayload);
+
+  const replyingControl = (reply, onRequest = () => {}) =>
+    listen(controlPath(), (socket) => {
+      socket.on('data', (chunk) => {
+        onRequest(JSON.parse(String(chunk)));
+        socket.write(`${reply}\n`);
+      });
+    });
+
+  const settled = async (sut) => {
+    const result = await within(sut.done);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    return result;
+  };
+
+  it('Given RELAY_SOCKET set and listening control and lane sockets, When the plugin hook runs on an ask, Then it connects zero times, runs nothing and prints nothing', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: true, lane: LANE }));
+    const sut = hook(ask, env({ RELAY_SOCKET: join(dir, 'sock', 'launcher.sock') }), { run: (...args) => { calls.push(args); return { status: 1, stdout: '' }; } });
+
+    // Act
+    const result = await settled(sut);
+
+    // Assert
+    assert.equal(result, 'resolved');
+    assert.equal(connects, 0);
+    assert.deepEqual(calls, []);
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, '');
+  });
+
+  it('Given RELAY_SOCKET empty and a valid opt-in, When the plugin hook runs, Then it does not stay silent on that account', async () => {
+    // Arrange
+    const sut = hook(ask, env({ RELAY_SOCKET: '' }));
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK('relay not running (ENOENT)'));
+  });
+
+  for (const [label, jobDir] of [['unset', undefined], ['empty', '']]) {
+    it(`Given CLAUDE_JOB_DIR ${label}, When it runs, Then it runs nothing and prints nothing`, async () => {
+      // Arrange
+      const sut = hook(ask, env({ CLAUDE_JOB_DIR: jobDir }));
+
+      // Act
+      await settled(sut);
+
+      // Assert
+      assert.deepEqual(calls, []);
+      assert.equal(connects, 0);
+      assert.equal(sut.stdout.out, '');
+      assert.equal(sut.stderr.out, '');
+    });
+  }
+
+  for (const [label, payload] of [
+    ['a PermissionRequest', { ...askPayload, hook_event_name: 'PermissionRequest' }],
+    ['another tool', { ...askPayload, tool_name: 'Bash' }],
+  ]) {
+    it(`Given ${label}, When it runs, Then it prints nothing`, async () => {
+      // Arrange
+      const sut = hook(JSON.stringify(payload), env());
+
+      // Act
+      await settled(sut);
+
+      // Assert
+      assert.equal(connects, 0);
+      assert.equal(sut.stdout.out, '');
+      assert.equal(sut.stderr.out, '');
+    });
+  }
+
+  it('Given stdin that is not JSON, When it runs, Then stderr is the unparseable stdin line', async () => {
+    // Arrange
+    const sut = hook('not json', env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('unparseable stdin'));
+  });
+
+  it('Given a control reply whose lane is a list holding a valid lane, When it runs, Then the lane is refused', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: true, lane: [LANE] }));
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('reply without a valid lane'));
+  });
+
+  it('Given stdin holding the JSON value null, When it runs, Then stderr is the unparseable stdin line', async () => {
+    // Arrange
+    const sut = hook('null', env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('unparseable stdin'));
+  });
+
+  it('Given a project that is not inside a git work tree, When it runs, Then nothing is printed and nothing connects', async () => {
+    // Arrange
+    const run = optedInRun({ revParse: { status: 128, stdout: '' } });
+    const sut = hook(ask, env(), { run });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(connects, 0);
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, '');
+  });
+
+  it('Given a manifest path that is a tree, When it runs, Then stderr is the manifest refused line', async () => {
+    // Arrange
+    const run = optedInRun({ batch: `${SHA} tree 4\n` });
+    const sut = hook(ask, env(), { run });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('manifest refused: not a file'));
+    assert.equal(connects, 0);
+  });
+
+  it('Given a manifest whose relay value is refused, When it runs, Then stderr is that problem line', async () => {
+    // Arrange
+    const problem = 'relay refused: unknown relay: zulip (expected slack)';
+    const sut = hook(ask, env(), { readOptIn: async () => ({ problem }) });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK(problem));
+    assert.equal(connects, 0);
+  });
+
+  it('Given an opted-in session and no control socket, When it runs, Then stderr is the relay not running line', async () => {
+    // Arrange
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('relay not running (ENOENT)'));
+  });
+
+  it('Given an opted-in session and a question without options, When it runs, Then stderr is the unrelayable line and nothing connects', async () => {
+    // Arrange
+    const payload = { ...askPayload, tool_input: { questions: [{ question: 'Pick one?' }] } };
+    const sut = hook(JSON.stringify(payload), env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('unrelayable payload'));
+    assert.equal(connects, 0);
+  });
+
+  it('Given a non-opted-in session and a question without options, When it runs, Then it stays silent', async () => {
+    // Arrange
+    const payload = { ...askPayload, tool_input: { questions: [{ question: 'Pick one?' }] } };
+    const sut = hook(JSON.stringify(payload), env(), { readOptIn: async () => ({ optedIn: false }) });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, '');
+    assert.equal(connects, 0);
+  });
+
+  it('Given a control reply that refuses, When it runs, Then stderr is the daemon refused line', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: false, reason: 'lane limit reached' }));
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('daemon refused: lane limit reached'));
+  });
+
+  it('Given a control reply that is not JSON, When it runs, Then stderr is the unparseable reply line', async () => {
+    // Arrange
+    await replyingControl('garbage');
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('unparseable reply'));
+  });
+
+  for (const lane of ['../x', 'p_ZZ', 'p_0123456789abcdef/../x', 7, undefined]) {
+    it(`Given a control reply with the lane ${JSON.stringify(lane)}, When it runs, Then the lane is refused and the lane socket sees nothing`, async () => {
+      // Arrange
+      let laneConnections = 0;
+      await listen(lanePath(), () => {
+        laneConnections += 1;
+      });
+      await replyingControl(JSON.stringify({ ok: true, lane }));
+      const sut = hook(ask, env());
+
+      // Act
+      await settled(sut);
+
+      // Assert
+      assert.equal(sut.stdout.out, '');
+      assert.equal(sut.stderr.out, FALLBACK('reply without a valid lane'));
+      assert.equal(laneConnections, 0);
+    });
+  }
+
+  it('Given an opted-in session, When it registers, Then the request names the repo, project, task and owner', async () => {
+    // Arrange
+    let request;
+    await replyingControl(JSON.stringify({ ok: false, reason: 'x' }), (received) => {
+      request = received;
+    });
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.match(request.repo, /^[0-9a-f]{16}$/);
+    assert.deepEqual(request, {
+      op: 'register',
+      repo: request.repo,
+      project: 'tsgit',
+      task: 'job-1f2e3d4c',
+      owner: '1f2e3d4c',
+    });
+  });
+
+  it('Given a control socket that never replies, When the deadline is 50 ms, Then stderr is the register timed out line', async () => {
+    // Arrange
+    await listen(controlPath(), () => {});
+    const sut = hook(ask, env(), { registerDeadlineMs: 50 });
+
+    // Act
+    const result = await within(sut.done);
+
+    // Assert
+    assert.equal(result, 'resolved');
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('register timed out'));
+  });
+
+  it('Given a control reply inside the deadline, When the hook has an outcome, Then the deadline timer is cleared', async () => {
+    // Arrange
+    const DEADLINE = 4321;
+    const handles = [];
+    const realSetTimeout = globalThis.setTimeout;
+    mock.method(globalThis, 'setTimeout', (callback, ms, ...rest) => {
+      const handle = realSetTimeout(callback, ms, ...rest);
+      if (ms === DEADLINE) handles.push(handle);
+      return handle;
+    });
+    const cleared = [];
+    const realClearTimeout = globalThis.clearTimeout;
+    mock.method(globalThis, 'clearTimeout', (handle) => {
+      cleared.push(handle);
+      return realClearTimeout(handle);
+    });
+    await replyingControl(JSON.stringify({ ok: false, reason: 'x' }));
+    const sut = hook(ask, env(), { registerDeadlineMs: DEADLINE });
+
+    // Act
+    await within(sut.done);
+
+    // Assert
+    assert.equal(handles.length, 1);
+    assert.equal(cleared.includes(handles[0]), true);
+  });
+
+  it('Given a registration that throws, When it runs, Then stderr names the failure', async () => {
+    // Arrange
+    const sut = hook(ask, env(), { readOptIn: async () => { throw new Error('boom'); } });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('registration failed (boom)'));
+  });
+
+  it('Given no register deadline from the caller, When it registers, Then the hook waits five seconds for the reply', async () => {
+    // Arrange
+    const FIVE_SECONDS_MS = 5000;
+    const delays = [];
+    const realSetTimeout = globalThis.setTimeout;
+    mock.method(globalThis, 'setTimeout', (callback, ms, ...rest) => {
+      delays.push(ms);
+      return realSetTimeout(callback, ms, ...rest);
+    });
+    await replyingControl(JSON.stringify({ ok: false, reason: 'x' }));
+    const sut = hook(ask, env(), { registerDeadlineMs: undefined });
+
+    // Act
+    await sut.done;
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK('daemon refused: x'));
+    assert.equal(delays.includes(FIVE_SECONDS_MS), true);
+  });
+
+  it('Given a valid lane whose socket is gone, When it asks, Then stderr is the daemon unreachable line', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: true, lane: LANE }));
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('daemon unreachable (ENOENT)'));
+  });
+
+  it('Given a reason holding a newline, a terminal escape and a direction override, When it falls back, Then stderr is one plain line', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: false, reason: 'a\nb\u001bc\u202ed' }));
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK('daemon refused: a b c d'));
+  });
+
+  it('Given a reason with a two-unit character across the cut, When it falls back, Then that character is kept whole', async () => {
+    // Arrange
+    const GRIN = String.fromCodePoint(0x1f600);
+    const sut = hook(ask, env(), { readOptIn: async () => ({ problem: `${'x'.repeat(299)}${GRIN}tail` }) });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK(`${'x'.repeat(299)}${GRIN}`));
+  });
+
+  it('Given a reason of 10000 characters, When it falls back, Then stderr holds its first 300', async () => {
+    // Arrange
+    const problem = 'x'.repeat(10000);
+    const sut = hook(ask, env(), { readOptIn: async () => ({ problem }) });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK('x'.repeat(300)));
+  });
+
+  it('Given an opted-in session and a daemon that answers, When the plugin hook runs, Then stdout holds the answers and the ask carries no lane field', async () => {
+    // Arrange
+    let asked;
+    await replyingControl(JSON.stringify({ ok: true, lane: LANE }));
+    await listen(lanePath(), (socket) => {
+      socket.on('data', (chunk) => {
+        asked = JSON.parse(String(chunk));
+        socket.write(`${JSON.stringify({ ok: true, answers: { 'Pick one?': 'A' } })}\n`);
+      });
+    });
+    const sut = hook(ask, env());
+
+    // Act
+    const result = await within(sut.done);
+
+    // Assert
+    assert.equal(result, 'resolved');
+    assert.deepEqual(JSON.parse(sut.stdout.out).hookSpecificOutput.updatedInput.answers, { 'Pick one?': 'A' });
+    assert.equal(asked.op, 'ask');
+    assert.equal('lane' in asked, false);
+    assert.equal('channel' in asked, false);
+    assert.equal(sut.stderr.out, '');
   });
 });

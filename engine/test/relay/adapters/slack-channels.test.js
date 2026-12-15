@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createChannels, slackFailure } from '../../../src/relay/adapters/slack-channels.js';
+import { createChannels, createOnce, slackFailure } from '../../../src/relay/adapters/slack-channels.js';
 
 const CONFIG = { allowList: ['U-1', 'U-2'] };
 
@@ -240,5 +240,40 @@ describe('slack channels', () => {
 
     // Assert
     assert.equal(result, 'C-NEW');
+  });
+});
+
+describe('createOnce', () => {
+  it('Given a settled attempt for a key, When the key is forgotten, Then the next run makes a new attempt', async () => {
+    // Arrange
+    const sut = createOnce();
+    let made = 0;
+    const make = async () => ++made;
+    await sut.run('k', make);
+
+    // Act
+    sut.forget('k');
+    await sut.run('k', make);
+
+    // Assert
+    assert.equal(made, 2);
+  });
+
+  it('Given an attempt forgotten while it runs, When it fails later, Then the attempt that replaced it stays shared', async () => {
+    // Arrange
+    const sut = createOnce();
+    let failFirst;
+    const first = sut.run('k', () => new Promise((_resolve, reject) => { failFirst = reject; }));
+    sut.forget('k');
+    const second = sut.run('k', async () => 'second');
+
+    // Act
+    failFirst(new Error('late'));
+    await assert.rejects(first);
+    const result = await sut.run('k', async () => 'third');
+
+    // Assert
+    assert.equal(result, 'second');
+    assert.equal(await second, 'second');
   });
 });
