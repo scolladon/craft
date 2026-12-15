@@ -5,8 +5,8 @@ const RUNS = '/runs'
 const LEDGER = `${RUNS}/demo.md`
 const SESSION = '0a1b2c3d-0000-4000-8000-000000000001'
 const ENVELOPE = { transcript_path: `/t/${SESSION}.jsonl`, cwd: '/work' }
-const POINTER = { name: 'demo.pointer', kind: 'file', size: 1, mtimeMs: 1, isLink: false }
-const ENTRY = { name: 'demo.md', kind: 'file', size: 100, mtimeMs: 10, isLink: false }
+const POINTER = { name: 'demo.pointer', kind: 'file' as const, size: 1, mtimeMs: 1, isLink: false }
+const ENTRY = { name: 'demo.md', kind: 'file' as const, size: 100, mtimeMs: 10, isLink: false }
 const PENDING = [
   '# craft run record (append-only)',
   'demo resolve EFFECTIVE: workspace,planning,implementation',
@@ -24,7 +24,7 @@ const result = (exitCode: number, stdout: string) => ({
 type Entrypoint = string | 'exit1' | 'deny'
 type Rig = { printenvCalls: number; logs: string[] }
 
-function rig(on: On, ledger: string[], entrypoint: () => Entrypoint, otherContext = false) {
+function rig(on: On, ledger: string[], entrypoint: () => Entrypoint, fromOtherHook: object = {}) {
   const state: Rig = { printenvCalls: 0, logs: [] }
   on('process.run', (_, e) => {
     if (e.argv[0] === 'printenv') {
@@ -41,8 +41,7 @@ function rig(on: On, ledger: string[], entrypoint: () => Entrypoint, otherContex
   on('ui.status', () => ({ value: undefined }))
   on('ui.log', (_, e) => { state.logs.push(`${e.to}|${e.text}`); return { value: undefined } })
   on('classic.SessionStart', (_, e) => e)
-  on('classic.PostToolUse', (_, e) =>
-    otherContext ? { ...e, additionalContext: ['other hook'] } : e)
+  on('classic.PostToolUse', (_, e) => ({ ...e, ...fromOtherHook }))
   return state
 }
 
@@ -62,7 +61,7 @@ const contextOf = (value: unknown) => (value as { additionalContext?: string[] }
 const swap = (from: string, to: string) => PENDING.map(line => line.replace(from, to))
 
 test('Given another hook put context on the result, when a main-loop Bash PostToolUse runs, then that context is kept and the ack follows it', async ($, on) => {
-  rig(on, PENDING, () => 'cli\n', true)
+  rig(on, PENDING, () => 'cli\n', { additionalContext: ['other hook'] })
 
   const result = await $.classic.PostToolUse(bash() as never)
 
