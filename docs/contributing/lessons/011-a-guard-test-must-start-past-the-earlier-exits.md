@@ -11,10 +11,10 @@ kind: trap
 trigger: a test pins a guard that sits behind earlier early-return exits
 evidence:
   - hooks/progress/attention.test.tsx:164
-  - hooks/progress/register.tsx:143
+  - hooks/progress/register.tsx:193
   - hooks/progress/progress.test.tsx:250
-  - hooks/progress/register.tsx:62
-  - hooks/progress/status-line.test.tsx:142
+  - hooks/progress/register.tsx:74
+  - hooks/progress/status-line.test.tsx:144
   - engine/test/relay/discover.test.js:213
   - engine/src/relay/discover.js:59
 source: { run: run-visibility-task-list, phase: review, date: 2026-10-27 }
@@ -47,13 +47,13 @@ guard is the only thing standing between the input and the wrong outcome.
 ## Evidence
 
 The rewritten test at `hooks/progress/attention.test.tsx:164` binds and reaches `waiting on you`
-first; deleting the guard at `hooks/progress/register.tsx:143` now fails it. The test at
+first; deleting the guard at `hooks/progress/register.tsx:193` now fails it. The test at
 `hooks/progress/progress.test.tsx:250` exhausts locate before changing the transcript, so dropping
-the reset at `hooks/progress/register.tsx:62` fails it.
+the reset at `hooks/progress/register.tsx:74` fails it.
 
 A later run repeated the trap in a pure renderer test: a "no cycle number once review is done" guard
 put review out of flight, so the cycle lookup never ran and a mutant reading the last child
-survived. The replacement at `hooks/progress/status-line.test.tsx:142` keeps review in flight with
+survived. The replacement at `hooks/progress/status-line.test.tsx:144` keeps review in flight with
 every cycle completed, and the mutant now fails it.
 
 A third time, in a hook that looks up a git directory: the row for "inside the git directory"
