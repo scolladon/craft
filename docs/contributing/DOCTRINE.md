@@ -104,3 +104,9 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 - **Rule:** Put it in `.claude/workflow.md`, and reuse craft's manifest parser rather than add a file.
 - **Evidence:** R-757
 - **Counter-cases:** none
+
+## D-18 — The repository says yes, the machine owner says where and who
+- **Trigger:** A committed file of a repository could steer something that leaves the machine, such as a channel, a recipient or a credential.
+- **Rule:** The repository may only turn the feature on; destinations and recipients come from the machine owner's private config.
+- **Evidence:** R-761, R-760
+- **Counter-cases:** none
