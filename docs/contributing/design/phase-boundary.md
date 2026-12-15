@@ -405,7 +405,8 @@ claim decides, so a live session and a joiner can never both continue.
 
 `cross` is the only new verb. It reads the run's last record with the same `LINE_RE` shape
 `run-state` uses: the first field is the run id, the third starts with `BOUNDARY(`. The phase
-column of the crossing line is `<next>`. It takes no session id: with no side file to match,
+column of the crossing line is `<next>`. When the append fails after the claim was taken, `cross`
+removes its own claim and exits non-zero, so the boundary stays crossable. It takes no session id: with no side file to match,
 nothing would read one (D-4); the `SESSION:` line is a plain `append`.
 
 The pointer rewrite keeps the run-key, so every transcript that already binds still binds. It
@@ -535,6 +536,7 @@ it took.
 | a transcript holding only the `cross` stdout | `locate --transcript` binds the run |
 | `cross` exit 0 | pointer line unchanged, pointer mtime moved |
 | `cross` with a session id argument | exit 2 (the verb takes one argument) |
+| the ledger append fails after the claim (read-only ledger) | non-zero exit, no claim left, a later `cross` exits 0 |
 | `close` | removes `.crossings/` |
 | symlinked `.crossings` | refused, as the existing symlink rows |
 
