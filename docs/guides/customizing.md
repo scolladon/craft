@@ -521,9 +521,11 @@ A run opened before the `EFFECTIVE:` line existed shows
 For more detail than the line gives, ask Claude in the chat.
 
 Mods must be turned on in Claude Code for the line to draw; with mods off, craft's command
-hooks keep working and only the status line is missing. The mod is read-only — it reads the run
-ledger and never writes it — and fail-open: outside a craft run nothing is drawn, and a failure
-inside the mod is logged at debug level and skipped.
+hooks keep working, the status line is missing, and a `compact` boundary walks on uncompacted.
+The mod reads the run ledger and never writes it. It acts on the session only at a `compact`
+boundary, where it compacts and submits the message that continues the run. It is fail-open:
+outside a craft run nothing is drawn, and a failure inside the mod is logged at debug level and
+skipped.
 
 ---
 

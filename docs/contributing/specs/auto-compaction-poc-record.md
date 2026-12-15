@@ -24,7 +24,7 @@ model unless noted; the threshold formula was separately confirmed on a 1M-windo
 | Q5 | `PreCompact` exit-0 stdout is appended to the summariser's instructions, including in sub-agents | marker present in 2/2 summaries |
 | Q6 | The summary copies user messages verbatim and re-attaches recently Read files. Facts that came from a tool result: 4 kept / 1 distorted / 1 lost from the summary alone, 6/6 exact with a ledger-reinjecting hook. | scoring table |
 | Q7 | The summary call costs 12–21k equiv at 25–67k pre-context and is **absent from the transcript**. `compactMetadata` = `trigger, preTokens, postTokens, cumulativeDroppedTokens, durationMs, preservedMessages, preservedSegment`. | `modelUsage − transcript sum` = the summary calls exactly |
-| Q8 | No model-reachable route triggers `/compact` | route table below |
+| Q8 | No model-reachable route triggers `/compact`; a plugin mod can compact (see the later finding) | route table below |
 | C-H3 | Concurrent single-line appends to one ledger both survived | parallel-phase concurrency probe |
 
 ## Fire point pins
@@ -114,6 +114,11 @@ Spike 2's conclusion: **no route found**, in CLI 2.1.278.
 
 Every model-reachable path delivers `/compact` as literal text; only genuine human input (or
 an SDK host's own user message) executes it as a command.
+
+**Later finding, CLI 2.1.347:** a Claude Code mod can compact its own session with
+`$.session.compact({ instructions })`, between turns and not under `claude -p`. The model still has
+no route of its own. craft's `compact` boundary mode uses this call; see
+`docs/guides/customizing.md`.
 
 ## Pinned while designing
 
