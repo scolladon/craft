@@ -61,6 +61,7 @@ function rig(on: On, ledger: Ledger, behaviour: Behaviour = {}) {
     printenvCalls: 0,
     failPrintenv: false,
     instructions: [] as string[],
+    ledgerReads: 0,
   }
   const clock = mock.clock(on)
   on('process.run', (_, e) => {
@@ -72,7 +73,7 @@ function rig(on: On, ledger: Ledger, behaviour: Behaviour = {}) {
   })
   on('fs.exists', () => ok(true))
   on('fs.list', () => ledger.listing === 'denied' ? { deny: 'list exploded' } : ok(entriesOf(ledger)))
-  on('fs.read', () => ok(ledger.lines.join('\n')))
+  on('fs.read', () => { state.ledgerReads += 1; return ok(ledger.lines.join('\n')) })
   on('ui.status', (_, e) => { state.statuses.push(e.text); return ok(undefined) })
   on('ui.log', (_, e) => { state.logs.push(`${e.to}|${e.text}`); return ok(undefined) })
   on('classic.SessionStart', (_, e) => e)
@@ -264,6 +265,7 @@ test('Given the ledger is crossed while compact is retrying, when the next try s
   await sut.clock.settle()
 
   expect(sut.state.submitCalls).toBe(0)
+  expect(sut.state.logs.filter(line => line.includes('craft: boundary'))).toEqual([])
 })
 
 test('Given submit rejects 40 times, when the retries end, then the status line ends with the stall text', async ($, on) => {
@@ -285,6 +287,42 @@ test('Given an aborted turn at a pending boundary, when the turn completes, then
 
   expect(sut.state.compactCalls).toBe(0)
   expect(sut.state.statuses.at(-1)?.endsWith(STALL)).toBe(true)
+})
+
+test('Given an aborted turn with no pending boundary, when the turn completes, then nothing compacts and the status line asks for no message', async ($, on) => {
+  const sut = rig(on, ledgerOf(CROSSED))
+  await $.classic.PostToolUse(bash() as never)
+
+  await $.turn.complete(turnComplete({ isAborted: true }) as never)
+  await sut.clock.advance(LONG)
+  await sut.clock.settle()
+
+  expect(sut.state.compactCalls).toBe(0)
+  expect(sut.state.statuses.at(-1)).not.toContain('type to continue')
+})
+
+test('Given an acked boundary, when a sub-agent turn completes, then nothing compacts and no prompt is submitted', async ($, on) => {
+  const sut = rig(on, ledgerOf(PENDING))
+  await $.classic.PostToolUse(bash() as never)
+
+  await $.turn.complete(turnComplete({ agentId: 'a1' }) as never)
+  await sut.clock.advance(DELAY)
+  await sut.clock.settle()
+
+  expect(sut.state.compactCalls).toBe(0)
+  expect(sut.state.submitCalls).toBe(0)
+})
+
+test('Given the ledger was read before the compaction, when the compaction ends, then the ledger is read again though its date did not move', async ($, on) => {
+  const sut = rig(on, ledgerOf(PENDING))
+  await $.classic.PostToolUse(bash() as never)
+  const readsBefore = sut.state.ledgerReads
+
+  await $.turn.complete(turnComplete() as never)
+  await sut.clock.advance(DELAY)
+  await sut.clock.settle()
+
+  expect(sut.state.ledgerReads).toBe(readsBefore + 1)
 })
 
 test('Given a boundary already crossed by this process, when a second turn completes, then the session compacted once', async ($, on) => {
@@ -365,6 +403,25 @@ test('Given demo crossed and a second run demo2 reaches the same next phase in t
 
   expect(sut.state.compactCalls).toBe(2)
   expect(sut.state.submitted.at(-1)).toBe(prompt('demo2', 'implementation', 'compacted 412000->81000'))
+})
+
+test('Given demo crossed, was closed and was opened again under the same id, when it reaches the same boundary, then the session compacts again', async ($, on) => {
+  const ledger = ledgerOf(PENDING)
+  const sut = rig(on, ledger)
+  await $.classic.PostToolUse(bash() as never)
+  await $.turn.complete(turnComplete() as never)
+  await sut.clock.advance(DELAY)
+  await sut.clock.settle()
+  Object.assign(ledger, { lines: PENDING.slice(0, 3), mtimeMs: ledger.mtimeMs + 1 })
+  await $.classic.PostToolUse(bash() as never)
+
+  Object.assign(ledger, { lines: PENDING, mtimeMs: ledger.mtimeMs + 1 })
+  await $.classic.PostToolUse(bash() as never)
+  await $.turn.complete(turnComplete() as never)
+  await sut.clock.advance(DELAY)
+  await sut.clock.settle()
+
+  expect(sut.state.compactCalls).toBe(2)
 })
 
 test('Given no pending boundary, when the turn completes, then nothing compacts', async ($, on) => {

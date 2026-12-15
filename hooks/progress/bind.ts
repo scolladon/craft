@@ -155,7 +155,9 @@ async function readLedger(
     return { gate }
   }
   const view = projectProgress(text.split('\n'), runId) as ProgressView
-  return { view, gate }
+  // A later run may reuse this run's id and stop at the same phase, so the crossing guard
+  // goes as soon as no boundary waits.
+  return view.boundary === null ? { view, gate, crossing: null } : { view, gate }
 }
 
 export async function refresh($: Host, state: ProgressState): Promise<Patch> {
