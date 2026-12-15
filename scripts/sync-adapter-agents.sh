@@ -59,7 +59,9 @@ ADAPTERS_DIR="$ROOT/adapters"
 [ -d "$AGENTS_DIR" ] || { echo "sync-adapter-agents: no such directory: $AGENTS_DIR" >&2; exit 2; }
 [ -d "$ADAPTERS_DIR" ] || { echo "sync-adapter-agents: no such directory: $ADAPTERS_DIR" >&2; exit 2; }
 
-TMP_DIR="$(mktemp -d)"
+# A template keeps the folder under $TMPDIR: without one, macOS's mktemp ignores
+# it for the per-user default folder, which a sandboxed host makes read-only.
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/craft-sync-agents.XXXXXX")"
 # pending_tmp names an in-flight per-mirror staging file (created directly in
 # the mirror's own directory so --write's final `mv` is always a same-filesystem
 # rename, never a degrade-to-copy). Tracked here so a failure mid-write (e.g.

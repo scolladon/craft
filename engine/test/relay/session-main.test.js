@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_HOOK_PATH, HOOK_TIMEOUT_S, buildSettings, hookPathProblem, main } from '../../src/relay/session-main.js';
+import { shortTempDir } from './helpers/short-temp.js';
 
 const BIN = fileURLToPath(new URL('../../bin/relay-session.js', import.meta.url));
 const HOOK = '/opt/craft/relay-hook.js';
@@ -27,7 +28,7 @@ describe('relay-session', () => {
   });
 
   beforeEach(async () => {
-    home = mkdtempSync('/tmp/r-');
+    home = shortTempDir();
     mkdirSync(join(home, 'sock'), { mode: 0o700 });
     writeFileSync(join(home, 'lanes'), 'a craft task\n', { mode: 0o600 });
     await listen(join(home, 'sock', 'a.sock'));
@@ -465,7 +466,7 @@ describe('relay-session', () => {
     it('Given lane a whose socket file has no listener, When the settings are written, Then it is refused as having no live socket', async () => {
       // Arrange
       const sut = main;
-      const other = mkdtempSync('/tmp/r-');
+      const other = shortTempDir();
       mkdirSync(join(other, 'sock'), { mode: 0o700 });
       writeFileSync(join(other, 'lanes'), 'a craft task\n');
       writeFileSync(join(other, 'sock', 'a.sock'), '');

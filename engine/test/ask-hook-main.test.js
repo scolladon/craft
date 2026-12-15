@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { readOptInWith, runAskHook } from '../src/ask-hook-main.js';
+import { shortTempDir } from './relay/helpers/short-temp.js';
 
 const realLoader = () => import('../src/frontmatter.js');
 const UNPRINTABLE = new RegExp('[\\p{Cc}\\p{Cf}\\u2028\\u2029]', 'u');
@@ -90,7 +91,7 @@ describe('runAskHook', () => {
   let parserLoads;
 
   beforeEach(() => {
-    dir = mkdtempSync('/tmp/r-');
+    dir = shortTempDir();
     common = join(dir, 'tsgit', '.git');
     mkdirSync(common, { recursive: true });
     parserLoads = 0;
@@ -220,7 +221,7 @@ describe('runAskHook register deadline', () => {
   let server;
 
   beforeEach(() => {
-    dir = mkdtempSync('/tmp/r-');
+    dir = shortTempDir();
     mkdirSync(join(dir, 'sock'));
   });
 

@@ -106,7 +106,9 @@ compute_touched() {
 hygiene_gate="$(node engine/bin/hygiene-gate.js .claude/workflow.md || echo advisory)"
 # Compute the touched set once into a NUL-delimited temp file both gates read
 # (|| true so a diff failure degrades to an empty set, never aborts ci.sh).
-hygiene_touched="$(mktemp)"
+# The template keeps the file under $TMPDIR: without one, macOS's mktemp ignores it
+# for the per-user default folder, which a sandboxed host makes read-only.
+hygiene_touched="$(mktemp "${TMPDIR:-/tmp}/craft-ci-touched.XXXXXX")"
 trap 'rm -f "$hygiene_touched"' EXIT
 compute_touched > "$hygiene_touched" || true
 run_stub_lint() {

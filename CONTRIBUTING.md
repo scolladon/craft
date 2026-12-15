@@ -27,7 +27,11 @@ dev-tool install and `npm --prefix engine ci` for you.
 bash scripts/ci.sh
 ```
 
-This is CI's main job, in about 10 seconds. CI also runs two more gating jobs:
+This is CI's main job, in about 10 seconds. Inside a sandbox the gate needs two things from it:
+a writable `$TMPDIR`, and permission to listen on a Unix socket and on a local port, which the
+relay tests do. Without the second, those tests fail with `listen EPERM`.
+
+CI also runs two more gating jobs:
 
 - `bash scripts/readme-drift.sh` recomputes the README's numeric claims, including the
   counts of design docs, plans and rulings. Run it when you change `README.md` or add or

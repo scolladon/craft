@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { shortTempDir } from './helpers/short-temp.js';
 
 const DAEMON = fileURLToPath(new URL('../../bin/relay-daemon.js', import.meta.url));
 const CANNED_DELAY_S = 1;
@@ -108,7 +109,7 @@ describe('relay daemon config', () => {
   it('Given a 0644 config, When the slack daemon starts with --config, Then it exits non-zero naming the file mode on stderr and opens no lane socket', async () => {
     // Arrange
     const sut = runRefused;
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     const config = join(dir, 'secrets.json');
     try {
       writeFileSync(config, JSON.stringify({ appToken: 'xapp-test', botToken: 'xoxb-test', allowList: ['U1'] }));
@@ -129,7 +130,7 @@ describe('relay daemon config', () => {
   it('Given --adapter slack without --config and slack tokens in the env, When the daemon starts, Then it refuses and opens no lane socket', async () => {
     // Arrange
     const sut = runRefused;
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     try {
       // Act
       const result = await sut(dir, ['--adapter', 'slack'], { ...process.env, SLACK_BOT_TOKEN: 'xoxb-env', SLACK_APP_TOKEN: 'xapp-env' });
@@ -151,7 +152,7 @@ describe('relay daemon', () => {
   const sockOf = (lane) => join(dir, 'sock', `${lane}.sock`);
 
   before(async () => {
-    dir = mkdtempSync('/tmp/r-');
+    dir = shortTempDir();
     socketPath = sockOf('a');
     daemon = await startDaemon(dir, ['a craft task one', 'b craft t2'], ['--canned-delay-s', String(CANNED_DELAY_S)]);
   });
@@ -250,7 +251,7 @@ describe('relay daemon request handling', () => {
 
   it('Given an open ask on lane a, When lane b sends a non-JSON line and an ask without kind or body, Then each is refused alone and lane a still gets its answer', async () => {
     // Arrange
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     let sut;
     try {
       sut = await startDaemon(dir, ['a craft task', 'b craft t2'], ['--canned-delay-s', String(CANNED_DELAY_S)]);
@@ -277,7 +278,7 @@ describe('relay daemon request handling', () => {
 
   it('Given a refused client that keeps writing and drops, When its later bytes arrive, Then the daemon survives and refuses the request once', async () => {
     // Arrange
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     let sut;
     try {
       sut = await startDaemon(dir, ['a craft task'], ['--canned-delay-s', String(CANNED_DELAY_S)]);
@@ -309,7 +310,7 @@ describe('relay daemon request handling', () => {
 
   it('Given clients that send a malformed line and drop at once, When the refusals are written to closed sockets, Then the daemon survives', async () => {
     // Arrange
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     let sut;
     try {
       sut = await startDaemon(dir, ['a craft task'], ['--canned-delay-s', String(CANNED_DELAY_S)]);
@@ -332,7 +333,7 @@ describe('relay daemon request handling', () => {
 describe('relay daemon start', () => {
   it('Given a short heartbeat, When the daemon runs, Then relay.log gets a heartbeat line', async () => {
     // Arrange
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     let sut;
     try {
       // Act
@@ -351,7 +352,7 @@ describe('relay daemon shutdown', () => {
   for (const signal of ['SIGTERM', 'SIGINT']) {
     it(`Given a running daemon, When it receives ${signal}, Then it exits 0 and its lane sockets are gone`, async () => {
       // Arrange
-      const dir = mkdtempSync('/tmp/r-');
+      const dir = shortTempDir();
       let daemon;
       try {
         daemon = await startDaemon(dir, ['a craft task'], ['--canned-delay-s', String(CANNED_DELAY_S)]);
@@ -391,7 +392,7 @@ describe('relay daemon refusals', () => {
     Promise.race([sendAndAwait(join(dir, 'sock', 'a.sock'), request), wait(REPLY_DEADLINE_MS, 'timeout', { ref: false })]);
 
   before(async () => {
-    dir = mkdtempSync('/tmp/r-');
+    dir = shortTempDir();
     daemon = await startDaemon(dir, ['a craft task'], ['--canned-delay-s', '0']);
   });
 
@@ -460,7 +461,7 @@ describe('relay daemon restart', () => {
   const ARGS = ['--canned-delay-s', String(RESTART_DELAY_S)];
 
   const withState = async (run) => {
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     const daemons = [];
     const start = async () => {
       const daemon = await startDaemon(dir, LANE_ROWS, ARGS);
@@ -571,7 +572,7 @@ const startBareDaemon = async (dir, extraArgs = []) => {
 describe('relay daemon registered lanes', () => {
   it('Given no lanes file and the canned adapter, When a lane registers and asks, Then the answer comes back', async () => {
     // Arrange
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     const daemon = await startBareDaemon(dir, ['--canned-delay-s', '0']);
     try {
       const registered = await sendAndAwait(join(dir, 'sock', '_register.sock'), REGISTER_FIELDS);
@@ -591,7 +592,7 @@ describe('relay daemon registered lanes', () => {
 
   it('Given an open ask on a registered lane, When a second lane registers, Then the first ask is still open', async () => {
     // Arrange
-    const dir = mkdtempSync('/tmp/r-');
+    const dir = shortTempDir();
     const daemon = await startBareDaemon(dir, ['--canned-delay-s', '30']);
     const control = join(dir, 'sock', '_register.sock');
     try {

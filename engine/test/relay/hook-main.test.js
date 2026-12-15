@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { runHook, runPluginHook } from '../../src/relay/hook-main.js';
+import { shortTempDir } from './helpers/short-temp.js';
 
 const askPayload = {
   session_id: 'sid-1',
@@ -45,7 +46,7 @@ describe('runHook', () => {
   let server;
 
   beforeEach(() => {
-    dir = mkdtempSync('/tmp/r-');
+    dir = shortTempDir();
   });
 
   afterEach(() => {
@@ -421,7 +422,7 @@ describe('runPluginHook', () => {
   let calls;
 
   beforeEach(() => {
-    dir = mkdtempSync('/tmp/r-');
+    dir = shortTempDir();
     common = join(dir, 'tsgit', '.git');
     mkdirSync(common, { recursive: true });
     mkdirSync(join(dir, 'sock'));
