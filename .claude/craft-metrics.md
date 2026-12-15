@@ -751,3 +751,9 @@ relay-driven-session implementation turns=25 tool_calls=28 tokens=890415 duratio
 relay-driven-session planning turns=36 tool_calls=40 tokens=2921440 duration_ms=382615 cache_read=2759680 cache_creation=117710 output=43978 avg_ctx=79930 equiv=643068
 relay-driven-session review turns=81 tool_calls=85 tokens=3131741 duration_ms=646284 cache_read=2822176 cache_creation=262372 output=47031 avg_ctx=38083 equiv=845500
 relay-driven-session validation turns=2 tool_calls=2 tokens=44248 duration_ms=2886 cache_read=19680 cache_creation=24129 output=435 avg_ctx=21907 equiv=34308
+relay-project-optin design turns=74 tool_calls=75 tokens=6676174 duration_ms=1109707 cache_read=6293616 cache_creation=269873 output=112535 avg_ctx=88698 equiv=1529528
+relay-project-optin implementation turns=143 tool_calls=171 tokens=7057840 duration_ms=1723282 cache_read=6457523 cache_creation=465812 output=134219 avg_ctx=48417 equiv=1899398
+relay-project-optin planning turns=90 tool_calls=94 tokens=15027750 duration_ms=1275621 cache_read=14596649 cache_creation=296117 output=134804 avg_ctx=165477 equiv=2504011
+relay-project-optin refactoring turns=10 tool_calls=12 tokens=398954 duration_ms=122366 cache_read=344408 cache_creation=45874 output=8652 avg_ctx=39030 equiv=135063
+relay-project-optin review turns=199 tool_calls=205 tokens=11422328 duration_ms=1514139 cache_read=10666692 cache_creation=621809 output=133429 avg_ctx=56728 equiv=2511473
+relay-project-optin validation turns=54 tool_calls=56 tokens=4360849 duration_ms=891425 cache_read=4216037 cache_creation=108793 output=35911 avg_ctx=80091 equiv=737258
