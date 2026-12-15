@@ -1,7 +1,6 @@
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
-
-export const OWNER_ONLY_FILE = 0o600;
+import { OWNER_ONLY_FILE } from './home.js';
 
 export const listenAt = (path, onConnection, label) =>
   new Promise((resolve, reject) => {

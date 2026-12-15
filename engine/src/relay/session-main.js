@@ -4,14 +4,12 @@ import { connect as netConnect } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { laneSocketPath, relayHomeOf, sockDirOf } from './home.js';
+import { OWNER_ONLY_DIR, OWNER_ONLY_FILE, laneSocketPath, relayHomeOf, sockDirOf } from './home.js';
 import { parseLaneTable } from './lanes.js';
 
 export const HOOK_TIMEOUT_S = 86400;
 export const DEFAULT_HOOK_PATH = fileURLToPath(new URL('../../bin/relay-hook.js', import.meta.url));
 
-const SESSIONS_DIR_MODE = 0o700;
-const SETTINGS_FILE_MODE = 0o600;
 const STAGING_PREFIX = '.staging-';
 const LIVENESS_TIMEOUT_MS = 1000;
 const REFUSED_EXIT = 2;
@@ -92,14 +90,14 @@ const parseArgv = (argv) => {
 const writeSettings = (relayHome, fileName, settings) => {
   const dir = join(relayHome, 'sessions');
   const file = join(dir, fileName);
-  mkdirSync(dir, { recursive: true, mode: SESSIONS_DIR_MODE });
-  chmodSync(dir, SESSIONS_DIR_MODE);
+  mkdirSync(dir, { recursive: true, mode: OWNER_ONLY_DIR });
+  chmodSync(dir, OWNER_ONLY_DIR);
   // Written inside a fresh private directory, then moved into place: nothing planted beforehand
   // can be written through, and the move replaces a symlink at the destination instead of following it.
   const staging = mkdtempSync(join(dir, STAGING_PREFIX));
   try {
     const staged = join(staging, 'settings.json');
-    writeFileSync(staged, JSON.stringify(settings), { mode: SETTINGS_FILE_MODE });
+    writeFileSync(staged, JSON.stringify(settings), { mode: OWNER_ONLY_FILE });
     renameSync(staged, file);
   } finally {
     rmSync(staging, { recursive: true });

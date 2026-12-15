@@ -5,12 +5,12 @@ import { createCannedAdapter } from './adapters/canned.js';
 import { createSlackAdapter } from './adapters/slack.js';
 import { loadConfig } from './config.js';
 import { handle, handleRegister } from './connection.js';
-import { CONTROL_SOCKET, laneSocketPath } from './home.js';
+import { CONTROL_SOCKET, OWNER_ONLY_DIR, OWNER_ONLY_FILE, laneSocketPath } from './home.js';
 import { createLaneManager } from './lane-manager.js';
 import { MAX_REGISTERED_LANES, parseLaneTable } from './lanes.js';
 import { oneLine } from './one-line.js';
 import { HEARTBEAT_S, createRelay } from './relay.js';
-import { OWNER_ONLY_FILE, closeServer, listenAll, listenAt } from './sockets.js';
+import { closeServer, listenAll, listenAt } from './sockets.js';
 
 const SLACK = 'slack';
 const CANNED = 'canned';
@@ -41,7 +41,6 @@ const NUMERIC_FLAGS = Object.freeze({
 });
 
 export const MAX_SOCKET_PATH_BYTES = 104;
-const OWNER_ONLY_DIR = 0o700;
 
 const REGISTERED_ID_DIGITS = 16;
 const REGISTERED_WORST_CASE_ID = `p_${'0'.repeat(REGISTERED_ID_DIGITS)}`;
