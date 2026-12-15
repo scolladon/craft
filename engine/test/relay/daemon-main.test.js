@@ -4,6 +4,7 @@ import { connect } from 'node:net';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, it } from 'node:test';
+import { laneIdOf } from '../../src/relay/lanes.js';
 import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
 import { MAX_REQUEST_BYTES, MAX_SOCKET_PATH_BYTES, handle, main, oneLine, requestProblem, socketPathProblem } from '../../src/relay/daemon-main.js';
 
@@ -69,16 +70,18 @@ describe('oneLine', () => {
 });
 
 describe('socketPathProblem', () => {
-  const SUFFIX_BYTES = Buffer.byteLength('/a.sock');
+  const LONG_ID = 'l'.repeat(21);
+  const SHORT_ID = 'l'.repeat(20);
+  const suffixBytes = (id) => Buffer.byteLength(`/${id}.sock`);
   const lanesOf = (...ids) => new Map(ids.map((id) => [id, { id, project: 'proj', task: 'one' }]));
   const sockDirOf = (bytes, unit = 'x') => `/${unit.repeat((bytes - 1) / Buffer.byteLength(unit))}`;
 
   it('Given a lane whose socket path is exactly 104 bytes, When checked, Then there is no problem', () => {
     // Arrange
     const sut = socketPathProblem;
-    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES);
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - suffixBytes(LONG_ID));
     // Act
-    const result = sut(sockDir, lanesOf('a'));
+    const result = sut(sockDir, lanesOf(LONG_ID));
     // Assert
     assert.equal(result, null);
   });
@@ -86,31 +89,49 @@ describe('socketPathProblem', () => {
   it('Given a lane whose socket path is 105 bytes, When checked, Then the problem names the lane and the byte count', () => {
     // Arrange
     const sut = socketPathProblem;
-    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES + 1);
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - suffixBytes(LONG_ID) + 1);
     // Act
-    const result = sut(sockDir, lanesOf('a'));
+    const result = sut(sockDir, lanesOf(LONG_ID));
     // Assert
-    assert.equal(result, 'lane a: socket path is 105 bytes, over 104');
+    assert.equal(result, `lane ${LONG_ID}: socket path is 105 bytes, over 104`);
   });
 
   it('Given a two-byte character path under 104 characters but over 104 bytes, When checked, Then bytes are counted, not characters', () => {
     // Arrange
     const sut = socketPathProblem;
-    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES + 2, 'é');
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - suffixBytes(LONG_ID) + 2, 'é');
     // Act
-    const result = sut(sockDir, lanesOf('a'));
+    const result = sut(sockDir, lanesOf(LONG_ID));
     // Assert
-    assert.equal(result, 'lane a: socket path is 106 bytes, over 104');
+    assert.equal(result, `lane ${LONG_ID}: socket path is 106 bytes, over 104`);
   });
 
   it('Given a short lane id and a longer one that alone exceeds the bound, When checked, Then the problem names the longer lane', () => {
     // Arrange
     const sut = socketPathProblem;
-    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - SUFFIX_BYTES);
+    const sockDir = sockDirOf(MAX_SOCKET_PATH_BYTES - suffixBytes(SHORT_ID));
     // Act
-    const result = sut(sockDir, lanesOf('a', 'bb'));
+    const result = sut(sockDir, lanesOf(SHORT_ID, LONG_ID));
     // Assert
-    assert.equal(result, 'lane bb: socket path is 105 bytes, over 104');
+    assert.equal(result, `lane ${LONG_ID}: socket path is 105 bytes, over 104`);
+  });
+
+  it('Given a sock dir of 80 bytes, When checked with no static lane, Then there is no problem', () => {
+    // Arrange
+    const sut = socketPathProblem;
+    // Act
+    const result = sut(sockDirOf(80), new Map());
+    // Assert
+    assert.equal(result, null);
+  });
+
+  it('Given a sock dir of 81 bytes, When checked with no static lane, Then the problem names registered lanes and 105 bytes', () => {
+    // Arrange
+    const sut = socketPathProblem;
+    // Act
+    const result = sut(sockDirOf(81), new Map());
+    // Assert
+    assert.equal(result, 'registered lanes: socket path is 105 bytes, over 104');
   });
 });
 
@@ -195,15 +216,29 @@ describe('main refusals', () => {
     assert.equal(existsSync(layout.sockDir), false);
   });
 
-  it('Given an unreadable lane table, When the daemon starts, Then it refuses', async () => {
+  it('Given a lane table path that does not exist, When the daemon starts with the canned adapter, Then it starts, opens no static lane socket and listens on the control socket', async () => {
     // Arrange
     const layout = env.layout();
     const sut = env.start;
     // Act
-    const { result, stderr } = await sut(env.argvOf({ ...layout, lanes: join(layout.dir, 'missing.tsv') }));
+    const { result } = await sut(env.argvOf({ ...layout, lanes: join(layout.dir, 'missing.tsv') }, ['--adapter', 'canned']));
+    // Assert
+    const control = statSync(join(layout.sockDir, '_register.sock'));
+    assert.equal(result.code, 0);
+    assert.equal(control.isSocket(), true);
+    assert.equal(control.mode & 0o777, 0o600);
+    assert.equal(existsSync(join(layout.sockDir, 'a.sock')), false);
+  });
+
+  it('Given a lane table path that is a directory, When the daemon starts, Then it refuses', async () => {
+    // Arrange
+    const layout = env.layout();
+    const sut = env.start;
+    // Act
+    const { result, stderr } = await sut(env.argvOf({ ...layout, lanes: layout.dir }, ['--adapter', 'canned']));
     // Assert
     assert.equal(result.code, 1);
-    assert.match(stderr, /^relay: refused to start: ENOENT/);
+    assert.match(stderr, /^relay: refused to start: EISDIR/);
   });
 
   it('Given an invalid lane table, When the daemon starts, Then it refuses with the table reason', async () => {
@@ -925,7 +960,7 @@ describe('main default adapters', () => {
     const configDir = join(layout.dir, 'cfg');
     mkdirSync(configDir, { mode: 0o700 });
     const config = join(configDir, 'relay.json');
-    writeFileSync(config, JSON.stringify({ appToken: 'xapp-test', botToken: 'xoxb-test', allowList: ['U1'] }), { mode: 0o600 });
+    writeFileSync(config, JSON.stringify({ appToken: 'xapp-test', botToken: 'xoxb-test', allowList: ['U0123ABCD'] }), { mode: 0o600 });
     const realFetch = globalThis.fetch;
     const calls = [];
     globalThis.fetch = async (url, init) => {
@@ -965,5 +1000,281 @@ describe('handle one request per connection', () => {
     assert.deepEqual(asked, ['sid:first']);
     assert.deepEqual(lines, []);
     assert.equal(socket.listenerCount('data'), 0);
+  });
+});
+
+const REGISTER_FIELDS = { repo: '0123456789abcdef', project: 'tsgit', task: 'relay-mention', owner: '1f2e3d4c' };
+const REGISTERED_ID = 'p_de307eba1d86a66f';
+const registerOf = (overrides = {}) => ({ op: 'register', ...REGISTER_FIELDS, ...overrides });
+const registerSocket = (layout) => join(layout.sockDir, '_register.sock');
+const socketOf = (layout, id) => join(layout.sockDir, `${id}.sock`);
+const idleAdapter = (overrides = {}) => fakeAdapter({ candidates: async function* () { await new Promise(() => {}); }, ...overrides });
+
+describe('main registering lanes', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const startRegistering = async (io = {}, extra = []) => {
+    const layout = env.layout();
+    const argv = env.argvOf({ ...layout, lanes: join(layout.dir, 'missing.tsv') }, ['--adapter', 'canned', ...extra]);
+    const { result } = await env.start(argv, io);
+    assert.equal(result.code, 0);
+    return layout;
+  };
+
+  for (const [title, send, reason] of [
+    ['a line that is not JSON', (path) => sendRaw(path, ['nope\n']), 'not JSON'],
+    ['an ask', (path) => sendLine(path, questionAsk()), 'only register is accepted'],
+    ['a repo that is not 16 hex digits', (path) => sendLine(path, registerOf({ repo: 'xyz' })), 'repo must be 16 hex digits'],
+    ['a first line of 4097 bytes', (path) => sendRaw(path, [`${'x'.repeat(4097)}\n`]), 'request too large'],
+  ]) {
+    it(`Given ${title}, When sent to the control socket, Then it is refused with ${reason}`, async () => {
+      // Arrange
+      const layout = await startRegistering({ createAdapter: idleAdapter().create });
+      const sut = send;
+      // Act
+      const reply = await sut(registerSocket(layout));
+      // Assert
+      assert.deepEqual(typeof reply === 'string' ? JSON.parse(reply) : reply, { ok: false, reason });
+    });
+  }
+
+  it('Given a register sent to a static lane socket, When served, Then it is refused with only ask is accepted', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(env.argvOf(layout, ['--adapter', 'canned']));
+    const sut = sendLine;
+    // Act
+    const reply = await sut(socketOf(layout, 'a'), registerOf());
+    // Assert
+    assert.deepEqual(reply, { ok: false, reason: 'only ask is accepted' });
+  });
+
+  it('Given valid fields, When registered, Then the reply names the lane, its socket exists with mode 0600 and the log says so', async () => {
+    // Arrange
+    const layout = await startRegistering({ createAdapter: idleAdapter().create });
+    const sut = sendLine;
+    // Act
+    const reply = await sut(registerSocket(layout), registerOf());
+    // Assert
+    assert.deepEqual(reply, { ok: true, lane: REGISTERED_ID });
+    assert.equal(statSync(socketOf(layout, REGISTERED_ID)).mode & 0o777, SOCKET_MODE);
+    assert.match(logOf(layout), /registered lane=p_de307eba1d86a66f project=tsgit task=relay-mention/);
+  });
+
+  it('Given a registered lane, When an ask arrives on its socket, Then the adapter posts it on that lane', async () => {
+    // Arrange
+    const lanes = [];
+    const fake = idleAdapter({ post: async (lane) => { lanes.push(lane); return { id: 'p1', at: new Date().toISOString() }; } });
+    const layout = await startRegistering({ createAdapter: fake.create });
+    await sendLine(registerSocket(layout), registerOf());
+    const sut = connect(socketOf(layout, REGISTERED_ID));
+    // Act
+    sut.write(`${JSON.stringify(questionAsk())}\n`);
+    await waitFor(() => lanes.length > 0);
+    sut.destroy();
+    // Assert
+    assert.deepEqual(lanes, [{ id: REGISTERED_ID, project: 'tsgit', task: 'relay-mention' }]);
+  });
+
+  it('Given the same fields registered twice, When the log is read, Then one registered line exists and both replies name the same lane', async () => {
+    // Arrange
+    const layout = await startRegistering({ createAdapter: idleAdapter().create });
+    const sut = sendLine;
+    // Act
+    const replies = [await sut(registerSocket(layout), registerOf()), await sut(registerSocket(layout), registerOf())];
+    // Assert
+    assert.deepEqual(replies, [{ ok: true, lane: REGISTERED_ID }, { ok: true, lane: REGISTERED_ID }]);
+    assert.equal(logOf(layout).match(/registered lane=/g).length, 1);
+  });
+});
+
+const canConnect = (path) =>
+  new Promise((resolve) => {
+    const client = connect(path);
+    client.on('connect', () => {
+      client.destroy();
+      resolve(true);
+    });
+    client.on('error', () => resolve(false));
+  });
+
+const taskOf = (n) => `task-${n}`;
+const laneOfTask = (n) => laneIdOf({ ...REGISTER_FIELDS, task: taskOf(n) });
+
+describe('main evicting registered lanes', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const CAP = 2;
+  const startCapped = async (adapterOverrides = {}) => {
+    const forgotten = [];
+    const posts = [];
+    const fake = idleAdapter({
+      forget: (id) => forgotten.push(id),
+      post: async (lane) => {
+        posts.push(lane.id);
+        return { id: `p${posts.length}`, at: new Date().toISOString() };
+      },
+      ...adapterOverrides,
+    });
+    const layout = env.layout();
+    const argv = env.argvOf({ ...layout, lanes: join(layout.dir, 'missing.tsv') }, ['--adapter', 'canned']);
+    await env.start(argv, { createAdapter: fake.create, laneCap: CAP });
+    return { layout, forgotten, posts };
+  };
+  const registerTask = (layout, n) => sendLine(registerSocket(layout), registerOf({ task: taskOf(n) }));
+  const holdAsk = async (layout, n, posts) => {
+    const client = connect(socketOf(layout, laneOfTask(n)));
+    client.on('error', () => {});
+    client.write(`${JSON.stringify(questionAsk(`sid:${n}`))}\n`);
+    await waitFor(() => posts.length > 0);
+    return client;
+  };
+
+  it('Given a full registry whose oldest lane is idle, When a third lane registers, Then the oldest is evicted, its socket is gone, the adapter forgets it and the log says so', async () => {
+    // Arrange
+    const { layout, forgotten } = await startCapped();
+    await registerTask(layout, 1);
+    await registerTask(layout, 2);
+    const sut = registerTask;
+    // Act
+    const reply = await sut(layout, 3);
+    // Assert
+    assert.equal(reply.ok, true);
+    assert.equal(existsSync(socketOf(layout, laneOfTask(1))), false);
+    assert.equal(existsSync(socketOf(layout, laneOfTask(3))), true);
+    assert.deepEqual(forgotten, [laneOfTask(1)]);
+    assert.match(logOf(layout), new RegExp(`evicted lane=${laneOfTask(1)}`));
+  });
+
+  it('Given an open ask on the oldest lane, When a third lane registers, Then the next idle lane is evicted and the ask stays open', async () => {
+    // Arrange
+    const { layout, posts } = await startCapped();
+    await registerTask(layout, 1);
+    await registerTask(layout, 2);
+    const held = await holdAsk(layout, 1, posts);
+    let heldClosed = false;
+    held.on('close', () => { heldClosed = true; });
+    const sut = registerTask;
+    // Act
+    const reply = await sut(layout, 3);
+    // Assert
+    assert.equal(reply.ok, true);
+    assert.equal(existsSync(socketOf(layout, laneOfTask(2))), false);
+    assert.equal(existsSync(socketOf(layout, laneOfTask(1))), true);
+    assert.equal(heldClosed, false);
+    held.destroy();
+  });
+
+  it('Given every registered lane busy, When another lane registers, Then it is refused with lane limit reached', async () => {
+    // Arrange
+    const { layout, posts } = await startCapped();
+    await registerTask(layout, 1);
+    await registerTask(layout, 2);
+    const asking = await holdAsk(layout, 1, posts);
+    const connected = connect(socketOf(layout, laneOfTask(2)));
+    connected.on('error', () => {});
+    await new Promise((resolve) => connected.on('connect', resolve));
+    const sut = registerTask;
+    // Act
+    const reply = await sut(layout, 3);
+    // Assert
+    assert.deepEqual(reply, { ok: false, reason: 'lane limit reached' });
+    asking.destroy();
+    connected.destroy();
+  });
+
+  it('Given a static lane and a full registry, When a lane registers, Then the static socket stays', async () => {
+    // Arrange
+    const layout = env.layout();
+    await env.start(env.argvOf(layout, ['--adapter', 'canned']), { createAdapter: idleAdapter().create, laneCap: CAP });
+    await registerTask(layout, 1);
+    await registerTask(layout, 2);
+    const sut = registerTask;
+    // Act
+    const reply = await sut(layout, 3);
+    // Assert
+    assert.equal(reply.ok, true);
+    assert.equal(existsSync(socketOf(layout, 'a')), true);
+  });
+});
+
+describe('main registering lanes concurrently', () => {
+  const env = sandbox();
+  afterEach(env.cleanup);
+  const CAP = 2;
+  const startWith = async (adapterOverrides = {}) => {
+    const fake = idleAdapter(adapterOverrides);
+    const layout = env.layout();
+    const argv = env.argvOf({ ...layout, lanes: join(layout.dir, 'missing.tsv') }, ['--adapter', 'canned']);
+    const { result } = await env.start(argv, { createAdapter: fake.create, laneCap: CAP });
+    return { layout, daemon: result };
+  };
+  const registerTask = (layout, n) => sendLine(registerSocket(layout), registerOf({ task: taskOf(n) }));
+  const gatedForget = (gatedId) => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const entered = [];
+    const forget = async (id) => {
+      entered.push(id);
+      if (id === gatedId) await gate;
+    };
+    return { forget, entered, release };
+  };
+  const SETTLE_PROBE_MS = 50;
+  const settlesSoon = (promise) => Promise.race([promise.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), SETTLE_PROBE_MS))]);
+
+  it('Given a new lane still being opened, When the same lane registers again, Then the second register waits for the same listening socket', async () => {
+    // Arrange
+    const held = gatedForget(laneOfTask(1));
+    const { layout } = await startWith({ forget: held.forget });
+    await registerTask(layout, 1);
+    await registerTask(layout, 2);
+    const first = registerTask(layout, 3);
+    await waitFor(() => held.entered.length > 0);
+    // Act
+    const second = registerTask(layout, 3);
+    const settledEarly = await settlesSoon(second);
+    held.release();
+    const replies = await Promise.all([first, second]);
+    // Assert
+    assert.equal(settledEarly, false);
+    assert.deepEqual(replies.map((reply) => reply.ok), [true, true]);
+    assert.equal(await canConnect(socketOf(layout, laneOfTask(3))), true);
+  });
+
+  it('Given an evicted lane that registers again while its eviction is under way, When the eviction ends, Then the lane socket is live and was forgotten first', async () => {
+    // Arrange
+    const held = gatedForget(laneOfTask(1));
+    const { layout } = await startWith({ forget: held.forget });
+    await registerTask(layout, 1);
+    await registerTask(layout, 2);
+    const evicting = registerTask(layout, 3);
+    await waitFor(() => held.entered.length > 0);
+    // Act
+    const again = registerTask(layout, 1);
+    const settledEarly = await settlesSoon(again);
+    held.release();
+    const replies = await Promise.all([evicting, again]);
+    // Assert
+    assert.equal(settledEarly, false);
+    assert.deepEqual(replies.map((reply) => reply.ok), [true, true]);
+    assert.equal(await canConnect(socketOf(layout, laneOfTask(1))), true);
+    assert.equal(held.entered.filter((id) => id === laneOfTask(1)).length, 1);
+  });
+
+  it('Given a register held while an eviction is forgotten, When the daemon closes, Then no socket of that lane is left behind', async () => {
+    // Arrange
+    const held = gatedForget(laneOfTask(1));
+    const { layout, daemon } = await startWith({ forget: held.forget });
+    await registerTask(layout, 1);
+    await registerTask(layout, 2);
+    registerTask(layout, 3);
+    await waitFor(() => held.entered.length > 0);
+    // Act
+    const closing = daemon.close();
+    held.release();
+    await closing;
+    // Assert
+    assert.equal(existsSync(socketOf(layout, laneOfTask(3))), false);
   });
 });

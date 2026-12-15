@@ -5,8 +5,9 @@ import { parseArgs } from 'node:util';
 import { createCannedAdapter } from './adapters/canned.js';
 import { createSlackAdapter } from './adapters/slack.js';
 import { loadConfig } from './config.js';
+import { CONTROL_SOCKET } from './home.js';
 import { isObject, parseJson } from './json.js';
-import { parseLaneTable } from './lanes.js';
+import { MAX_REGISTERED_LANES, createLaneRegistry, parseLaneTable, registerProblem } from './lanes.js';
 import { HEARTBEAT_S, createRelay } from './relay.js';
 
 export const ASK_KINDS = Object.freeze(['question']);
@@ -69,15 +70,23 @@ const NUMERIC_FLAGS = Object.freeze({
 
 export const MAX_SOCKET_PATH_BYTES = 104;
 export const MAX_REQUEST_BYTES = 1024 * 1024;
+export const MAX_REGISTER_BYTES = 4096;
 const OWNER_ONLY_DIR = 0o700;
 const OWNER_ONLY_FILE = 0o600;
 
+const REGISTERED_ID_DIGITS = 16;
+const REGISTERED_WORST_CASE_ID = `p_${'0'.repeat(REGISTERED_ID_DIGITS)}`;
+
+const pathBytes = (sockDir, id) => Buffer.byteLength(join(sockDir, `${id}.sock`));
+
 export const socketPathProblem = (sockDir, lanes) => {
   for (const lane of lanes.values()) {
-    const bytes = Buffer.byteLength(join(sockDir, `${lane.id}.sock`));
+    const bytes = pathBytes(sockDir, lane.id);
     if (bytes > MAX_SOCKET_PATH_BYTES) return `lane ${lane.id}: socket path is ${bytes} bytes, over ${MAX_SOCKET_PATH_BYTES}`;
   }
-  return null;
+  const registeredBytes = pathBytes(sockDir, REGISTERED_WORST_CASE_ID);
+  if (registeredBytes <= MAX_SOCKET_PATH_BYTES) return null;
+  return `registered lanes: socket path is ${registeredBytes} bytes, over ${MAX_SOCKET_PATH_BYTES}`;
 };
 
 const numericFlag = (values, name) => {
@@ -105,7 +114,7 @@ const readAuthority = (args) => {
 
 const readStartInputs = (argv) => {
   const args = parseOptions(argv);
-  const lanes = parseLaneTable(readFileSync(args.lanes, 'utf8'));
+  const lanes = existsSync(args.lanes) ? parseLaneTable(readFileSync(args.lanes, 'utf8')) : new Map();
   const problem = socketPathProblem(args['sock-dir'], lanes);
   if (problem) throw new Error(problem);
   return { args, lanes, authority: readAuthority(args) };
@@ -168,7 +177,7 @@ const serve = async ({ relay, lane, log }, socket, line) => {
 };
 
 // Collects the first line only, and only up to the bound: null says the bound was passed.
-const firstLineReader = (onLine) => {
+const firstLineReader = (onLine, maxBytes = MAX_REQUEST_BYTES) => {
   const parts = [];
   let bytes = 0;
   return (chunk) => {
@@ -176,32 +185,54 @@ const firstLineReader = (onLine) => {
     const part = end < 0 ? chunk : chunk.slice(0, end);
     parts.push(part);
     bytes += Buffer.byteLength(part);
-    if (bytes > MAX_REQUEST_BYTES) return onLine(null);
+    if (bytes > maxBytes) return onLine(null);
     if (end >= 0) onLine(parts.join(''));
   };
 };
 
 // One request per connection: whatever a client writes after its first line is never read.
-export const handle = (context) => (socket) => {
+const readOneLine = ({ sockets, log }, socket, { maxBytes, onLine, label }) => {
   const onData = firstLineReader((line) => {
     socket.off('data', onData);
-    if (line !== null) return serve(context, socket, line);
-    refuseRequest(socket, 'request too large', context.log);
+    if (line !== null) return onLine(line);
+    refuseRequest(socket, 'request too large', log);
     socket.destroySoon();
-  });
-  context.sockets.add(socket);
+  }, maxBytes);
+  sockets.add(socket);
   // equivalent mutant (empty encoding): the stream decoder maps an empty name to utf8.
   socket.setEncoding('utf8');
   socket.on('data', onData);
-  socket.on('close', () => context.sockets.delete(socket));
-  socket.on('error', (error) => context.log(`socket-error lane=${context.lane.id} error=${error.message}`));
+  socket.on('close', () => sockets.delete(socket));
+  socket.on('error', (error) => log(`socket-error ${label} error=${error.message}`));
 };
 
-const listenOn = (context, sockDir) =>
+export const handle = (context) => (socket) =>
+  readOneLine(context, socket, {
+    maxBytes: MAX_REQUEST_BYTES,
+    onLine: (line) => serve(context, socket, line),
+    label: `lane=${context.lane.id}`,
+  });
+
+const serveRegister = async ({ register, log }, socket, line) => {
+  const request = parseJson(line);
+  const problem = request === undefined ? 'not JSON' : registerProblem(request);
+  if (problem) return refuseRequest(socket, problem, log);
+  const { id, refused } = await register(request);
+  if (refused) return refuseRequest(socket, refused, log);
+  socket.end(`${JSON.stringify({ ok: true, lane: id })}\n`);
+};
+
+export const handleRegister = (context) => (socket) =>
+  readOneLine(context, socket, {
+    maxBytes: MAX_REGISTER_BYTES,
+    onLine: (line) => serveRegister(context, socket, line),
+    label: 'control',
+  });
+
+const listenAt = (path, onConnection, label) =>
   new Promise((resolve, reject) => {
-    const path = join(sockDir, `${context.lane.id}.sock`);
-    const server = createServer(handle(context));
-    const fail = (error) => reject(new Error(`lane ${context.lane.id}: ${error.message}`));
+    const server = createServer(onConnection);
+    const fail = (error) => reject(new Error(`${label}: ${error.message}`));
     server.on('error', fail);
     try {
       if (existsSync(path)) rmSync(path);
@@ -214,11 +245,14 @@ const listenOn = (context, sockDir) =>
     }
   });
 
+const socketPathOf = (sockDir, id) => join(sockDir, `${id}.sock`);
+
+const listenOn = (context, sockDir) => listenAt(socketPathOf(sockDir, context.lane.id), handle(context), `lane ${context.lane.id}`);
+
 const closeServer = (server) => new Promise((resolve) => (server.listening ? server.close(() => resolve()) : resolve()));
 
-const listenAll = async (shared, { lanes, args }) => {
-  const listening = [...lanes.values()].map((lane) => listenOn({ ...shared, lane }, args['sock-dir']));
-  const settled = await Promise.allSettled(listening);
+const listenAll = async (listenings) => {
+  const settled = await Promise.allSettled(listenings);
   const servers = settled.filter((outcome) => outcome.status === 'fulfilled').map((outcome) => outcome.value);
   const failure = settled.find((outcome) => outcome.status === 'rejected');
   if (!failure) return servers;
@@ -226,27 +260,119 @@ const listenAll = async (shared, { lanes, args }) => {
   throw failure.reason;
 };
 
-const listenOrStopAdapter = async (shared, inputs, adapter) => {
+const listenOrStopAdapter = async (listenings, adapter) => {
   try {
-    return await listenAll(shared, inputs);
+    return await listenAll(listenings);
   } catch (error) {
     await adapter.stop?.();
     throw error;
   }
 };
 
+const LANE_UNAVAILABLE = 'lane unavailable';
+
+// Registered lanes come and go while the daemon runs. A lane is in `slots` from the moment it is
+// admitted; `retiring` holds a lane whose socket is still being torn down, so a lane that registers
+// again waits for that teardown instead of having its fresh socket unlinked by it.
+const createLaneManager = ({ relay, adapter, log, sockDir, laneCap }) => {
+  const slots = new Map();
+  const retiring = new Map();
+
+  const isBusy = (id) => {
+    const slot = slots.get(id);
+    return slot === undefined || !slot.listening || slot.context.sockets.size > 0 || !relay.isIdle(id);
+  };
+  const registry = createLaneRegistry({ cap: laneCap, isBusy });
+
+  const tearDown = async (id, slot) => {
+    for (const socket of slot.context.sockets) socket.destroy();
+    await closeServer(await slot.ready);
+    rmSync(socketPathOf(sockDir, id), { force: true });
+    await adapter.forget?.(id);
+    log(`evicted lane=${id}`);
+  };
+
+  const retire = (id) => {
+    const slot = slots.get(id);
+    slots.delete(id);
+    const done = tearDown(id, slot)
+      .catch((error) => log(`evict-failed lane=${id} error=${error.message}`))
+      .finally(() => retiring.delete(id));
+    retiring.set(id, done);
+    return done;
+  };
+
+  const open = async (slot, lane, waitFor) => {
+    await Promise.all(waitFor);
+    const server = await listenOn(slot.context, sockDir);
+    slot.listening = true;
+    log(`registered lane=${lane.id} project=${lane.project} task=${lane.task}`);
+    return server;
+  };
+
+  const admit = (lane, evictedId) => {
+    const waitFor = [retiring.get(lane.id), evictedId === undefined ? undefined : retire(evictedId)];
+    const slot = { context: { relay, log, lane, sockets: new Set() }, listening: false };
+    slot.ready = open(slot, lane, waitFor);
+    slots.set(lane.id, slot);
+    return slot;
+  };
+
+  const forgetFailed = (id, slot, error) => {
+    if (slots.get(id) === slot) {
+      slots.delete(id);
+      registry.remove(id);
+    }
+    log(`register-failed lane=${id} error=${error.message}`);
+    return { refused: LANE_UNAVAILABLE };
+  };
+
+  const register = async (fields) => {
+    const outcome = registry.register(fields);
+    if (outcome.refused) return { refused: outcome.refused };
+    const { lane } = outcome;
+    const slot = outcome.added ? admit(lane, outcome.evicted) : slots.get(lane.id);
+    try {
+      await slot.ready;
+      return { id: lane.id };
+    } catch (error) {
+      return forgetFailed(lane.id, slot, error);
+    }
+  };
+
+  const close = async () => {
+    const settled = await Promise.allSettled([...slots.values()].map((slot) => slot.ready));
+    await Promise.all(retiring.values());
+    for (const slot of slots.values()) for (const socket of slot.context.sockets) socket.destroy();
+    const servers = settled.filter((outcome) => outcome.status === 'fulfilled').map((outcome) => outcome.value);
+    await Promise.all(servers.map(closeServer));
+  };
+
+  return { register, close };
+};
+
+const staticContext = (shared, lane) => ({ ...shared, lane, sockets: new Set() });
+
 const serveLanes = async (inputs, adapter, io, log) => {
   const { args, lanes, authority } = inputs;
+  const sockDir = args['sock-dir'];
   const relay = createRelay({ adapter, authority, log, now: io.now, timers: io.timers });
-  const sockets = new Set();
-  const servers = await listenOrStopAdapter({ relay, log, sockets }, inputs, adapter);
+  const manager = createLaneManager({ relay, adapter, log, sockDir, laneCap: io.laneCap ?? MAX_REGISTERED_LANES });
+  const contexts = [...lanes.values()].map((lane) => staticContext({ relay, log }, lane));
+  const control = { log, sockets: new Set(), register: manager.register };
+  const listenings = [
+    ...contexts.map((context) => listenOn(context, sockDir)),
+    listenAt(join(sockDir, CONTROL_SOCKET), handleRegister(control), 'control'),
+  ];
+  const servers = await listenOrStopAdapter(listenings, adapter);
   const stopHeartbeat = relay.startHeartbeat(args['heartbeat-s']);
-  log(`listening adapter=${args.adapter} lanes=${lanes.size} sock-dir=${args['sock-dir']} pid=${process.pid}`);
+  log(`listening adapter=${args.adapter} lanes=${lanes.size} sock-dir=${sockDir} pid=${process.pid}`);
   // A waiting hook holds its connection for up to a day: closing drops those first, or the servers never close.
   return async () => {
     stopHeartbeat();
     relay.close();
-    for (const socket of sockets) socket.destroy();
+    for (const { sockets } of [...contexts, control]) for (const socket of sockets) socket.destroy();
+    await manager.close();
     await Promise.all(servers.map(closeServer));
     await adapter.stop?.();
   };

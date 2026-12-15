@@ -161,15 +161,15 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
     }
   };
 
-  const track = (request, scoped, postRef) => {
-    const entry = { request, scoped, postRef, state: openAsk(questionCount(request)), waiters: new Set() };
+  const track = (request, scoped, postRef, laneId) => {
+    const entry = { request, scoped, postRef, laneId, state: openAsk(questionCount(request)), waiters: new Set() };
     entries.set(scoped, entry);
     return entry;
   };
 
   const postNew = async (lane, request, scoped) => {
     const postRef = await adapter.post(lane, { kind: request.kind, body: request.body });
-    const entry = track(request, scoped, postRef);
+    const entry = track(request, scoped, postRef, lane.id);
     log(`post key=${request.key} lane=${lane.id} kind=${request.kind} postAt=${postRef.at} sentAt=${new Date(now()).toISOString()}`);
     consume(entry);
     return entry;
@@ -208,5 +208,7 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
     entries.clear();
   };
 
-  return { ask, startHeartbeat, close };
+  const isIdle = (laneId) => ![...entries.values()].some((entry) => entry.laneId === laneId);
+
+  return { ask, startHeartbeat, close, isIdle };
 };

@@ -751,4 +751,54 @@ describe('relay', () => {
     // Assert
     assert.deepEqual(lines.filter((l) => l.startsWith('heartbeat')), ['heartbeat open=0']);
   });
+
+  it('Given no ask on a lane, When asked if idle, Then it is', () => {
+    // Arrange
+    const { sut } = setup();
+
+    // Act
+    const result = sut.isIdle('a');
+
+    // Assert
+    assert.equal(result, true);
+  });
+
+  it('Given an open ask on lane a, When asked, Then a is busy and lane b is idle', async () => {
+    // Arrange
+    const { sut } = setup();
+    await sut.ask(lane, oneQuestion, waiter());
+
+    // Act
+    const result = [sut.isIdle('a'), sut.isIdle('b')];
+
+    // Assert
+    assert.deepEqual(result, [false, true]);
+  });
+
+  it('Given an ask that settles, When asked after, Then the lane is idle again', async () => {
+    // Arrange
+    const { sut, push } = setup();
+    await sut.ask(lane, oneQuestion, waiter());
+    await push({ questionIndex: 0, value: 'allow', authorId: 'u1', authorName: 'ann' });
+
+    // Act
+    const result = sut.isIdle('a');
+
+    // Assert
+    assert.equal(result, true);
+  });
+
+  it('Given an ask whose only waiter left, When asked before the grace ends, Then the lane is busy', async () => {
+    // Arrange
+    const { sut } = setup();
+    const asker = closableWaiter();
+    await sut.ask(lane, oneQuestion, asker);
+    asker.close();
+
+    // Act
+    const result = sut.isIdle('a');
+
+    // Assert
+    assert.equal(result, false);
+  });
 });
