@@ -16,7 +16,7 @@ describe('relayProblem', () => {
     assert.equal(result, null);
   });
 
-  for (const value of ['Slack', 'yes', 'zulip', '']) {
+  for (const value of ['Slack', 'SLACK', 'slack ', ' slack', 'slacks', 'yes', 'zulip', '']) {
     it(`Given ${JSON.stringify(value)}, When checked, Then the problem is unknown relay`, () => {
       // Arrange
       const sut = relayProblem;
@@ -59,10 +59,11 @@ describe('relayProblem', () => {
     assert.equal(result, 'unknown relay: a\\nb (expected slack)');
   });
 
-  it('Given 500 seeded random strings near slack, When checked, Then only the string slack has no problem', () => {
+  it('Given slack padded and 500 seeded random strings, When checked, Then only the string slack has no problem', () => {
     // Arrange
     const sut = relayProblem;
-    const values = ['slack', ...randomValues(500)];
+    const padded = ['\n', '\t', '\r', '\u00a0', '\u200b'].flatMap((space) => [`slack${space}`, `${space}slack`]);
+    const values = ['slack', ...padded, ...randomValues(500)];
 
     // Act
     const result = values.filter((value) => sut(value) === null);
@@ -72,7 +73,7 @@ describe('relayProblem', () => {
   });
 });
 
-// Short strings over the letters of slack, so that near misses are common.
+// Short strings over the letters of slack.
 function randomValues(count) {
   const letters = ['s', 'l', 'a', 'c', 'k', 'S', ' '];
   let seed = 11;

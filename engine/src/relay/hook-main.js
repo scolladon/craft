@@ -71,8 +71,11 @@ const answerWith = ({ payload, stdout }, fallBack, settle) => (line) => {
 };
 
 // A reason may quote a manifest or a daemon reply: neither may add a line, drive the terminal or flood it.
+// Cut by character, not by code unit, so the last one is never half of a pair.
+const plainReason = (reason) => [...oneLine(reason)].slice(0, MAX_REASON_LENGTH).join('');
+
 const fallBackOf = (stderr, resolve) => (reason) => {
-  stderr.write(`relay-hook: ${oneLine(reason).slice(0, MAX_REASON_LENGTH)}; falling back to the session prompt\n`);
+  stderr.write(`relay-hook: ${plainReason(reason)}; falling back to the session prompt\n`);
   resolve();
 };
 

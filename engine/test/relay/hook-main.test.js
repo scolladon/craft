@@ -431,6 +431,7 @@ describe('runPluginHook', () => {
   });
 
   afterEach(() => {
+    mock.restoreAll();
     for (const server of servers) server.close();
     rmSync(dir, { recursive: true, force: true });
   });
@@ -755,7 +756,6 @@ describe('runPluginHook', () => {
 
     // Act
     await within(sut.done);
-    mock.restoreAll();
 
     // Assert
     assert.equal(handles.length, 1);
@@ -788,7 +788,6 @@ describe('runPluginHook', () => {
 
     // Act
     await sut.done;
-    mock.restoreAll();
 
     // Assert
     assert.equal(sut.stderr.out, FALLBACK('daemon refused: x'));
@@ -818,6 +817,18 @@ describe('runPluginHook', () => {
 
     // Assert
     assert.equal(sut.stderr.out, FALLBACK('daemon refused: a b c d'));
+  });
+
+  it('Given a reason with a two-unit character across the cut, When it falls back, Then that character is kept whole', async () => {
+    // Arrange
+    const GRIN = String.fromCodePoint(0x1f600);
+    const sut = hook(ask, env(), { readOptIn: async () => ({ problem: `${'x'.repeat(299)}${GRIN}tail` }) });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK(`${'x'.repeat(299)}${GRIN}`));
   });
 
   it('Given a reason of 10000 characters, When it falls back, Then stderr holds its first 300', async () => {
