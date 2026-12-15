@@ -49,9 +49,9 @@ The daemon talks to a chat service through one port. An adapter implements:
 
 Adapters: `slack` (default) and `canned`. The canned adapter answers by itself with no person and exists for dry runs. It reads no config: `--config` is ignored beside `--adapter canned`.
 
-Each question post starts with a mention block: `<!here>` by default, or one `<@id>` per allow-listed member with `mention: answerers`. The relay builds it, so it stays live. The thread title is escaped. The update that settles a post drops that mention and names the person who answered with a live `<@id>`. Slack says `@here` does not notify in a thread, so `answerers` is the mode meant to ping a person; neither mode was checked live.
+Each question post starts with a mention block: `<!here>` by default, or one `<@id>` per allow-listed member with `mention: answerers`. The relay builds it, so it stays live. The thread title is escaped. The update that settles a post drops that mention and names the person who answered with a live `<@id>`. Slack says `@here` does not notify in a thread, so `answerers` is the mode meant to ping a person. In a live check on 2026-12-15, with one person in one workspace, both modes notified from a thread.
 
-The Slack adapter posts every text object of its blocks with `verbatim: true`, so Slack turns no question text or label into a mention or a link in the message. The plain fallback `text` Slack uses for notifications carries the first question, escaped; how Slack treats it was never checked live. After a lost connection it retries, doubling the wait from 5 s up to 5 min, and a `hello` resets the wait. A frame it cannot read is logged and dropped.
+The Slack adapter posts every text object of its blocks with `verbatim: true`, so Slack turns no question text or label into a mention or a link in the message. The plain fallback `text` Slack uses for notifications carries the first question, escaped. The question showed in a live notification; whether Slack links a bare URL there was never checked live. After a lost connection it retries, doubling the wait from 5 s up to 5 min, and a `hello` resets the wait. A frame it cannot read is logged and dropped.
 
 ## Wire
 

@@ -68,7 +68,7 @@ Make the directory mode 0700 and `config.json` mode 0600. The directory must sit
 - `projects` maps a project to a channel id. It is optional.
 - `mention` is `here` or `answerers`. It is optional and defaults to `here`. Each question post starts with `<!here>`, or with one `<@member-id>` per allow-listed member.
 
-The `<!here>` default may notify nobody. Every question is posted in a thread. Slack says an `@here` mention does not notify people when their notifications are paused, or when it is used in a thread. Set `"mention":"answerers"` to ping the allow-listed members one by one. Neither mode was checked live, so do not rely on either as a working ping until you have seen it reach your phone.
+Every question is posted in a thread. Slack says an `@here` mention does not notify people when it is used in a thread, or when their notifications are paused. In a live check on 2026-12-15, with one person in one workspace, `<!here>` in a thread did notify, on desktop and phone, with the channel set to "Mentions". `"mention":"answerers"` pings the allow-listed members one by one, and notified in the same check. Your workspace may behave as Slack says, so see one question reach your phone before you rely on either mode.
 
 `lanes` is optional. It has one row per static lane: `<lane-id> <project> <task…>`. Lines starting with `#` and blank lines are ignored. The table is read once, when the daemon starts. A `lanes` file that exists but holds no row makes `start` fail.
 
@@ -228,7 +228,7 @@ After registration, the hook asks on the lane socket, and the reasons of the lau
 | Several open questions in one thread | Typed replies are refused until one is left. Buttons still work. |
 | A late typed reply | It can answer a newer question, if that is the only one open. |
 | The static table is read at daemon start | A new static row needs a restart, which forgets every open question. Registered lanes are added while the daemon runs. |
-| `<!here>` in a thread may notify nobody | Slack does not notify for `@here` in a thread or when notifications are paused. `"mention":"answerers"` pings the allow-listed members instead. Neither mode was checked live. |
+| `<!here>` in a thread may notify nobody | Slack says `@here` does not notify in a thread or when notifications are paused. It did notify in a thread in the one live check, with one person in one workspace. `"mention":"answerers"` pings the allow-listed members instead, and notified too. |
 | Two repositories with one directory name | They share one channel. Their lanes and threads are separate. |
 | No restart after a reboot | The daemon and its sessions are gone until started again by hand. |
 | Questions go to a public channel | Every member of the workspace can read them. |
@@ -238,9 +238,7 @@ After registration, the hook asks on the lane socket, and the reasons of the lau
 | A session started by `relay.sh session` loads user settings only | The repository's own `.claude/settings*.json` (permissions, hooks) does not apply. A plugin-routed session loads them. |
 | An unanswered question | It falls back to the session after 24 h. |
 | The host sleeps | The relay and the session pause with it. |
-| The notification preview was never checked live | Slack builds it from a plain fallback text holding the first question. The preview starts with the mention prefix. Whether Slack links a bare URL or a mention in that preview is not verified. |
-| The plugin hook sees `CLAUDE_JOB_DIR` | Never checked live. |
-| A plugin hook waits 86400 s | Never checked live. |
-| What `<!here>` and member mentions notify in a thread reply | Never checked live. |
+| The notification preview was only partly checked live | Slack builds it from a plain fallback text: the mention prefix, then the first question. The question showed in a live notification. How the prefix shows, and whether Slack links a bare URL or a mention there, is not verified. |
+| A plugin hook waits 86400 s | Not checked live over the full time. The longest wait seen is 27 min 38 s, past Claude Code's default hook timeout of 600 s. |
 | Whether print mode offers `AskUserQuestion` | Never checked live. A nested `claude -p` may never ask. |
 | The log is never rotated | `state/relay.log` and `state/daemon.out` grow until you truncate them: about 60 KB a day when idle. |
