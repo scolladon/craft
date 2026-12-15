@@ -757,3 +757,8 @@ relay-project-optin planning turns=90 tool_calls=94 tokens=15027750 duration_ms=
 relay-project-optin refactoring turns=10 tool_calls=12 tokens=398954 duration_ms=122366 cache_read=344408 cache_creation=45874 output=8652 avg_ctx=39030 equiv=135063
 relay-project-optin review turns=199 tool_calls=205 tokens=11422328 duration_ms=1514139 cache_read=10666692 cache_creation=621809 output=133429 avg_ctx=56728 equiv=2511473
 relay-project-optin validation turns=54 tool_calls=56 tokens=4360849 duration_ms=891425 cache_read=4216037 cache_creation=108793 output=35911 avg_ctx=80091 equiv=737258
+phase-boundary design turns=102 tool_calls=131 tokens=10572304 duration_ms=1414072 cache_read=10070262 cache_creation=382499 output=119339 avg_ctx=102480 equiv=2082049
+phase-boundary implementation turns=242 tool_calls=353 tokens=15020729 duration_ms=3215150 cache_read=14310826 cache_creation=556303 output=153116 avg_ctx=61436 equiv=2892525
+phase-boundary planning turns=130 tool_calls=138 tokens=15297636 duration_ms=1360142 cache_read=14736425 cache_creation=452123 output=108828 avg_ctx=116837 equiv=2583196
+phase-boundary review turns=216 tool_calls=223 tokens=14104217 duration_ms=2648579 cache_read=13259352 cache_creation=686763 output=157670 avg_ctx=64567 equiv=2973171
+phase-boundary validation turns=18 tool_calls=19 tokens=806760 duration_ms=294523 cache_read=740088 cache_creation=53740 output=12896 avg_ctx=44104 equiv=205700
