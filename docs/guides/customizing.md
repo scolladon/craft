@@ -456,8 +456,9 @@ configuration.
 
 A run has three boundaries, where it can stop and start again with a smaller context. They
 sit before the first phase of the next block: before `implementation`, before `review` and
-before `validation`. A boundary whose block has no phase in the run sits at `end` and does
-nothing.
+before `validation`. When the run skips all the phases of a block, the boundary moves to the
+next phase that runs. Two boundaries that land on the same phase stop once. A boundary with no
+phase left after it does nothing.
 
 | Mode | What happens at a boundary |
 |---|---|
@@ -468,7 +469,7 @@ nothing.
 Pick a mode for one run:
 
 ```bash
-/craft:run --boundaries compact add a --dry-run flag to the export command
+/craft:run --boundaries compact add a CSV format to the export command
 ```
 
 Or pin it for the repository in `.claude/workflow.md`. The flag wins over the manifest.
@@ -478,7 +479,7 @@ pipeline:
   boundaries: compact
 ```
 
-- `compact` compacts only above 120000 context tokens. Below that the run walks on and the
+- `compact` compacts from 120000 context tokens up. Below that the run walks on and the
   ledger records why.
 - A `claude -p` or SDK session walks on uncompacted: no boundary mod answers there.
 - The status line reads `boundary before <next> — type to continue` when a compact boundary

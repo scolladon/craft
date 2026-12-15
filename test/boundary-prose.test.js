@@ -282,6 +282,22 @@ test('Given the driver spec, when the write order region is read, then it holds 
   assert.ok(sut.includes(DRIVER_RUN_END_PARAGRAPH));
 });
 
+test('Given a yielded entry, when the write order region is read, then it says how the driver starts the next session', () => {
+  const sut = sliceProse(driverSpec, DRIVER_WRITE_ORDER_START, DRIVER_EXIT_START);
+
+  assertIncludesAll(sut, [
+    'in the same directory',
+    'the text of `resume.prompt`',
+    'removes `status` and `resume.prompt`',
+  ]);
+});
+
+test('Given the driver spec, when the strip rule is read, then it covers the resume prompt', () => {
+  const sut = sliceProse(driverSpec, DRIVER_STRIP_START, SPEC_NEXT_H2);
+
+  assert.ok(sut.includes('`next.prompt` or `resume.prompt`'));
+});
+
 test('Given the driver spec, when the layout and the grammar are read, then they name the resume prompt and the YIELDED line', () => {
   const layout = sliceProse(driverSpec, DRIVER_LAYOUT_START, DRIVER_GRAMMAR_START);
   const grammar = sliceProse(driverSpec, DRIVER_GRAMMAR_START, DRIVER_WRITE_ORDER_START);

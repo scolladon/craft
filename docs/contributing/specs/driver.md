@@ -88,8 +88,9 @@ compacts the session and starts the next turn itself. Keep waiting while no `sta
 A session idle with no `status` whose ledger's last record is `BOUNDARY(<next>): compact` has
 stalled at that boundary: any message sent to it continues the run uncompacted.
 
-Before it starts the next session of a yielded entry, the driver removes `status` and
-`resume.prompt`: one state dir serves one entry.
+To continue a yielded entry, the driver reads the text of `resume.prompt`, then removes `status`
+and `resume.prompt`: one state dir serves one entry. It then starts a new session with that text
+as its prompt, in the same directory as the first one and with the same `CRAFT_DRIVER_STATE`.
 
 ## Exit codes
 
@@ -109,15 +110,16 @@ passes free text this way, through a quoted heredoc, so no shell expands it), an
 
 ## Strip rule
 
-Before `next.prompt` is written, every bare whitespace-delimited `--policy <value>` (the value
+Before `next.prompt` or `resume.prompt` is written, every bare whitespace-delimited `--policy <value>` (the value
 is the next token on the same line holding `=`) and every `--policy=…` token is removed.
-Pre-approval never travels through an election.
+Pre-approval never travels through an election or a join.
 
 A token the strip keeps but a reader could still take for the flag — invisible characters inside
 it, Unicode dashes, non-ASCII homoglyphs, another case, punctuation or markdown emphasis glued to
 it (`(--policy`, `--policy:`, `**--policy**`) — is
 not removed but reported. Detection fails closed: any non-ASCII letter may stand in for the
-letter at its place, so `--` followed by any six non-ASCII letters (`--привет`) is reported too. Either way the call exits 3 and the run writes the status without an election.
+letter at its place, so `--` followed by any six non-ASCII letters (`--привет`) is reported too. Either way the call exits 3 and writes nothing. On `finished` the run then writes
+the status without an election.
 
 Quoted or backticked mentions are kept. Residual risk: an orchestrator could still read a quoted
 mention as a flag, so the driver's own outward guard stays the real boundary.
