@@ -12,7 +12,7 @@ evidence:
 source: { run: ask-relay-v1, phase: implementation, date: 2026-12-10 }
 status: active
 supersedes: []
-last-verified: 2026-12-13
+last-verified: 2026-12-15
 ---
 # 015 — A wall-clock bound in a test fails when the host is loaded
 

@@ -9,18 +9,18 @@ trigger: writing a test that awaits a socket, a server reply or a child process
 evidence:
   - engine/test/relay/hook-main.test.js:37-41
   - engine/test/relay/hook-main.test.js:304
-  - engine/test/relay/daemon-main.test.js:711
-  - scripts/ci.sh:39
+  - engine/test/relay/daemon-main.test.js:736
+  - scripts/ci.sh:43
 source: { run: ask-relay-v1, phase: review, date: 2026-12-10 }
 status: active
 supersedes: []
-last-verified: 2026-12-13
+last-verified: 2026-12-15
 ---
 # 016 — A test that awaits a connection with no deadline hangs the gate
 
 ## Context
 
-The tests review of ask-relay-v1 needed three rounds. Twice the finding had the same shape: a row awaited a promise that only the behaviour under test could settle. Breaking that behaviour on a copy did not fail the row, it hung the file, and an open client socket kept the process alive. `scripts/ci.sh` runs `node --test` with no test timeout, so the gate would hang as well.
+The tests review of ask-relay-v1 needed three rounds. Twice the finding had the same shape: a row awaited a promise that only the behaviour under test could settle. Breaking that behaviour on a copy did not fail the row, it hung the file, and an open client socket kept the process alive. At that time `scripts/ci.sh` ran `node --test` with no test timeout, so the gate would have hung as well.
 
 ## Lesson
 
@@ -35,4 +35,4 @@ A test whose awaited promise depends on the code under test fails by hanging, no
 
 ## Evidence
 
-`engine/test/relay/hook-main.test.js:37-41` is the deadline helper and line 304 a row that uses it; `engine/test/relay/daemon-main.test.js:711` releases its client in a `finally`. Remove the deadline or the `finally`, break the behaviour, and the file hangs: `scripts/ci.sh:39` passes no test timeout.
+`engine/test/relay/hook-main.test.js:37-41` is the deadline helper and line 304 a row that uses it; `engine/test/relay/daemon-main.test.js:736` releases its client in a `finally`. Remove the deadline or the `finally`, break the behaviour, and the file hangs. `scripts/ci.sh:43` now bounds each test, so the gate fails late on that bound, without naming what was awaited.
