@@ -6,6 +6,7 @@
 #   <git-common-dir>/craft-runs/<run-id>.pointer  "<run-key> <ledger-path>"
 #   <git-common-dir>/craft-runs/<run-id>.impacts.md  the run's discovered-impacts store
 #   <git-common-dir>/craft-runs/<run-id>.impacts.ids/  one directory per claimed impact id
+#   <git-common-dir>/craft-runs/<run-id>.crossings/  one file per crossed boundary
 #
 # Usage: run-ledger.sh open <run-id>
 #        run-ledger.sh append <run-id> <phase>
@@ -14,6 +15,7 @@
 #        run-ledger.sh locate --transcript <path>
 #        run-ledger.sh locate --run <run-id>
 #        run-ledger.sh close <run-id>
+#        run-ledger.sh cross <run-id>
 #        run-ledger.sh dir
 # append stamps each PHASE-START(<phase>): record with its own UTC clock.
 # defer reads one impact entry on stdin, stores it as the next `## I<n>` block
@@ -43,6 +45,10 @@ readonly DATE_BIN='/bin/date'
 readonly PHASE_START_PATTERN='^(PHASE-START\([a-z][a-z0-9-]*\):)( +(.*))?$'
 readonly OPEN_RUN_EXIT=3
 readonly TRIAGE_PHASE='impact-triage'
+readonly CROSSINGS_SUFFIX='.crossings'
+readonly CROSS_REFUSED_EXIT=3
+readonly BOUNDARY_RECORD_PATTERN='^BOUNDARY\(([a-z][a-z0-9-]*)\): (compact|split)$'
+readonly OUTCOME_PATTERN='^(compacted( [0-9]+->[0-9]+)?|not compacted: (context [0-9]+ below [0-9]+|compaction skipped|compaction failed|compaction refused|no boundary mod answered|the person spoke first|no report from the mod)|joined|continued in the yielding session)$'
 
 usage_exit() {
   cat >&2 <<'EOF'
@@ -52,6 +58,7 @@ usage: run-ledger.sh open <run-id>
        run-ledger.sh verdict <run-id> <impact-id> <verdict>
        run-ledger.sh locate --transcript <path> | --run <run-id>
        run-ledger.sh close <run-id>
+       run-ledger.sh cross <run-id>
        run-ledger.sh dir
 EOF
   exit 2
@@ -121,6 +128,10 @@ impacts_path() {
 
 impact_claims_path() {
   printf '%s/%s%s' "$(runs_dir)" "$1" "$IMPACT_CLAIMS_SUFFIX"
+}
+
+crossings_path() {
+  printf '%s/%s%s' "$(runs_dir)" "$1" "$CROSSINGS_SUFFIX"
 }
 
 # Sets `key` and `ledger` (script-scoped, deliberately not `local`) from the
@@ -442,7 +453,58 @@ cmd_close() {
   resolve_git_common || die "not inside a git repository's work tree"
   refuse_symlinked_runs_dir
   rm -f "$(pointer_path "$run_id")" "$(ledger_path "$run_id")" "$(impacts_path "$run_id")"
-  rm -rf "$(impact_claims_path "$run_id")"
+  rm -rf "$(impact_claims_path "$run_id")" "$(crossings_path "$run_id")"
+}
+
+# Sets `outcome` to the single stdin line, held to the outcome grammar.
+read_outcome() {
+  local input
+  input="$(cat)"
+  if [[ $input == *$'\n'* ]] || has_control_chars "$input"; then
+    die "cross: the outcome holds a control character or a line break" 2
+  fi
+  [[ $input =~ $OUTCOME_PATTERN ]] || die "cross: the outcome is outside the grammar: $input" 2
+  outcome="$input"
+}
+
+# Sets `next` to the phase named by the ledger's last record when that record is a boundary.
+pending_next() {
+  local run_id="$1" last record
+  last="$(grep -E -e "^$run_id " "$ledger" | tail -n 1)" || return 1
+  record="${last#"$run_id" }"
+  record="${record#* }"
+  [[ $record =~ $BOUNDARY_RECORD_PATTERN ]] || return 1
+  next="${BASH_REMATCH[1]}"
+}
+
+# noclobber makes bash open the claim with O_EXCL: of any concurrent callers, one creates it.
+claim_crossing() {
+  local claims="$1" next="$2"
+  if is_symlinked "$claims"; then die "refusing symlinked crossing claims: $claims"; fi
+  mkdir -p "$claims" || die "cannot create crossing claims: $claims"
+  (set -C; : > "$claims/$next") 2>/dev/null || die "cross: the boundary before $next is already taken" "$CROSS_REFUSED_EXIT"
+}
+
+append_crossing() {
+  if printf '%s %s BOUNDARY-CROSSED(%s): %s\n' "$1" "$2" "$2" "$3" >> "$ledger"; then return 0; fi
+  rm -f "$4"
+  die "cross: cannot append to $ledger; the claim is released"
+}
+
+cmd_cross() {
+  [ $# -eq 1 ] || usage_exit
+  local run_id="$1" outcome next claims
+  require_run_id "$run_id"
+  read_outcome
+  resolve_git_common || die "not inside a git repository's work tree"
+  require_trusted_pointer "$run_id"
+  require_ledger
+  pending_next "$run_id" || die "cross: run $run_id is not waiting at a boundary" "$CROSS_REFUSED_EXIT"
+  claims="$(crossings_path "$run_id")"
+  claim_crossing "$claims" "$next"
+  append_crossing "$run_id" "$next" "$outcome" "$claims/$next"
+  write_atomically "$(pointer_path "$run_id")" "$key $ledger"
+  printf '%s %s\n' "$key" "$ledger"
 }
 
 cmd_dir() {
@@ -457,6 +519,7 @@ case "${1:-}" in
   verdict) shift; cmd_verdict "$@" ;;
   locate) shift; cmd_locate "$@" ;;
   close) shift; cmd_close "$@" ;;
+  cross) shift; cmd_cross "$@" ;;
   dir) cmd_dir ;;
   '') usage_exit ;;
   *) usage_exit ;;
