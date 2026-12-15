@@ -56,6 +56,9 @@ const PARSE_FAILURE_TAGS = Object.freeze([TAGS.unterminated, TAGS.overNested, TA
 
 // The stub is the only git a judged command can reach: it records argv and does nothing else.
 const STUB_GIT = ['#!/bin/sh', `printf '%s\\0' "$#" "$@" >> "$FUZZ_LOG"`, ''].join('\n');
+// The host's nohup detaches from the console before it runs its words, and a sandboxed host
+// refuses that: it exits 127 with nothing run. The oracle only needs the words run.
+const STUB_NOHUP = ['#!/bin/sh', 'exec "$@"', ''].join('\n');
 
 function mulberry32(seed) {
   let state = seed >>> 0;
@@ -384,6 +387,7 @@ function withTree(act) {
   const tree = { base, bin: join(base, 'bin'), home: join(base, 'home'), runs: join(base, 'runs'), repo: join(base, 'repo') };
   Object.values(tree).slice(1).forEach(dir => mkdirSync(dir));
   writeFileSync(join(tree.bin, 'git'), STUB_GIT, { mode: EXECUTABLE_MODE });
+  writeFileSync(join(tree.bin, 'nohup'), STUB_NOHUP, { mode: EXECUTABLE_MODE });
   linkPosixShell(tree.bin);
   return act(tree).finally(() => rmSync(base, { recursive: true, force: true }));
 }
