@@ -219,7 +219,7 @@ call 1: run-ledger.sh append <run-id> q   ← "BOUNDARY(q): compact"
 read the tool result of call 1:
  ├─ holds "BOUNDARY-ACK(q): run <run-id> …" → final message: "Boundary before q: craft compacts
  │      this session and continues. Type anything to continue without it." End the turn.
- └─ no such line → run-ledger.sh cross <run-id> <<< "not compacted: no boundary mod answered"
+ └─ no such line → run-ledger.sh cross <run-id> q <<< "not compacted: no boundary mod answered"
                    and walk on in the same turn.
 ```
 
@@ -236,12 +236,16 @@ driven   → last tool call: driver-state.sh yielded <run-id> q --prompt <tmp>/r
 ```
 
 **Next turn rule.** After a `BOUNDARY(...)` stop, the orchestrator's first act on any next
-message is `run-ledger.sh cross`. Section 6 holds the one exception, for `split`. On the plugin's continue prompt the outcome comes from that
-prompt. On a person's message it is `not compacted: the person spoke first`. Exit 0 on the
+message is `run-ledger.sh cross <run-id> <next>`. Section 6 holds the one exception, for `split`.
+`<next>` is the boundary the message is about, from the plugin's prompt or from the stop this
+session made, never the one the ledger waits at now. On the plugin's continue prompt the outcome
+comes from that prompt. On a person's message it is `not compacted: the person spoke first`. A
+session that crosses a boundary whose last `SESSION:` line names another one appends its own:
+from then on it holds the run. Exit 0 on the
 plugin's prompt: rebuild (run-state) and walk from `q`. Exit 0 on a person's message: answer
 that message first, as with any message mid-run, then walk on from `q` in the same turn, unless
-it asks the run to wait. Exit 3: the boundary was already crossed; reply one line and end the
-turn. Any other non-zero exit: nothing was crossed, so surface the stderr and end the turn; the
+it asks the run to wait. Exit 3: the boundary was already crossed, or another session holds the
+run; reply one line and end the turn. Any other non-zero exit: nothing was crossed, so surface the stderr and end the turn; the
 next message tries again.
 
 A compact boundary the person interrupted (Esc during the stop turn) is still pending. The mod
@@ -267,7 +271,7 @@ sequenceDiagram
   M->>C: session.compact({ instructions })  (retry 250 ms, at most 40 tries)
   C-->>O: PreCompact steer, SessionStart[compact] reorient
   M->>C: prompt.submit("craft: continue run demo … outcome: compacted 412000->81000 …")
-  O->>L: cross demo (stdin: compacted 412000->81000)
+  O->>L: cross demo implementation (stdin: compacted 412000->81000)
   O->>O: run-state, walk from implementation
 ```
 
@@ -309,7 +313,9 @@ process never changes, so one read per process is enough; a same-shape reload ke
   returns when `mayCompact` is `null` or this process already handled that boundary (atom
   field `crossing`, the text `<run-id>:<next>`, in memory only, gone with the process). The run
   id is part of it: a second run in the same process gets the ack at its own boundary, so its
-  compaction must not be taken for the first run's. The ack itself is not re-checked:
+  compaction must not be taken for the first run's. A ledger read that finds no boundary waiting
+  clears the guard, so a later run under the same id compacts at the same phase. The ack itself is
+  not re-checked:
   the predicate reads the same durable facts the ack read, so it gives the same answer. Where
   the ack failed for another reason (a thrown handler), the orchestrator saw no line and crossed
   in the turn, so the boundary is no longer pending and the predicate is `null`.
@@ -383,9 +389,9 @@ Add your own --policy if you want one. Approvals given here do not carry over.
    `BLOCKED resolve`).
 3. Read the last `RESOLVE:` line. Re-run 0b, 1, 1b with its flags minus `--policy`, plus the
    joining `--policy`. Load memory and intention as at step 1c.
-4. Instead of `open`, one Bash call:
+4. Instead of `open`, one Bash call. `<next>` is the phase on the ledger's last line:
    ```
-   "$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
+   "$ledger" cross <run-id> <next> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
    RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>
    EOF
    ```
@@ -395,27 +401,43 @@ Add your own --policy if you want one. Approvals given here do not carry over.
    bind with no change of theirs.
 5. Exit 3 from `cross` → STOP `{ resolve, reason: "run <run-id> is not waiting at a split
    boundary" | "boundary before <next> already taken by another session", options: stop here }`.
-   Never `close`.
+   Never `close`. When `cross` passed and a later append failed, the joiner appends the missing
+   lines before it goes on, and stops when that fails too: without its `SESSION:` line the ledger
+   still names the old session.
 6. Rebuild steps 3–6: run-state, then walk from `next`.
 
 **The old session.** It appends nothing after its `BOUNDARY(q): split` line. A later message that
 does not ask to continue the run there is answered and leaves the boundary alone: a question must
 not take the run away from the new session. When the person does ask, the next turn rule applies:
-`cross` with `continued in the yielding session`. Exit 0: it keeps the run. Exit 3: another session took it; it says so and stops. The
-claim decides, so a live session and a joiner can never both continue.
+`cross` with `continued in the yielding session`. Exit 0: it keeps the run. Exit 3: another
+session took it; it says so and stops. The claim decides, so a live session and a joiner can
+never both continue.
+
+**Who holds the run.** The session on the ledger's last valid `SESSION:` line. Two places read
+it, because the claim protects one boundary only:
+
+- `cross` with `continued in the yielding session` refuses (exit 3) a caller that is not the
+  holder. So a session that left at one split cannot take a later split another session made. It
+  would go on under its own `RESOLVE:` flags, `--policy` included.
+- The rebuild after a compaction stops, with nothing appended, when `sessions` is not empty and
+  `lastSession` is not this session's id. A joiner from a harness without a session id writes an
+  empty `SESSION:` line, so `lastSession` is null: that counts as another session too, except for
+  a session that has no id itself. So an old session that compacts while it answers a question does not walk the run
+  beside the new one. A `continue` run has no `SESSION:` line, so the rule never applies there.
 
 ### 7. `run-ledger.sh` verbs
 
 | Verb | Caller | Precondition | Effect | Exit |
 |---|---|---|---|---|
-| `cross <run-id>` | orchestrator | trusted pointer; run's last record is `BOUNDARY(<next>): compact\|split`; one stdin outcome line from the grammar | claims `<run-id>.crossings/<next>` with `set -C` (as `claim_impact_id`); appends `BOUNDARY-CROSSED(<next>): <outcome>`; moves the pointer's mtime (`touch -c`); prints `<run-key> <ledger>` | 0; 2 bad args or outcome; 3 not waiting, or claim taken |
+| `cross <run-id> <next>` | orchestrator | trusted pointer; run's last record is `BOUNDARY(<next>): compact\|split` for that `<next>`; one stdin outcome line from the grammar; for `continued in the yielding session`, `$CLAUDE_CODE_SESSION_ID` is the last `SESSION:` id | claims `<run-id>.crossings/<next>` with `set -C` (as `claim_impact_id`); appends `BOUNDARY-CROSSED(<next>): <outcome>`; moves the pointer's mtime (`touch -c`); prints `<run-key> <ledger>` | 0; 2 bad args or outcome; 3 not waiting there, not the holder, or claim taken |
+| `open` | orchestrator | — | also removes a `<run-id>.crossings/` that a crashed run of the same id left | unchanged |
 | `close` | orchestrator | — | also removes `<run-id>.crossings/` | unchanged |
 
 `cross` is the only new verb. It reads the run's last record with the same `LINE_RE` shape
 `run-state` uses: the first field is the run id, the third starts with `BOUNDARY(`. The phase
 column of the crossing line is `<next>`. When the append fails after the claim was taken, `cross`
-removes its own claim and exits non-zero, so the boundary stays crossable. It takes no session id: with no side file to match,
-nothing would read one (D-4); the `SESSION:` line is a plain `append`.
+removes its own claim and exits non-zero, so the boundary stays crossable. The `SESSION:` line
+stays a plain `append`.
 
 The pointer keeps its text, so every transcript that already binds still binds. Only its mtime
 moves. The crossing is already on the ledger at that point, so a pointer whose mtime cannot move
@@ -442,13 +464,17 @@ appends … The compaction hooks only read.") stands unamended (R-770).
 | Person interrupts the stop turn | `turn.complete` with `isAborted: true`: no compaction, stall text on the line. The person's next message crosses with `the person spoke first`. If `isAborted` were wrong (only `false` was seen, P14), the mod compacts and submits; the claim still allows one crossing. |
 | `claude -p` (or any SDK entrypoint) | `entrypoint` is `sdk-cli`, so no ack. The orchestrator crosses `no boundary mod answered` and walks on uncompacted in the same turn. Without this, P10: the turn would end, the process with it, and the run would stop in silence. |
 | Resumed session (`--resume`, same id) | Same transcript, same key, same id, so `lastSession` still matches. A pending boundary is crossed by the first turn, from the mod or the person. A `claude -p --resume` has entrypoint `sdk-cli`: its prompt is a person's message, crossed with `the person spoke first`. |
-| Forked copy (`--resume` on a live session) | New session id, not the last `SESSION:` id: the fork's mod never acks and never compacts. If its orchestrator crosses a pending boundary, the claim picks one winner; the loser exits 3 and stops. A fork that won walks on uncompacted at every later compact boundary (no ack). |
-| Joined session in `compact` mode (the rescue of section 7) | Join step 4 appends `SESSION: <its id>` in the same call as `cross`, so it is the last id and the session acks at the next boundary. If that `append` failed after `cross` succeeded, the session is not the last id: it walks on uncompacted at each compact boundary, with `no boundary mod answered` on each crossing line. Nothing else writes a `SESSION:` line. That is fine: uncompacted is today's `continue` behaviour, the user's `autoCompactWindow` still guards the window (R-374), and the cost is context, never a lost or doubled crossing. |
+| Forked copy (`--resume` on a live session) | New session id, not the last `SESSION:` id: the fork's mod never acks and never compacts. If its orchestrator crosses a pending boundary, the claim picks one winner; the loser exits 3 and stops. A fork that won appends its own `SESSION:` line (next turn rule), so it holds the run and its mod answers at the next boundary. |
+| Joined session in `compact` mode (the rescue of section 7) | Join step 4 appends `SESSION: <its id>` in the same call as `cross`, so it is the last id and the session acks at the next boundary. If that `append` failed after `cross` succeeded, the joiner appends the line again and stops when it cannot (join step 5). |
 | The ledger cannot be read while the mod crosses | The mod logs the failure, keeps the last view and goes on to the submit. Stopping there would be silent: the `crossing` guard is already set, so no later turn end retries. When the view was out of date, the claim refuses the second crossing. |
 | An automatic compaction lands inside the stop turn, after the `BOUNDARY(` append | The rebuild reads `pendingBoundary` from run-state. In `compact` the ack left with the old context, so the orchestrator crosses `no report from the mod` and walks on; the mod then finds `mayCompact` `null`. In `split` it finishes the stop. |
 | The run is closed after the ack | `mayCompact` is `null`: no compaction, no submit. |
 | Two `--join` at once | One `set -C` claim wins; the other exits 3. |
 | Old session and joiner at once | Same claim. |
+| The old session is asked to continue after the joiner crossed and stopped at a later split | `cross` exits 3: it names the boundary the old session left, and the old session is not the holder either. |
+| The plugin's prompt arrives late, when the run already waits at a later boundary | The prompt names its own boundary, so `cross` exits 3 and the later one still waits. |
+| The old session compacts after another session joined | The rebuild reads `lastSession`, finds the joiner and stops. |
+| A run is closed or crashes, then the same run id opens again in the same process | `close` and `open` remove the old claims, and the mod's guard went with the first ledger read that had no boundary waiting. The new run crosses and compacts as the first did. |
 | Two submits (reload after submit) | The second `cross` exits 3; the orchestrator replies one line. |
 | A second turn end after crossing | Last record is no longer `BOUNDARY(...)`; the mod ignores it (P8). |
 | Background harness | The walk never writes a boundary while a `HARNESS-BG` pid lives (section 4). With the default pipeline it cannot happen: the harness runs in block 4. |
@@ -490,7 +516,7 @@ one sentence.
 |---|---|---|
 | A. Cut slots | new `engine/src/boundaries.js`: `BLOCK_OF` (frozen), `boundaryCuts(effectiveIds): string[]`, `BOUNDARY_MODES` | new `engine/test/boundaries.test.js` |
 | B. Resolve | `engine/src/pipeline-resolve-main.js` `parseArgs` (add `--boundaries`), `main` (add `boundaries` to the output, record line); `engine/src/manifest-vocabulary.js` `PIPELINE_KEYS` (+`boundaries`); `engine/src/manifest-pipeline-edits.js` `validatePipelineKeys` (value check) | `engine/test/pipeline-resolve-main.test.js`, `engine/test/manifest.test.js` |
-| C. Ledger verb | `scripts/run-ledger.sh`: `cmd_cross` (the only new verb, `cross <run-id>`, outcome on stdin); `redate_pointer` (`touch -c`); reuse `load_trusted_pointer`, `has_control_chars`, the `set -C` loop of `claim_impact_id`; `cmd_close` also removes `<run-id>.crossings/`; `usage_exit` text | `test/run-ledger.test.js` helpers `withRun`, `ledgerOf`, `pointerOf` |
+| C. Ledger verb | `scripts/run-ledger.sh`: `cmd_cross` (the only new verb, `cross <run-id> <next>`, outcome on stdin); `redate_pointer` (`touch -c`); reuse `load_trusted_pointer`, `has_control_chars`, the `set -C` loop of `claim_impact_id`; `cmd_close` and `cmd_open` also remove `<run-id>.crossings/`; `usage_exit` text | `test/run-ledger.test.js` helpers `withRun`, `ledgerOf`, `pointerOf` |
 | D. State | `engine/src/run-state.js` `buildState` (+`pendingBoundary`, `sessions`, `lastSession`), `PREFIX_CHECKS` (+`BOUNDARY(`, `SESSION:`); `engine/src/run-progress.js` `projectProgress` (+`boundary`, `lastSession`) | `engine/test/run-state.test.js`, `engine/test/run-progress.test.js` |
 | E. Mod | new `hooks/progress/boundary.ts`: `mayCompact(state)`, `sessionIdOf(envelope)`, `entrypointOf($, state)`, `withAck(result, runId, next)`, `crossBoundary($)`, `outcomeOf(result)`, constants `BOUNDARY_DELAY_MS` 250, `MAX_COMPACT_TRIES` 40, `COMPACT_FLOOR_TOKENS` 120000, `ENTRYPOINT_TIMEOUT_MS` 2000, `CLI_ENTRYPOINT` `'cli'`, `ACK_PREFIX` `'BOUNDARY-ACK'`, `STALL_TEXT`; `hooks/progress/register.tsx`: the `classic.PostToolUse` handler (today `return next(e)`) keeps `next(e)`'s result and passes it through `withAck` on the main-loop `Bash` path of `onBash`, `onTurnComplete` gets the event (`isAborted`) and schedules `crossBoundary`; `hooks/progress/state.d.ts` `ProgressView.boundary`, `ProgressView.lastSession`, `ProgressState.crossing`, `ProgressState.entrypoint`; atom `SHAPE` → `progress-4`, `EMPTY` gains `crossing: null`, `entrypoint: null`; `bind.ts` `attentionAfterTurn`, `refresh`, `failOpen` reused unchanged; `boundary.ts` declares `BoundaryHost = Host & { session, prompt, clock }` rather than widen `Host` | new `hooks/progress/boundary.test.tsx` on the `claude-code/testing` stubs of `lifecycle.test.tsx` |
 | F. Driver | `engine/src/driver-state.js` `STATUS_VERBS` (+`YIELDED`), `yieldedLine(runId, next)`; `engine/src/driver-state-main.js` `VERBS` (+`yielded`), `runYielded` on `publishAll`; `scripts/driver-state.sh` usage | `engine/test/driver-state.test.js`, `engine/test/driver-state-main.test.js` |
@@ -541,7 +567,10 @@ it took.
 |---|---|
 | `cross` with last record `BOUNDARY(implementation): compact` | exit 0, crossing line appended, stdout `<run-key> <ledger>` |
 | `cross` when the last record is anything else | exit 3, nothing written |
+| `cross` names another phase than the one the run waits at | exit 3, nothing written |
+| `continued in the yielding session` from a session that is not on the last `SESSION:` line, or with no id on either side | exit 3, nothing written |
 | `cross` twice | second exit 3 |
+| the claim file already exists although the boundary still waits | exit 3, ledger unchanged |
 | two `cross` spawned at once | exactly one exit 0, one crossing line |
 | outcome with `\x85`, U+0085, U+009B, U+2028, U+2029, a newline, a C0 control | exit 2, nothing written |
 | outcome with `é`, `—`, `€`, NBSP | not refused by the control check (lesson 009 accept rows) |
@@ -549,9 +578,10 @@ it took.
 | a transcript holding only the `cross` stdout | `locate --transcript` binds the run |
 | `cross` exit 0 | pointer line unchanged, pointer mtime moved |
 | the run directory takes no new file, or the pointer's mtime cannot move | exit 0, one crossing line; the second case warns on stderr |
-| `cross` with a session id argument | exit 2 (the verb takes one argument) |
+| `cross` with no phase, a phase that is not a valid id, or a third argument | exit 2 |
 | the ledger append fails after the claim (read-only ledger) | non-zero exit, no claim left, a later `cross` exits 0 |
 | `close` | removes `.crossings/` |
+| `open` again after a crash that left claims | the first boundary can be crossed |
 | symlinked `.crossings` | refused, as the existing symlink rows |
 
 **Mod (`claude plugin test`, CI-gated).** `boundary.test.tsx` with stubbed `$.session.compact`,
@@ -564,12 +594,13 @@ it took.
 - Entrypoint: read once per process, on the first pending compact boundary; no read in a run
   with no such boundary; `unreadable` cached on a failed read.
 - Cross: turn end with `mayCompact` `null` does nothing (including after an orchestrator
-  crossing in the same turn); `isAborted: true` never compacts and sets the stall text; a
-  same-shape reload (fresh `register` on the kept atom) after the ack still crosses; an atom
-  with `envelope: null` does nothing.
+  crossing in the same turn); `isAborted: true` never compacts and sets the stall text, only
+  when a boundary waits; a sub-agent's turn end does nothing; an atom with `envelope: null` does
+  nothing. The kit cannot reload a mod, so the same-shape reload has no test. What it rests on
+  has one: the crossing takes the entrypoint from the atom, not from a new read.
 - Compaction: below 120000 submits `not compacted: context <n> below 120000` without
-  compacting; at 120000 it compacts; a second run in the same process compacts at the boundary
-  the first run already crossed; `tokensBefore` and `tokensAfter` present →
+  compacting; at 120000 it compacts; a second run in the same process, under another id or under
+  the same one, compacts at the boundary the first run already crossed; `tokensBefore` and `tokensAfter` present →
   `compacted <a>-><b>`, either absent → `compacted`; `compact` rejecting N times then
   succeeding; giving up yields `compaction refused` and the stall text; boundary cleared
   mid-retry stops with no submit; a second `turn.complete` in the same process never compacts

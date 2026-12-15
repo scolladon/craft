@@ -60,7 +60,7 @@ commit can write — so a cloned repository can never plant a pointer or a ledge
   <run-id>.md         the run's ledger, from `open` at §0 step 4 until `close` at Done
   <run-id>.pointer    "<run-key> <abs-ledger-path>"   written by open, removed by close
   <run-id>.impacts.md  the run's discovered-impacts store, from open to close; written only by defer and verdict
-  <run-id>.crossings/  one empty file per crossed boundary, claimed by cross with set -C; removed by close
+  <run-id>.crossings/  one empty file per crossed boundary, claimed by cross with set -C; removed by open and close
 $TMPDIR/craft-review.XXXXXX/<dim>.c<N>.json normalised review findings, out of tree
 ```
 
@@ -212,7 +212,8 @@ orchestrator's very next tool call — never held longer than that.
 
 1. **`open`, at §0 step 4.** Creates the ledger, the pointer and the impacts store and
    appends the seeded `Resolution.record[]` lines in the same call. It refuses — exit 3, nothing written — a
-   run-id whose trusted pointer and ledger exist; see Inherited edges.
+   run-id whose trusted pointer and ledger exist; see Inherited edges. It removes the crossing
+   claims that a crashed run of the same id left.
 2. **`append`, at every phase boundary and whenever a line is produced.** Phase walk
    step 4 appends `PHASE-START(<phase.id>):` at phase entry — `append` writes the
    time, never the orchestrator; step 7 appends `PHASE-DONE(<phase.id>):` together
@@ -225,16 +226,19 @@ orchestrator's very next tool call — never held longer than that.
 4. **`verdict`**, in the `impact-triage` phase, one per entry. Records the judgement in
    the store and appends the `TRIAGED` line. The rationale is exactly one line with no
    control character.
-5. **`cross`, at a phase boundary.** Reads one outcome line on stdin, held to the outcome
-   grammar. It runs only when the ledger's last record is `BOUNDARY(<next>):`. It then claims
+5. **`cross <run-id> <next>`, at a phase boundary.** Reads one outcome line on stdin, held to
+   the outcome grammar. It runs only when the ledger's last record is `BOUNDARY(<next>):` for
+   that same `<next>`, so a late call never takes a later boundary. The run belongs to the
+   session on its last `SESSION:` line: with `continued in the yielding session`, the caller's
+   `CLAUDE_CODE_SESSION_ID` must be that id. It then claims
    `<run-id>.crossings/<next>` with `set -C`, appends `BOUNDARY-CROSSED(<next>): <outcome>`,
    moves the pointer's date and prints the run-key and the ledger path. Of any concurrent
    callers, one gets the claim. Exit 0: crossed; a pointer whose date could not move is a
    warning on stderr. Exit 1: no open run, an untrusted pointer, a missing ledger, no git work
    tree, or a failed claim or append; nothing is crossed and a claim made by this call is
    released, so a retry can cross. Exit 2: an outcome outside the grammar, or bad
-   arguments; nothing written. Exit 3: the run is not waiting at a boundary, or the boundary is
-   already taken; nothing written.
+   arguments; nothing written. Exit 3: the run is not waiting at the boundary before `<next>`,
+   another session holds it, or the boundary is already taken; nothing written.
 6. **`close`, at `Done`.** Removes the pointer, the ledger, the store, its id claims and the
    crossing claims, once the run record has been read for the final message. On an already-closed run it is a silent
    exit 0, so a restarted session that re-runs it loses nothing.

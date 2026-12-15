@@ -489,7 +489,8 @@ pipeline:
   `--policy` to the command if you want one.
 - After a `split` stop, a message typed in the old session that does not ask to continue the
   run there is answered and leaves the boundary alone, so the new session can still join. When
-  you ask, the old session crosses with `continued in the yielding session`.
+  you ask, the old session crosses with `continued in the yielding session`. Once another
+  session has joined, the old one can no longer take the run back.
 
 ### Run progress — status line (Claude Code)
 

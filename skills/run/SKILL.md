@@ -51,15 +51,17 @@ already has its input, its slug and its ledger, and step 2 re-runs what a new se
 1. Run `run-ledger.sh locate --run <run-id>`. When it prints nothing, STOP with
    `no open run <run-id>`; driven, write `BLOCKED resolve` through `driver-state.sh blocked`
    as any §0 STOP does.
-2. Read the LAST `RESOLVE:` line of the ledger. Re-run 0b, 1 and 1b with its flags minus
-   `--policy`, then add the joining `--policy` flags when the join had any. Load the memory
-   store and the intention view as at 1c-mem and 1c-int.
+2. Read the ledger. `<next>` is the phase on the ledger's last line, `BOUNDARY(<next>): split`,
+   or `BOUNDARY(<next>): compact` when the session that stopped there is gone. Any other last
+   line is the STOP of step 4. Take the LAST `RESOLVE:` line: re-run 0b, 1 and 1b with its
+   flags minus `--policy`, then add the joining `--policy` flags when the join had any. Load the
+   memory store and the intention view as at 1c-mem and 1c-int.
 3. Run the join call, instead of `open`. It is one Bash call. `$ledger` is expanded as in
    step 4 of §0, and the closing `EOF` starts at column 0:
 
 ```
 ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
-"$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
+"$ledger" cross <run-id> <next> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
 RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>
 EOF
 ```
@@ -70,8 +72,9 @@ EOF
 4. Exit 3 from `cross` is a STOP, and nothing is appended. The blocker is
    `{ resolve, reason: "run <run-id> is not waiting at a split boundary" | "boundary before <next> already taken by another session", options: stop here }`.
    Never `close`. Any other non-zero exit is a STOP too, with the stderr as the reason, unless
-   `cross` printed its line: then this session holds the run and only a later append failed.
-   Surface that failure and go on.
+   `cross` printed its line: then this session took the run and only a later append failed.
+   Surface that failure and append the missing lines before you go on. Without its `SESSION:`
+   line, the run still names the old session as its holder. When that append fails too, STOP.
 5. Rebuild with steps 3 to 6 of **Rebuild after compaction**: run-state, then walk from
    `next`.
 
@@ -302,8 +305,8 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
      Boundary before <q>: craft compacts this session and continues. Type anything to continue without it.
      ```
    - **No such line.** No mod answered, so nothing would restart the run after a stop. Cross at
-     once with `"$ledger" cross <run-id> <<<'not compacted: no boundary mod answered'` and go on
-     to step 1 in the same turn.
+     once with `"$ledger" cross <run-id> <q> <<<'not compacted: no boundary mod answered'` and go
+     on to step 1 in the same turn.
 
    **Stop protocol, `split`.** Append `BOUNDARY(<q>): split` with the same call, then run
    `driver-state.sh active`:
@@ -780,8 +783,12 @@ leave the boundary as it is, so the new session can still join.
 
 ```
 ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
-"$ledger" cross <run-id> <<<'<outcome>'
+"$ledger" cross <run-id> <next> <<<'<outcome>'
 ```
+
+`<next>` is the boundary the message is about: the phase in the first line of the plugin's
+prompt, or the phase this session stopped before. It is never the boundary the ledger waits at
+now, because a late message would then take a later stop.
 
 The outcome is one line of the grammar below. Where it comes from depends on the message:
 
@@ -806,14 +813,15 @@ continued in the yielding session    split, the person went on in the old sessio
 
 What the exit code says:
 
+- **Any exit 0.** This session holds the run now. When the ledger's last `SESSION:` line names
+  another session, append one with this session's id: a copy of that session crossed.
 - **Exit 0 on the plugin's prompt.** Follow **Rebuild after compaction**, then walk from
-  `<next>`. `cross` wrote the `BOUNDARY-CROSSED(<next>):` line, so walk step 0 does not check
-  `<next>` again.
+  `<next>`.
 - **Exit 0 on a person's message.** Answer that message first, as with any message mid-run,
   then walk on from `<next>` in the same turn, unless it asks the run to wait.
-- **Exit 3.** The boundary is already crossed, by this session or another one. Reply one line
-  and end the turn. Write nothing.
-- **Exit 2.** The outcome was refused. Fix it to the grammar and call again.
+- **Exit 3.** The boundary is already crossed, by this session or another one, or another
+  session holds the run. Reply one line with the stderr's reason and end the turn. Write nothing.
+- **Exit 2.** The outcome or the phase was refused. Fix the one the stderr names and call again.
 - **Any other non-zero exit.** Nothing was crossed and the boundary still waits. Surface the
   stderr and end the turn. The next message tries again.
 
@@ -843,11 +851,14 @@ instead of trusting the summary it just produced.
    Exit 1 (an `AWAITING(propose):` mismatch — the manifest or flags changed mid-run) or
    exit 2 → blocker `{ rebuild, reason, ≤3 options }`, never a guess. On exit 0, restore
    `completed`/`inFlight`/`next`/`awaitingHarnesses`/`parts`/`findings`/`background` from
-   the printed state, and surface its `warnings`. A non-null `pendingBoundary` is settled
-   before the walk resumes. On a message that came after the stop, follow **Boundary
-   crossing**. When the compaction landed inside the stop turn itself, finish the stop protocol:
-   in `split`, run its driven or undriven end; in `compact`, the acknowledgement is gone, so
-   cross with `not compacted: no report from the mod` and walk on.
+   the printed state, and surface its `warnings`. Another session holds the run
+   when `sessions` is not empty and `lastSession` is not `$CLAUDE_CODE_SESSION_ID`; a null
+   `lastSession` matches only a session that has no id. Append nothing, say so in one line
+   and end the turn in that case. A non-null `pendingBoundary` is settled before the walk
+   resumes. On a message that came after the stop, follow **Boundary crossing**. The walk never
+   resumes while a boundary is pending. When the compaction landed inside the stop turn itself, finish the stop
+   protocol: in `split`, run its driven or undriven end; in `compact`, the acknowledgement is
+   gone, so cross with `not compacted: no report from the mod` and walk on.
 4. **Only a background run survives.** A foreground spawn blocks the orchestrator, so a
    compaction can never land mid-spawn; only a background Bash run — recorded as
    `HARNESS-BG` — can outlive an orchestrator compaction.

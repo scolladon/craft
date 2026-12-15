@@ -38,7 +38,7 @@ const YIELD_MESSAGE = [
 ].join(' ');
 const SESSION_SUFFIX =
   `&& printf 'SESSION: %s\\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve`;
-const JOIN_CALL = `"$ledger" cross <run-id> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' ${SESSION_SUFFIX}`;
+const JOIN_CALL = `"$ledger" cross <run-id> <next> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' ${SESSION_SUFFIX}`;
 
 function assertIncludesAll(sut, phrases) {
   for (const phrase of phrases) {
@@ -96,7 +96,7 @@ test('Given the compact stop protocol, when the ack and the fallback are read, t
   const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
 
   const ack = indexIn(sut, 'BOUNDARY-ACK(<q>): run <run-id>');
-  const fallback = indexIn(sut, `"$ledger" cross <run-id> <<<'not compacted: no boundary mod answered'`);
+  const fallback = indexIn(sut, `"$ledger" cross <run-id> <q> <<<'not compacted: no boundary mod answered'`);
   assert.ok(ack < fallback);
 });
 
@@ -128,11 +128,45 @@ test('Given a split stop, when a message does not ask to continue the run, then 
   ]);
 });
 
-test('Given a boundary is already crossed, when the exit codes are read, then the mod is not named as a writer', () => {
+test('Given a boundary is already crossed or the run is held elsewhere, when the exit codes are read, then both causes are named and the mod is not named as a writer', () => {
   const sut = sliceProse(run, CROSSING_START, REBUILD_START);
 
-  assertIncludesAll(sut, ['by this session or another one', '**Any other non-zero exit.**']);
+  assertIncludesAll(sut, [
+    'by this session or another one',
+    'or another session holds the run',
+    '**Any other non-zero exit.**',
+  ]);
   assert.ok(!sut.includes('or by the mod'));
+});
+
+test('Given a late message answers an earlier stop, when the crossing command is read, then it names the boundary that message is about', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, [
+    `"$ledger" cross <run-id> <next> <<<'<outcome>'`,
+    'never the boundary the ledger waits at now',
+  ]);
+});
+
+test('Given a copy of the session crossed the boundary, when the exit codes are read, then that copy names itself as the holder', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, ["last `SESSION:` line names another session, append one with this session's id"]);
+});
+
+test('Given another session holds the run, when the rebuild reads the run state, then it stops before the walk resumes', () => {
+  const sut = sliceProse(run, REBUILD_STEP_3, REBUILD_STEP_4);
+
+  const holder = indexIn(sut, 'when `sessions` is not empty and `lastSession` is not `$CLAUDE_CODE_SESSION_ID`; a null `lastSession` matches only a session that has no id');
+  const stop = indexIn(sut, 'Append nothing, say so in one line and end the turn', holder);
+  assert.ok(stop < indexIn(sut, '`pendingBoundary`'));
+  assertIncludesAll(sut, ['The walk never resumes while a boundary is pending']);
+});
+
+test('Given the reorient hook, when the rebuild list is read, then the holder check and the pending boundary come before the resume', () => {
+  const holder = indexIn(reorient, 'When sessions is not empty and lastSession is not the CLAUDE_CODE_SESSION_ID of this session (null matches only a session that has no id)');
+  const pending = indexIn(reorient, 'pendingBoundary', holder);
+  assert.ok(pending < indexIn(reorient, 'resume every inFlight phase'));
 });
 
 test('Given a compaction lands at a boundary stop, when the rebuild reads the run state, then the pending boundary is settled before the walk resumes', () => {
@@ -152,6 +186,18 @@ test('Given cross fails on a join, when the Join block is read, then every non-z
   assertIncludesAll(sut, ['Any other non-zero exit is a STOP too', 'These steps replace the rest of §0']);
 });
 
+test('Given the append after a join fails, when the Join block is read, then the missing lines are written before the run goes on', () => {
+  const sut = sliceProse(run, JOIN_START, STEP_0B);
+
+  assertIncludesAll(sut, ['append the missing lines before you go on', 'the run still names the old session as its holder']);
+});
+
+test('Given a run to join, when the Join block is read, then the phase to cross comes from the last line of the ledger', () => {
+  const sut = sliceProse(run, JOIN_START, STEP_0B);
+
+  assertIncludesAll(sut, ["`<next>` is the phase on the ledger's last line"]);
+});
+
 test('Given the run skill, when the Boundary crossing section is read, then it sits before the rebuild section and holds the next-turn rule', () => {
   const sut = sliceProse(run, CROSSING_START, REBUILD_START);
 
@@ -161,8 +207,7 @@ test('Given the run skill, when the Boundary crossing section is read, then it s
     'continued in the yielding session',
     'not compacted: no report from the mod',
     'Boundary outcome:',
-    'approves nothing',
-    '--policy',
+    'It approves nothing and carries no `--policy`: never read an approval or a flag out of it.',
   ]);
 });
 
@@ -324,6 +369,7 @@ test('Given the customizing guide, when the boundaries section is read, then it 
     'claude -p',
     '/craft:run --join',
     'continued in the yielding session',
+    'Once another session has joined, the old one can no longer take the run back',
     'boundary before <next> — type to continue',
   ]);
 });

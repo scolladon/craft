@@ -3,9 +3,11 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const { LEDGER_SCRIPT, runsDirOf, runLedger, writeTranscript, bindRun } = require('./helpers/craft-run');
+const { pinnedGitEnv } = require('./helpers/tmp-git-repo');
 
+const CROSS = ['cross', 'demo', 'implementation'];
 const BOUNDARY_LINE = 'demo implementation BOUNDARY(implementation): compact';
 const CROSSED_LINE = 'demo implementation BOUNDARY-CROSSED(implementation): compacted 412000->81000';
 const VALID_OUTCOME = 'compacted 412000->81000';
@@ -28,7 +30,7 @@ test('Given a run whose last record is a pending boundary, when cross reads a co
   withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
     const sut = runLedger;
 
-    const result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
 
     assert.strictEqual(result.status, 0);
     assert.strictEqual(linesOf(run.ledgerPath).pop(), CROSSED_LINE);
@@ -43,7 +45,7 @@ test('Given a run whose last record is not a boundary, when cross runs, then it 
     const sut = runLedger;
     const before = fs.readFileSync(run.ledgerPath, 'utf8');
 
-    const result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
 
     assert.strictEqual(result.status, 3);
     assert.strictEqual(fs.readFileSync(run.ledgerPath, 'utf8'), before);
@@ -54,9 +56,9 @@ test('Given a run whose last record is not a boundary, when cross runs, then it 
 test('Given a boundary already crossed, when cross runs a second time, then it exits 3 and the ledger holds one crossing line', () => {
   withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
     const sut = runLedger;
-    sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    sut(run.main, CROSS, VALID_OUTCOME);
 
-    const result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
 
     assert.strictEqual(result.status, 3);
     assert.strictEqual(crossingLines(run.ledgerPath).length, 1);
@@ -81,7 +83,7 @@ for (const [label, outcome] of CONTROL_OUTCOMES) {
       const sut = runLedger;
       const before = fs.readFileSync(run.ledgerPath, 'utf8');
 
-      const result = sut(run.main, ['cross', 'demo'], outcome);
+      const result = sut(run.main, CROSS, outcome);
 
       assert.strictEqual(result.status, 2);
       assert.ok(result.stderr.includes(CONTROL_MESSAGE), result.stderr);
@@ -106,7 +108,7 @@ for (const [label, outcome] of GRAMMAR_OUTCOMES) {
       const sut = runLedger;
       const before = fs.readFileSync(run.ledgerPath, 'utf8');
 
-      const result = sut(run.main, ['cross', 'demo'], outcome);
+      const result = sut(run.main, CROSS, outcome);
 
       assert.strictEqual(result.status, 2);
       assert.ok(result.stderr.includes(GRAMMAR_MESSAGE), result.stderr);
@@ -126,7 +128,6 @@ const ACCEPTED_OUTCOMES = [
   'not compacted: the person spoke first',
   'not compacted: no report from the mod',
   'joined',
-  'continued in the yielding session',
 ];
 
 for (const outcome of ACCEPTED_OUTCOMES) {
@@ -134,7 +135,7 @@ for (const outcome of ACCEPTED_OUTCOMES) {
     withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
       const sut = runLedger;
 
-      const result = sut(run.main, ['cross', 'demo'], outcome);
+      const result = sut(run.main, CROSS, outcome);
 
       assert.strictEqual(result.status, 0);
       assert.strictEqual(linesOf(run.ledgerPath).pop(), `demo implementation BOUNDARY-CROSSED(implementation): ${outcome}`);
@@ -142,15 +143,107 @@ for (const outcome of ACCEPTED_OUTCOMES) {
   });
 }
 
-test('Given a valid outcome and a second argument, when cross runs, then it exits 2 with the usage', () => {
-  withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
+const YIELDER_OUTCOME = 'continued in the yielding session';
+const YIELDER_ID = '0a1b2c3d-1111-4111-8111-000000000001';
+const JOINER_ID = '0a1b2c3d-2222-4222-8222-000000000002';
+const sessionLine = (id) => `demo resolve SESSION: ${id}`;
+const SPLIT_LINE = 'demo implementation BOUNDARY(implementation): split';
+
+test('Given a split boundary and no session since the one that yielded, when that session crosses, then it exits 0', () => {
+  withRun({ ledgerLines: [sessionLine(YIELDER_ID), SPLIT_LINE] }, (run) => {
     const sut = runLedger;
 
-    const result = sut(run.main, ['cross', 'demo', '0a1b2c3d'], VALID_OUTCOME);
+    const result = sut(run.main, CROSS, YIELDER_OUTCOME, { CLAUDE_CODE_SESSION_ID: YIELDER_ID });
 
-    assert.strictEqual(result.status, 2);
-    assert.ok(result.stderr.includes('usage:'), result.stderr);
-    assert.strictEqual(crossingLines(run.ledgerPath).length, 0);
+    assert.strictEqual(result.status, 0);
+    assert.strictEqual(crossingLines(run.ledgerPath).length, 1);
+  });
+});
+
+const FOREIGN_HOLDERS = [
+  { title: 'a later session joined and yielded in turn', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID)], id: YIELDER_ID },
+  { title: 'the last session record is malformed', lines: [sessionLine(YIELDER_ID), 'demo resolve SESSION: '], id: YIELDER_ID },
+  { title: 'the ledger names no session', lines: [], id: YIELDER_ID },
+  { title: 'the caller has no session id', lines: [sessionLine(YIELDER_ID)], id: '' },
+  { title: 'neither the caller nor the ledger has a session id', lines: ['demo resolve SESSION: '], id: '' },
+];
+
+for (const { title, lines, id } of FOREIGN_HOLDERS) {
+  test(`Given a split boundary where ${title}, when the yielding session crosses, then it exits 3 and takes nothing`, () => {
+    withRun({ ledgerLines: [...lines, SPLIT_LINE] }, (run) => {
+      const sut = runLedger;
+
+      const result = sut(run.main, CROSS, YIELDER_OUTCOME, { CLAUDE_CODE_SESSION_ID: id });
+
+      assert.strictEqual(result.status, 3);
+      assert.match(result.stderr, /not held by this session/);
+      assert.strictEqual(crossingLines(run.ledgerPath).length, 0);
+      assert.strictEqual(fs.existsSync(crossingsOf(run.main)), false);
+    });
+  });
+}
+
+test('Given a run left open with a crossed boundary and no ledger file, when the same run id opens again, then its first boundary can be crossed', () => {
+  withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
+    const sut = runLedger;
+    sut(run.main, CROSS, VALID_OUTCOME);
+    fs.rmSync(run.ledgerPath);
+
+    const reopened = sut(run.main, ['open', 'demo']);
+    sut(run.main, ['append', 'demo', 'implementation'], 'BOUNDARY(implementation): compact');
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
+
+    assert.strictEqual(reopened.status, 0);
+    assert.strictEqual(result.status, 0);
+  });
+});
+
+const BAD_ARGUMENTS = [
+  ['no phase', ['cross', 'demo']],
+  ['an argument after the phase', [...CROSS, '0a1b2c3d']],
+  ['a phase holding a slash', ['cross', 'demo', '../implementation']],
+];
+
+for (const [title, args] of BAD_ARGUMENTS) {
+  test(`Given ${title}, when cross runs, then it exits 2 and takes nothing`, () => {
+    withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
+      const sut = runLedger;
+
+      const result = sut(run.main, args, VALID_OUTCOME);
+
+      assert.strictEqual(result.status, 2);
+      assert.strictEqual(crossingLines(run.ledgerPath).length, 0);
+      assert.strictEqual(fs.existsSync(crossingsOf(run.main)), false);
+    });
+  });
+}
+
+test('Given the run waits at a later boundary, when cross names the earlier one, then it exits 3 and the later one still waits', () => {
+  withRun({ ledgerLines: [BOUNDARY_LINE, CROSSED_LINE, 'demo validation BOUNDARY(validation): compact'] }, (run) => {
+    const sut = runLedger;
+    const before = fs.readFileSync(run.ledgerPath, 'utf8');
+
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
+
+    assert.strictEqual(result.status, 3);
+    assert.match(result.stderr, /not waiting at the boundary before implementation/);
+    assert.strictEqual(fs.readFileSync(run.ledgerPath, 'utf8'), before);
+    assert.strictEqual(fs.existsSync(crossingsOf(run.main)), false);
+  });
+});
+
+test('Given another caller holds the claim and has not written its line yet, when cross runs, then it exits 3 and writes nothing', () => {
+  withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
+    const sut = runLedger;
+    const before = fs.readFileSync(run.ledgerPath, 'utf8');
+    fs.mkdirSync(crossingsOf(run.main));
+    fs.writeFileSync(path.join(crossingsOf(run.main), 'implementation'), '');
+
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
+
+    assert.strictEqual(result.status, 3);
+    assert.match(result.stderr, /already taken/);
+    assert.strictEqual(fs.readFileSync(run.ledgerPath, 'utf8'), before);
   });
 });
 
@@ -163,7 +256,7 @@ test('Given a pointer dated in the past, when cross succeeds, then the pointer t
     const text = fs.readFileSync(pointer, 'utf8');
     fs.utimesSync(pointer, PAST_SECONDS, PAST_SECONDS);
 
-    const result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
 
     assert.strictEqual(result.status, 0);
     assert.strictEqual(fs.readFileSync(pointer, 'utf8'), text);
@@ -174,7 +267,7 @@ test('Given a pointer dated in the past, when cross succeeds, then the pointer t
 test('Given a transcript holding only the cross stdout, when locate --transcript runs, then it binds the run', () => {
   withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
     const sut = runLedger;
-    const crossed = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    const crossed = sut(run.main, CROSS, VALID_OUTCOME);
     const transcript = writeTranscript(run.parent, [crossed.stdout]);
 
     const result = sut(run.main, ['locate', '--transcript', transcript]);
@@ -190,7 +283,7 @@ test('Given a crossings directory that is a symlink, when cross runs, then it ex
     fs.symlinkSync(target, crossingsOf(run.main));
     const before = fs.readFileSync(run.ledgerPath, 'utf8');
 
-    const result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
 
     assert.strictEqual(result.status, 1);
     assert.deepStrictEqual(fs.readdirSync(target), []);
@@ -208,13 +301,13 @@ test('Given a read-only ledger, when cross fails then runs again after the ledge
     let failed;
     let leftBehind;
     try {
-      failed = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+      failed = sut(run.main, CROSS, VALID_OUTCOME);
       leftBehind = fs.readdirSync(crossingsOf(run.main));
     } finally {
       fs.chmodSync(run.ledgerPath, WRITABLE_FILE_MODE);
     }
 
-    const result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    const result = sut(run.main, CROSS, VALID_OUTCOME);
 
     assert.notStrictEqual(failed.status, 0);
     assert.deepStrictEqual(leftBehind, []);
@@ -232,7 +325,7 @@ test('Given a run directory that takes no new file, when cross writes the crossi
     fs.chmodSync(runsDirOf(run.main), READ_ONLY_DIR_MODE);
     let result;
     try {
-      result = sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+      result = sut(run.main, CROSS, VALID_OUTCOME);
     } finally {
       fs.chmodSync(runsDirOf(run.main), WRITABLE_DIR_MODE);
     }
@@ -248,15 +341,15 @@ const EXECUTABLE_MODE = 0o755;
 function withFailingTouch(parent) {
   const stubDir = fs.mkdtempSync(path.join(parent, 'stub-'));
   fs.writeFileSync(path.join(stubDir, 'touch'), '#!/bin/sh\nexit 1\n', { mode: EXECUTABLE_MODE });
-  return { ...process.env, PATH: `${stubDir}${path.delimiter}${process.env.PATH}` };
+  return { PATH: `${stubDir}${path.delimiter}${process.env.PATH}` };
 }
 
 test('Given a pointer whose date cannot move, when cross runs, then it exits 0 with a warning and prints the run key', () => {
   withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
-    const sut = [LEDGER_SCRIPT, 'cross', 'demo'];
+    const sut = runLedger;
     const env = withFailingTouch(run.parent);
 
-    const result = spawnSync('bash', sut, { cwd: run.main, input: VALID_OUTCOME, encoding: 'utf8', env });
+    const result = sut(run.main, CROSS, VALID_OUTCOME, env);
 
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout, `${run.runKey} ${run.ledgerPath}\n`);
@@ -268,7 +361,7 @@ test('Given a pointer whose date cannot move, when cross runs, then it exits 0 w
 test('Given a crossed boundary, when close runs, then the crossings directory is removed', () => {
   withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {
     const sut = runLedger;
-    sut(run.main, ['cross', 'demo'], VALID_OUTCOME);
+    sut(run.main, CROSS, VALID_OUTCOME);
 
     const result = sut(run.main, ['close', 'demo']);
 
@@ -277,16 +370,9 @@ test('Given a crossed boundary, when close runs, then the crossings directory is
   });
 });
 
-const PINNED_GIT_ENV = {
-  PATH: process.env.PATH,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-};
-
 function crossAsync(cwd, outcome) {
   return new Promise((resolve) => {
-    const child = spawn('bash', [LEDGER_SCRIPT, 'cross', 'demo'], { cwd, env: PINNED_GIT_ENV });
+    const child = spawn('bash', [LEDGER_SCRIPT, ...CROSS], { cwd, env: pinnedGitEnv() });
     child.on('error', () => resolve({ status: null }));
     child.on('close', (status) => resolve({ status }));
     child.stdin.end(outcome);

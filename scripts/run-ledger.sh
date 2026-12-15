@@ -15,7 +15,7 @@
 #        run-ledger.sh locate --transcript <path>
 #        run-ledger.sh locate --run <run-id>
 #        run-ledger.sh close <run-id>
-#        run-ledger.sh cross <run-id>
+#        run-ledger.sh cross <run-id> <next>
 #        run-ledger.sh dir
 # append stamps each PHASE-START(<phase>): record with its own UTC clock.
 # defer reads one impact entry on stdin, stores it as the next `## I<n>` block
@@ -48,7 +48,9 @@ readonly TRIAGE_PHASE='impact-triage'
 readonly CROSSINGS_SUFFIX='.crossings'
 readonly CROSS_REFUSED_EXIT=3
 readonly BOUNDARY_RECORD_PATTERN='^BOUNDARY\(([a-z][a-z0-9-]*)\): (compact|split)$'
-readonly OUTCOME_PATTERN='^(compacted( [0-9]+->[0-9]+)?|not compacted: (context [0-9]+ below [0-9]+|compaction skipped|compaction failed|compaction refused|no boundary mod answered|the person spoke first|no report from the mod)|joined|continued in the yielding session)$'
+readonly SESSION_RECORD_PATTERN='^SESSION: ([0-9a-f][0-9a-f-]{7,63})$'
+readonly YIELDER_OUTCOME='continued in the yielding session'
+readonly OUTCOME_PATTERN='^(compacted( [0-9]+->[0-9]+)?|not compacted: (context [0-9]+ below [0-9]+|compaction skipped|compaction failed|compaction refused|no boundary mod answered|the person spoke first|no report from the mod)|joined|'"$YIELDER_OUTCOME"')$'
 
 usage_exit() {
   cat >&2 <<'EOF'
@@ -58,7 +60,7 @@ usage: run-ledger.sh open <run-id>
        run-ledger.sh verdict <run-id> <impact-id> <verdict>
        run-ledger.sh locate --transcript <path> | --run <run-id>
        run-ledger.sh close <run-id>
-       run-ledger.sh cross <run-id>
+       run-ledger.sh cross <run-id> <next>
        run-ledger.sh dir
 EOF
   exit 2
@@ -229,7 +231,7 @@ cmd_open() {
   target="$(ledger_path "$run_id")"
   write_atomically "$target" "$LEDGER_HEADER"
   write_atomically "$(impacts_path "$run_id")" "$IMPACTS_HEADER"
-  rm -rf "$(impact_claims_path "$run_id")"
+  rm -rf "$(impact_claims_path "$run_id")" "$(crossings_path "$run_id")"
   warn_if_replacing "$run_id"
   run_key="$run_id@$(utc_now)"
   write_atomically "$(pointer_path "$run_id")" "$run_key $target"
@@ -467,14 +469,30 @@ read_outcome() {
   outcome="$input"
 }
 
-# Sets `next` to the phase named by the ledger's last record when that record is a boundary.
-pending_next() {
-  local run_id="$1" last record
-  last="$(grep -E -e "^$run_id " "$ledger" | tail -n 1)" || return 1
-  record="${last#"$run_id" }"
-  record="${record#* }"
-  [[ $record =~ $BOUNDARY_RECORD_PATTERN ]] || return 1
-  next="${BASH_REMATCH[1]}"
+# Prints the text of the run's last record that opens with `token`, nothing when there is none.
+last_record() {
+  local run_id="$1" token="${2:-}" last
+  last="$(grep -E -e "^$run_id [^ ]+ $token" "$ledger" | tail -n 1)" || return 0
+  last="${last#"$run_id" }"
+  printf '%s' "${last#* }"
+}
+
+# The caller names the boundary it was told to cross: a late call never takes the one after it.
+require_pending_boundary() {
+  local run_id="$1" next="$2" record
+  record="$(last_record "$run_id")"
+  if [[ $record =~ $BOUNDARY_RECORD_PATTERN ]] && [ "${BASH_REMATCH[1]}" = "$next" ]; then return 0; fi
+  die "cross: run $run_id is not waiting at the boundary before $next" "$CROSS_REFUSED_EXIT"
+}
+
+# Any session may join a run that waits. The one that yielded goes on only while no other
+# session has joined since: past that point, the boundary that waits is not the one it left.
+require_holding_session() {
+  local run_id="$1" outcome="$2" record
+  [ "$outcome" = "$YIELDER_OUTCOME" ] || return 0
+  record="$(last_record "$run_id" 'SESSION:')"
+  if [[ $record =~ $SESSION_RECORD_PATTERN ]] && [ "${BASH_REMATCH[1]}" = "${CLAUDE_CODE_SESSION_ID:-}" ]; then return 0; fi
+  die "cross: run $run_id is not held by this session; take it with /craft:run --join $run_id" "$CROSS_REFUSED_EXIT"
 }
 
 # noclobber makes bash open the claim with O_EXCL: of any concurrent callers, one creates it.
@@ -498,14 +516,16 @@ redate_pointer() {
 }
 
 cmd_cross() {
-  [ $# -eq 1 ] || usage_exit
-  local run_id="$1" outcome next claims
+  [ $# -eq 2 ] || usage_exit
+  local run_id="$1" next="$2" outcome claims
   require_run_id "$run_id"
+  is_valid_phase "$next" || die "invalid phase: $next" 2
   read_outcome
   resolve_git_common || die "not inside a git repository's work tree"
   require_trusted_pointer "$run_id"
   require_ledger
-  pending_next "$run_id" || die "cross: run $run_id is not waiting at a boundary" "$CROSS_REFUSED_EXIT"
+  require_pending_boundary "$run_id" "$next"
+  require_holding_session "$run_id" "$outcome"
   claims="$(crossings_path "$run_id")"
   claim_crossing "$claims" "$next"
   append_crossing "$run_id" "$next" "$outcome" "$claims/$next"
