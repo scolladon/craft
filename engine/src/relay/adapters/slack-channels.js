@@ -15,7 +15,10 @@ export const createOnce = () => {
       if (attempts.has(key)) return attempts.get(key);
       const attempt = make();
       attempts.set(key, attempt);
-      attempt.catch(() => attempts.delete(key));
+      // A forgotten attempt that fails late must leave the one that replaced it alone.
+      attempt.catch(() => {
+        if (attempts.get(key) === attempt) attempts.delete(key);
+      });
       return attempt;
     },
     forget: (key) => attempts.delete(key),

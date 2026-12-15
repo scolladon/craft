@@ -97,7 +97,7 @@ Then the first question registers a lane, with no `lanes` row and no restart.
 
 - The channel is named after the repository directory, lower-cased, with each run of other characters turned into `-`. `my_repo` stays `my_repo`; `My Repo` becomes `my-repo`. The daemon creates the public channel on the first question, or reuses it by name, and invites the allow-list. `projects` maps a project to a channel id instead.
 - Two repositories whose directories share a name share the channel. Each has its own lane and its own thread.
-- The task is the craft run bound to the session's transcript. With no run, it is `job-<job id>`.
+- The task is the craft run bound to the session's transcript, cut to 80 characters. With no run, it is `job-<job id>`.
 - The daemon's home must reach the session. With the default home nothing is needed. With another `CRAFT_RELAY_HOME`, set `env.CRAFT_RELAY_HOME` in your user settings.
 
 Set `mention` as described above. A session that starts a craft run after its first question moves to a new thread.
@@ -148,7 +148,8 @@ The canned adapter answers a session's questions by itself, with no human. Use i
 
 - A lane socket accepts one verb, `ask`. Any other request is refused, and so is a request over 1 MiB.
 - The control socket accepts one verb, `register`. It refuses, with a reason the hook prints: `not JSON`, `request must be an object`, `only register is accepted`, `repo must be 16 hex digits`, `project cannot name a Slack channel`, `task must be a slug`, `owner must be a slug`, `lane limit reached`, `request too large` (over 4 KiB) and `lane unavailable`. A request that carries a field it does not name is not refused: the extra field is ignored.
-- The hook's git calls drop every environment variable that starts with `GIT_`. Other variables and your own git config still apply. The hook does nothing when the project directory is a bare repository or a git directory.
+- The hook's git calls drop every environment variable that starts with `GIT_`, and set `GIT_NO_LAZY_FETCH` so a missing object is never fetched. Other variables, your own git config and the repository's `.git/config` still apply. The hook does nothing when the project directory is a bare repository or a git directory.
+- Each program the hook starts is stopped after 30 seconds. The session prompt then appears.
 - The hook reads the manifest blob only up to 64 KiB (65536 bytes). A larger one is refused, and so is a directory or a submodule at that path. A symlink is not followed: its target path is read as the manifest text.
 - The repository can only say yes. The channel, the workspace, the answerers and the mention mode come from your `config.json`.
 - An opted-in repository you do not trust can still do this, once you run a background session in it with craft enabled and the daemon up: post each question of that session in a public channel named after its directory, which the daemon creates, or reuses if the bot is already in it; mention `<!here>` or your answerers in that channel; take one registered lane out of 64; and have the allow-listed people's answers reach that session.
@@ -194,15 +195,16 @@ When the plugin hook fails, it prints nothing on stdout and one line on stderr: 
 | Reason | Meaning |
 |---|---|
 | `unparseable stdin` | the hook payload is not JSON |
+| `repository lookup failed (<cause>)` | git could not start, or was stopped |
 | `manifest refused: not a file` | `.claude/workflow.md` at `HEAD` is a directory or a submodule |
 | `manifest refused: over 65536 bytes` | the manifest is larger than 64 KiB |
-| `manifest lookup failed (exit <n>)` | a git call failed |
+| `manifest lookup failed (<cause>)` | a git call failed |
 | `manifest parser unavailable (<code>)` | the YAML parser did not load |
-| `manifest unparseable: <line>` | the frontmatter does not parse. The line is the parser's first line. It may quote a tag or an alias name from the file, with control characters replaced by `?`. |
+| `manifest unparseable: <line>` | the frontmatter does not parse. The line is the parser's first line. It may quote a tag or an alias name from the file. |
 | `relay refused: <problem>` | `relay` is not the string `slack` |
 | `project name cannot name a Slack channel` | the directory name slugs to nothing Slack accepts |
 | `unreadable job id` | `CLAUDE_JOB_DIR` does not end in a usable job id |
-| `task lookup failed (exit <n>)` | the run ledger lookup failed |
+| `task lookup failed (<cause>)` | the run ledger lookup failed |
 | `unrelayable payload` | the question cannot be mapped to a post |
 | `relay not running (<code>)` | the control socket is unreachable |
 | `register timed out` | no reply from the control socket within 5 seconds |
@@ -210,6 +212,8 @@ When the plugin hook fails, it prints nothing on stdout and one line on stderr: 
 | `unparseable reply` | the daemon's reply is not JSON |
 | `reply without a valid lane` | the reply names no registered lane |
 | `registration failed (<message>)` | an unexpected error while registering |
+
+`<cause>` is `exit <n>`, or an error code or a signal such as `ENOENT`, `ETIMEDOUT` or `SIGKILL`. In every reason, control and formatting characters become spaces, and the text is cut to 300 characters.
 
 After registration, the hook asks on the lane socket, and the reasons of the launcher hook apply.
 

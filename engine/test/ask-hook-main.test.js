@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { readOptInWith, runAskHook } from '../src/ask-hook-main.js';
 
 const realLoader = () => import('../src/frontmatter.js');
-const CONTROL_CHARACTER = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]');
+const UNPRINTABLE = new RegExp('[\\p{Cc}\\p{Cf}\\u2028\\u2029]', 'u');
 const SOURCE_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ask-hook-main.js');
 
 describe('readOptInWith', () => {
@@ -68,19 +68,16 @@ describe('readOptInWith', () => {
     assert.deepEqual(result, { optedIn: true });
   });
 
-  it('Given an unknown tag and an unknown alias carrying control characters, When read, Then the problem is one line without a control character', async () => {
+  it('Given a manifest that does not parse, When read, Then the problem holds the first line of the parser message only', async () => {
     // Arrange
-    const sut = readOptInWith(realLoader);
-    const texts = ['---\nrelay: !<tag:x\u001b[31m> v\n---\n', '---\nrelay: *a\u001b[31mb\n---\n'];
+    const loadParser = async () => ({ parseManifestContent: () => { throw new Error('bad tag (1:2)\n quoted file text'); } });
+    const sut = readOptInWith(loadParser);
 
     // Act
-    const results = await Promise.all(texts.map((text) => sut(text)));
+    const result = await sut('anything');
 
     // Assert
-    for (const result of results) {
-      assert.match(result.problem, /^manifest unparseable: [^\n]*$/);
-      assert.doesNotMatch(result.problem, CONTROL_CHARACTER);
-    }
+    assert.deepEqual(result, { problem: 'manifest unparseable: bad tag (1:2)' });
   });
 });
 
@@ -116,11 +113,11 @@ describe('runAskHook', () => {
     ...extra,
   });
 
-  const stubRun = ({ revParse, batch = BLOB_LINE } = {}) => (command, args) => {
+  const stubRun = ({ revParse, batch = BLOB_LINE, manifest = '---\nrelay: slack\n---\n' } = {}) => (command, args) => {
     if (command === 'bash') return { status: 0, stdout: '' };
     if (args.includes('rev-parse')) return revParse ?? { status: 0, stdout: `${common}\nfalse\n` };
     if (args.includes('--batch-check')) return { status: 0, stdout: batch };
-    return { status: 0, stdout: '---\nrelay: slack\n---\n' };
+    return { status: 0, stdout: manifest };
   };
 
   const countingLoader = (loader) => () => {
@@ -172,12 +169,34 @@ describe('runAskHook', () => {
     const failing = () => Promise.reject(Object.assign(new Error('gone'), { code: 'ERR_MODULE_NOT_FOUND' }));
     const sut = runAskHook;
 
+    const stdout = capture();
+
     // Act
-    await sut({ stdin: askPayload, env: env(), stdout: capture(), stderr, connect, run: stubRun(), home: '/unused-home', loadParser: failing });
+    await sut({ stdin: askPayload, env: env(), stdout, stderr, connect, run: stubRun(), home: '/unused-home', loadParser: failing });
 
     // Assert
+    assert.equal(stdout.out, '');
     assert.equal(stderr.out, 'relay-hook: manifest parser unavailable (ERR_MODULE_NOT_FOUND); falling back to the session prompt\n');
   });
+
+  for (const [label, manifest] of [
+    ['an unknown tag holding a terminal escape', '---\nrelay: !<tag:x\u001b[31m> v\n---\n'],
+    ['an unknown alias holding a terminal escape', '---\nrelay: *a\u001b[31mb\n---\n'],
+    ['a relay value holding escaped controls and a direction override', '---\nrelay: "\\x9b2J\\x85next\\u2028line\\u202egnp"\n---\n'],
+  ]) {
+    it(`Given ${label}, When the ask hook runs, Then stderr is one line of printable text`, async () => {
+      // Arrange
+      const sut = hook;
+
+      // Act
+      const result = await sut(env(), stubRun({ manifest }));
+
+      // Assert
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /^relay-hook: (manifest unparseable|relay refused): .+; falling back to the session prompt\n$/);
+      assert.doesNotMatch(result.stderr.slice(0, -1), UNPRINTABLE);
+    });
+  }
 });
 
 describe('runAskHook register deadline', () => {
@@ -214,11 +233,10 @@ describe('runAskHook register deadline', () => {
     const sut = runAskHook;
 
     // Act
-    const done = sut({ stdin: payload, env, stdout: capture(), stderr, connect, run, home: '/unused-home', loadParser: realLoader });
-    await Promise.race([done, new Promise((resolve) => setTimeout(resolve, REPLY_DELAY_MS * 4))]);
+    await sut({ stdin: payload, env, stdout: capture(), stderr, connect, run, home: '/unused-home', loadParser: realLoader });
 
     // Assert
-    assert.doesNotMatch(stderr.out, /register timed out/);
+    assert.equal(stderr.out, 'relay-hook: daemon unreachable (ENOENT); falling back to the session prompt\n');
   });
 });
 

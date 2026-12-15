@@ -65,7 +65,7 @@ describe('ask-hook bin', () => {
     daemon = spawn(process.execPath, [
       DAEMON, '--adapter', 'canned', '--canned-delay-s', '0', '--lanes', join(home, 'lanes'),
       '--sock-dir', join(home, 'sock'), '--state', join(home, 'state'),
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: { PATH: PINNED_PATH, HOME: tmp } });
     try {
       await untilExists(join(home, 'sock', '_register.sock'));
     } catch (error) {

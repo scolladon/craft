@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { isAbsolute } from 'node:path';
 import { describe, it } from 'node:test';
-import { CONTROL_SOCKET, REGISTERED_LANE, relayHomeOf } from '../../src/relay/home.js';
+import { CONTROL_SOCKET, REGISTERED_LANE, laneSocketPath, relayHomeOf, sockDirOf } from '../../src/relay/home.js';
 
 describe('REGISTERED_LANE', () => {
   it('Given p_ and 16 hex digits, When matched against the registered lane pattern, Then it matches', () => {
@@ -46,6 +46,19 @@ describe('CONTROL_SOCKET', () => {
 
     // Assert
     assert.equal(result, '_register.sock');
+  });
+});
+
+describe('socket paths', () => {
+  it('Given a relay home and a lane id, When its socket path is built, Then it is <home>/sock/<id>.sock', () => {
+    // Arrange
+    const sut = laneSocketPath;
+
+    // Act
+    const result = sut(sockDirOf('/relay'), 'p_0123456789abcdef');
+
+    // Assert
+    assert.equal(result, '/relay/sock/p_0123456789abcdef.sock');
   });
 });
 

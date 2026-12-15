@@ -5,17 +5,15 @@ import { parseArgs } from 'node:util';
 import { createCannedAdapter } from './adapters/canned.js';
 import { createSlackAdapter } from './adapters/slack.js';
 import { loadConfig } from './config.js';
-import { CONTROL_SOCKET } from './home.js';
+import { CONTROL_SOCKET, laneSocketPath } from './home.js';
 import { isObject, parseJson } from './json.js';
 import { MAX_REGISTERED_LANES, createLaneRegistry, parseLaneTable, registerProblem } from './lanes.js';
+import { oneLine } from './one-line.js';
 import { HEARTBEAT_S, createRelay } from './relay.js';
 
 export const ASK_KINDS = Object.freeze(['question']);
 
 const CONTROL_CHARACTER = /[\p{Cc}\u{2028}\u{2029}]/u;
-
-// Logged text must never start a line of its own: heartbeat lines in the log are trusted.
-export const oneLine = (text) => text.replace(new RegExp(CONTROL_CHARACTER, 'gu'), ' ');
 
 const isNonEmptyString = (value) => typeof value === 'string' && value !== '';
 
@@ -77,7 +75,7 @@ const OWNER_ONLY_FILE = 0o600;
 const REGISTERED_ID_DIGITS = 16;
 const REGISTERED_WORST_CASE_ID = `p_${'0'.repeat(REGISTERED_ID_DIGITS)}`;
 
-const pathBytes = (sockDir, id) => Buffer.byteLength(join(sockDir, `${id}.sock`));
+const pathBytes = (sockDir, id) => Buffer.byteLength(laneSocketPath(sockDir, id));
 
 export const socketPathProblem = (sockDir, lanes) => {
   for (const lane of lanes.values()) {
@@ -126,6 +124,7 @@ const prepareDirectories = ({ state, 'sock-dir': sockDir }) => {
   chmodSync(sockDir, OWNER_ONLY_DIR);
 };
 
+// Logged text must never start a line of its own: heartbeat lines in the log are trusted.
 const createLog = (state, now = Date.now) => (line) =>
   appendFileSync(join(state, 'relay.log'), `${new Date(now()).toISOString()} ${oneLine(line)}\n`, { mode: OWNER_ONLY_FILE });
 
@@ -245,9 +244,7 @@ const listenAt = (path, onConnection, label) =>
     }
   });
 
-const socketPathOf = (sockDir, id) => join(sockDir, `${id}.sock`);
-
-const listenOn = (context, sockDir) => listenAt(socketPathOf(sockDir, context.lane.id), handle(context), `lane ${context.lane.id}`);
+const listenOn = (context, sockDir) => listenAt(laneSocketPath(sockDir, context.lane.id), handle(context), `lane ${context.lane.id}`);
 
 const closeServer = (server) => new Promise((resolve) => (server.listening ? server.close(() => resolve()) : resolve()));
 
@@ -287,7 +284,7 @@ const createLaneManager = ({ relay, adapter, log, sockDir, laneCap }) => {
   const tearDown = async (id, slot) => {
     for (const socket of slot.context.sockets) socket.destroy();
     await closeServer(await slot.ready);
-    rmSync(socketPathOf(sockDir, id), { force: true });
+    rmSync(laneSocketPath(sockDir, id), { force: true });
     await adapter.forget?.(id);
     log(`evicted lane=${id}`);
   };

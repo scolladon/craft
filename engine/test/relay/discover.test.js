@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -9,8 +9,10 @@ import {
   gitEnvOf,
   MAX_MANIFEST_BYTES,
   RUN_LEDGER,
+  SPAWN_TIMEOUT_MS,
   manifestEntryOf,
 } from '../../src/relay/discover.js';
+import { registerProblem } from '../../src/relay/lanes.js';
 import { repoKeyOf } from '../../src/relay/project.js';
 
 const SHA = 'a'.repeat(40);
@@ -91,7 +93,7 @@ const discover = async ({ env, payload = {}, overrides = {}, verdict, common, ro
 };
 
 describe('gitEnvOf', () => {
-  it('Given GIT_DIR, GIT_COMMON_DIR, GIT_OBJECT_DIRECTORY, GIT_WORK_TREE and PATH, When filtered, Then only PATH and the non-git names remain', () => {
+  it('Given GIT_DIR, GIT_COMMON_DIR, GIT_OBJECT_DIRECTORY, GIT_WORK_TREE and PATH, When filtered, Then only the non-git names remain and lazy fetches are off', () => {
     // Arrange
     const env = {
       GIT_DIR: '/x',
@@ -108,7 +110,7 @@ describe('gitEnvOf', () => {
     const result = sut(env);
 
     // Assert
-    assert.deepEqual(result, { PATH: '/bin', HOME: '/h', GITHUB_TOKEN: 't' });
+    assert.deepEqual(result, { PATH: '/bin', HOME: '/h', GITHUB_TOKEN: 't', GIT_NO_LAZY_FETCH: '1' });
   });
 });
 
@@ -120,6 +122,7 @@ describe('manifestEntryOf', () => {
     ['a 64-hex blob', `${SHA_64} blob 12`, { sha: SHA_64 }],
     ['a tree', `${SHA} tree 12`, NOT_A_FILE],
     ['a commit', `${SHA} commit 3`, NOT_A_FILE],
+    ['a submodule, which has no size', `${SHA} submodule`, NOT_A_FILE],
     ['garbage', 'garbage', null],
     ['trailing words', `${SHA} blob 12 extra`, null],
     ['two lines', `${SHA} blob 12\n${SHA} blob 12`, null],
@@ -190,15 +193,38 @@ describe('discoverRegistration', () => {
       '--git-common-dir',
       '--is-inside-git-dir',
     ]);
-    assert.deepEqual(
-      Object.keys(calls[0].options.env).filter((name) => name.startsWith('GIT_')),
-      [],
-    );
+  });
+
+  it('Given an inherited GIT_DIR and GIT_OBJECT_DIRECTORY, When discovered, Then every spawn runs without them, without lazy fetches and with a timeout', async () => {
+    // Arrange
+    const fixture = realCommon();
+    const env = envOf(fixture.root, { GIT_DIR: '/elsewhere', GIT_OBJECT_DIRECTORY: '/elsewhere', PATH: '/bin' });
+    const gitNamesOf = (options) => Object.keys(options.env).filter((name) => name.startsWith('GIT_'));
+
+    // Act
+    const { calls } = await discover({ env, ...fixture });
+
+    // Assert
+    assert.deepEqual(calls.map(({ args }) => args.find((arg) => ['rev-parse', '--batch-check', 'blob', 'locate'].includes(arg))), ['rev-parse', '--batch-check', 'blob', 'locate']);
+    assert.deepEqual(calls.map(({ options }) => gitNamesOf(options)), calls.map(() => ['GIT_NO_LAZY_FETCH']));
+    assert.deepEqual(calls.map(({ options }) => options.timeout), calls.map(() => SPAWN_TIMEOUT_MS));
+  });
+
+  it('Given a project dir inside the git dir itself, When discovered, Then it is silent and the manifest is never looked up', async () => {
+    // Arrange
+    const fixture = realCommon();
+    const overrides = { 'rev-parse': { status: 0, stdout: `${fixture.common}\ntrue\n` } };
+
+    // Act
+    const { result, calls } = await discover({ overrides, ...fixture });
+
+    // Assert
+    assert.deepEqual(result, { silent: true });
+    assert.equal(calls.length, 1);
   });
 
   const silentRows = [
     ['rev-parse fails', { 'rev-parse': { status: 128, stdout: '' } }],
-    ['the cwd is inside a git dir', { 'rev-parse': { status: 0, stdout: '/x/.git\ntrue\n' } }],
     ['the manifest is missing', { 'batch-check': { status: 0, stdout: 'HEAD:.claude/workflow.md missing\n' } }],
     ['the manifest does not opt in', {}, { optedIn: false }],
   ];
@@ -421,6 +447,38 @@ describe('discoverRegistration', () => {
     assert.deepEqual(result, { reason: 'task lookup failed (exit 2)' });
   });
 
+  const brokenSpawnRows = [
+    ['rev-parse cannot start', { 'rev-parse': { status: null, stdout: null, error: { code: 'ENOENT' } } }, 'repository lookup failed (ENOENT)'],
+    ['rev-parse times out', { 'rev-parse': { status: null, stdout: '', signal: 'SIGTERM', error: { code: 'ETIMEDOUT' } } }, 'repository lookup failed (ETIMEDOUT)'],
+    ['the manifest lookup is killed', { 'batch-check': { status: null, stdout: '', signal: 'SIGKILL' } }, 'manifest lookup failed (SIGKILL)'],
+    ['the blob read times out', { blob: { status: null, stdout: '', signal: 'SIGTERM', error: { code: 'ETIMEDOUT' } } }, 'manifest lookup failed (ETIMEDOUT)'],
+    ['bash cannot start', { locate: { status: null, stdout: null, error: { code: 'ENOENT' } } }, 'task lookup failed (ENOENT)'],
+  ];
+  for (const [label, overrides, reason] of brokenSpawnRows) {
+    it(`Given ${label}, When discovered, Then the reason names the cause`, async () => {
+      // Arrange
+      const sut = discover;
+
+      // Act
+      const { result } = await sut({ overrides });
+
+      // Assert
+      assert.deepEqual(result, { reason });
+    });
+  }
+
+  it('Given a run id of 100 characters, When discovered, Then the task is cut to what the daemon accepts', async () => {
+    // Arrange
+    const overrides = { locate: { status: 0, stdout: `${'r'.repeat(100)} /x/ledger.md\n` } };
+
+    // Act
+    const { result } = await discover({ overrides });
+
+    // Assert
+    assert.equal(result.request.task, 'r'.repeat(80));
+    assert.equal(registerProblem(result.request), null);
+  });
+
   it('Given an opted-in repository, When discovered, Then the register request is complete', async () => {
     // Arrange
     const fixture = realCommon();
@@ -534,6 +592,55 @@ describe('discoverRegistration against real repositories', () => {
     // Assert
     assert.deepEqual(result, { silent: true });
     assert.deepEqual(received, []);
+  });
+
+  it('Given the git directory of an opted-in repository, When discovered from it, Then it is silent and no blob is read', async () => {
+    // Arrange
+    const repo = initRepo('tsgit', MANIFEST_TEXT);
+
+    // Act
+    const { result, received } = await discoverReal(join(repo, '.git'));
+
+    // Assert
+    assert.deepEqual(result, { silent: true });
+    assert.deepEqual(received, []);
+  });
+
+  it('Given a submodule at the manifest path, When discovered, Then the manifest is refused as not a file', async () => {
+    // Arrange
+    const repo = initRepo('tsgit', MANIFEST_TEXT);
+    const commitElsewhere = '1'.repeat(40);
+    git(repo, 'rm', '-q', '--cached', '.claude/workflow.md');
+    git(repo, 'update-index', '--add', '--cacheinfo', `160000,${commitElsewhere},.claude/workflow.md`);
+    git(repo, 'commit', '-q', '-m', 'submodule');
+
+    // Act
+    const { result } = await discoverReal(repo);
+
+    // Assert
+    assert.deepEqual(result, NOT_A_FILE);
+  });
+
+  it('Given a repository that names a fetch command for its missing objects, When discovered, Then that command never runs', async () => {
+    // Arrange
+    const repo = initRepo('tsgit', MANIFEST_TEXT);
+    const marker = join(repo, 'fetched');
+    const blob = git(repo, 'rev-parse', 'HEAD:.claude/workflow.md').trim();
+    rmSync(join(repo, '.git', 'objects', blob.slice(0, 2), blob.slice(2)), { force: true });
+    for (const [key, value] of [
+      ['core.repositoryformatversion', '1'],
+      ['extensions.partialClone', 'origin'],
+      ['remote.origin.promisor', 'true'],
+      ['remote.origin.url', repo],
+      ['remote.origin.uploadpack', `touch '${marker}'; false`],
+    ]) git(repo, 'config', key, value);
+
+    // Act
+    const { result } = await discoverReal(repo);
+
+    // Assert
+    assert.deepEqual(result, { silent: true });
+    assert.equal(existsSync(marker), false);
   });
 
   it('Given a bare clone with a linked worktree, When discovered from the worktree, Then the project is the clone name without .git', async () => {

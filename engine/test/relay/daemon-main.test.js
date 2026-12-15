@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, describe, it } from 'node:test';
 import { laneIdOf } from '../../src/relay/lanes.js';
 import { EXPIRY_GRACE_S } from '../../src/relay/relay.js';
-import { MAX_REQUEST_BYTES, MAX_SOCKET_PATH_BYTES, handle, main, oneLine, requestProblem, socketPathProblem } from '../../src/relay/daemon-main.js';
+import { MAX_REQUEST_BYTES, MAX_SOCKET_PATH_BYTES, handle, main, requestProblem, socketPathProblem } from '../../src/relay/daemon-main.js';
 
 const question = { question: 'Which?', options: [{ label: 'a' }] };
 const ask = (overrides = {}) => ({ op: 'ask', key: 'k', kind: 'question', body: { questions: [question] }, ...overrides });
@@ -56,17 +56,6 @@ describe('requestProblem', () => {
       assert.equal(result, expected);
     });
   }
-});
-
-describe('oneLine', () => {
-  it('Given text holding a newline, a U+2028 and a NUL, When made one line, Then each becomes a space', () => {
-    // Arrange
-    const sut = oneLine;
-    // Act
-    const result = sut('a\nb\u{2028}c\x00d');
-    // Assert
-    assert.equal(result, 'a b c d');
-  });
 });
 
 describe('socketPathProblem', () => {

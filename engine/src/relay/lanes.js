@@ -35,10 +35,11 @@ export const parseLaneTable = (text) => {
 };
 
 export const MAX_REGISTERED_LANES = 64;
+export const MAX_TASK_LENGTH = 80;
 export const OWNER_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 const REPO_KEY = /^[0-9a-f]{16}$/;
-const TASK_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const TASK_SLUG = new RegExp(`^[a-z0-9][a-z0-9-]{0,${MAX_TASK_LENGTH - 1}}$`);
 const LANE_ID_DIGITS = 16;
 
 export const laneIdOf = ({ repo, project, task, owner }) =>

@@ -61,6 +61,7 @@ const GLOBAL_TIMERS = { setTimeout, clearTimeout, setInterval, clearInterval };
 
 export const createRelay = ({ adapter, authority, log, now = Date.now, timers = GLOBAL_TIMERS }) => {
   const entries = new Map();
+  const posting = new Set();
   const policy = { ...authority, botId: adapter.botId };
   let closed = false;
 
@@ -167,9 +168,21 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
     return entry;
   };
 
+  // Until the post returns there is no entry, yet the lane is in use: its asker may already have left.
+  const postAs = async (lane, request, scoped) => {
+    const inFlight = { laneId: lane.id };
+    posting.add(inFlight);
+    try {
+      const postRef = await adapter.post(lane, { kind: request.kind, body: request.body });
+      return track(request, scoped, postRef, lane.id);
+    } finally {
+      posting.delete(inFlight);
+    }
+  };
+
   const postNew = async (lane, request, scoped) => {
-    const postRef = await adapter.post(lane, { kind: request.kind, body: request.body });
-    const entry = track(request, scoped, postRef, lane.id);
+    const entry = await postAs(lane, request, scoped);
+    const { postRef } = entry;
     log(`post key=${request.key} lane=${lane.id} kind=${request.kind} postAt=${postRef.at} sentAt=${new Date(now()).toISOString()}`);
     consume(entry);
     return entry;
@@ -208,7 +221,7 @@ export const createRelay = ({ adapter, authority, log, now = Date.now, timers = 
     entries.clear();
   };
 
-  const isIdle = (laneId) => ![...entries.values()].some((entry) => entry.laneId === laneId);
+  const isIdle = (laneId) => ![...entries.values(), ...posting].some((held) => held.laneId === laneId);
 
   return { ask, startHeartbeat, close, isIdle };
 };

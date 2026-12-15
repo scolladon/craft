@@ -594,6 +594,7 @@ describe('runPluginHook', () => {
     await settled(sut);
 
     // Assert
+    assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, FALLBACK('manifest refused: not a file'));
     assert.equal(connects, 0);
   });
@@ -607,6 +608,7 @@ describe('runPluginHook', () => {
     await settled(sut);
 
     // Assert
+    assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, FALLBACK(problem));
     assert.equal(connects, 0);
   });
@@ -632,6 +634,7 @@ describe('runPluginHook', () => {
     await settled(sut);
 
     // Assert
+    assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, FALLBACK('unrelayable payload'));
     assert.equal(connects, 0);
   });
@@ -658,6 +661,7 @@ describe('runPluginHook', () => {
     await settled(sut);
 
     // Assert
+    assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, FALLBACK('daemon refused: lane limit reached'));
   });
 
@@ -670,6 +674,7 @@ describe('runPluginHook', () => {
     await settled(sut);
 
     // Assert
+    assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, FALLBACK('unparseable reply'));
   });
 
@@ -687,6 +692,7 @@ describe('runPluginHook', () => {
       await settled(sut);
 
       // Assert
+      assert.equal(sut.stdout.out, '');
       assert.equal(sut.stderr.out, FALLBACK('reply without a valid lane'));
       assert.equal(laneConnections, 0);
     });
@@ -724,6 +730,7 @@ describe('runPluginHook', () => {
 
     // Assert
     assert.equal(result, 'resolved');
+    assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, FALLBACK('register timed out'));
   });
 
@@ -763,20 +770,66 @@ describe('runPluginHook', () => {
     await settled(sut);
 
     // Assert
+    assert.equal(sut.stdout.out, '');
     assert.equal(sut.stderr.out, FALLBACK('registration failed (boom)'));
   });
 
-  it('Given a control reply inside the deadline, When the deadline passes later, Then nothing extra reaches stderr', async () => {
+  it('Given no register deadline from the caller, When it registers, Then the hook waits five seconds for the reply', async () => {
     // Arrange
+    const FIVE_SECONDS_MS = 5000;
+    const delays = [];
+    const realSetTimeout = globalThis.setTimeout;
+    mock.method(globalThis, 'setTimeout', (callback, ms, ...rest) => {
+      delays.push(ms);
+      return realSetTimeout(callback, ms, ...rest);
+    });
     await replyingControl(JSON.stringify({ ok: false, reason: 'x' }));
-    const sut = hook(ask, env(), { registerDeadlineMs: 80 });
+    const sut = hook(ask, env(), { registerDeadlineMs: undefined });
 
     // Act
-    await within(sut.done);
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await sut.done;
+    mock.restoreAll();
 
     // Assert
     assert.equal(sut.stderr.out, FALLBACK('daemon refused: x'));
+    assert.equal(delays.includes(FIVE_SECONDS_MS), true);
+  });
+
+  it('Given a valid lane whose socket is gone, When it asks, Then stderr is the daemon unreachable line', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: true, lane: LANE }));
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stdout.out, '');
+    assert.equal(sut.stderr.out, FALLBACK('daemon unreachable (ENOENT)'));
+  });
+
+  it('Given a reason holding a newline, a terminal escape and a direction override, When it falls back, Then stderr is one plain line', async () => {
+    // Arrange
+    await replyingControl(JSON.stringify({ ok: false, reason: 'a\nb\u001bc\u202ed' }));
+    const sut = hook(ask, env());
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK('daemon refused: a b c d'));
+  });
+
+  it('Given a reason of 10000 characters, When it falls back, Then stderr holds its first 300', async () => {
+    // Arrange
+    const problem = 'x'.repeat(10000);
+    const sut = hook(ask, env(), { readOptIn: async () => ({ problem }) });
+
+    // Act
+    await settled(sut);
+
+    // Assert
+    assert.equal(sut.stderr.out, FALLBACK('x'.repeat(300)));
   });
 
   it('Given an opted-in session and a daemon that answers, When the plugin hook runs, Then stdout holds the answers and the ask carries no lane field', async () => {

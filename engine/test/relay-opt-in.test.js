@@ -1,102 +1,132 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { relayProblem, relayOptInOf } from '../src/relay-opt-in.js';
+import { describe, it } from 'node:test';
+import { relayOptInOf, relayProblem } from '../src/relay-opt-in.js';
+
+const NOT_A_STRING = 'relay must be the string slack';
 
 describe('relayProblem', () => {
   it('Given the string slack, When checked, Then there is no problem', () => {
+    // Arrange
     const sut = relayProblem;
 
+    // Act
     const result = sut('slack');
 
+    // Assert
     assert.equal(result, null);
   });
 
   for (const value of ['Slack', 'yes', 'zulip', '']) {
     it(`Given ${JSON.stringify(value)}, When checked, Then the problem is unknown relay`, () => {
+      // Arrange
       const sut = relayProblem;
 
+      // Act
       const result = sut(value);
 
+      // Assert
       assert.equal(result, `unknown relay: ${value} (expected slack)`);
     });
   }
 
-  const NON_STRINGS = [
+  for (const [label, value] of [
     ['null', null],
     ['true', true],
     ['1', 1],
     ['a list', ['slack']],
     ['a mapping', { adapter: 'slack', channel: 'x' }],
-  ];
-  for (const [label, value] of NON_STRINGS) {
+  ]) {
     it(`Given ${label}, When checked, Then the problem is relay must be the string slack`, () => {
+      // Arrange
       const sut = relayProblem;
 
+      // Act
       const result = sut(value);
 
-      assert.equal(result, 'relay must be the string slack');
+      // Assert
+      assert.equal(result, NOT_A_STRING);
     });
   }
 
-  it('Given a string holding a newline, When checked, Then the problem is one line with the newline escaped', () => {
+  it('Given a string holding a newline, When checked, Then the newline is escaped in the problem', () => {
+    // Arrange
     const sut = relayProblem;
 
+    // Act
     const result = sut(['a', 'b'].join('\n'));
 
+    // Assert
     assert.equal(result, 'unknown relay: a\\nb (expected slack)');
-    assert.equal(result.includes('\n'), false);
+  });
+
+  it('Given 500 seeded random strings near slack, When checked, Then only the string slack has no problem', () => {
+    // Arrange
+    const sut = relayProblem;
+    const values = ['slack', ...randomValues(500)];
+
+    // Act
+    const result = values.filter((value) => sut(value) === null);
+
+    // Assert
+    assert.deepEqual([...new Set(result)], ['slack']);
   });
 });
 
+// Short strings over the letters of slack, so that near misses are common.
+function randomValues(count) {
+  const letters = ['s', 'l', 'a', 'c', 'k', 'S', ' '];
+  let seed = 11;
+  const next = (limit) => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return Math.floor((seed / 4294967296) * limit);
+  };
+  return Array.from({ length: count }, () => Array.from({ length: 3 + next(4) }, () => letters[next(letters.length)]).join(''));
+}
+
 describe('relayOptInOf', () => {
-  const NOT_OPTED = [
+  for (const [label, manifest] of [
     ['null', null],
     ['a string', 'We use craft.'],
     ['a list', ['relay']],
     ['a mapping without relay', { Note: 'x' }],
     ['an inherited relay key', Object.create({ relay: 'slack' })],
-  ];
-  for (const [label, manifest] of NOT_OPTED) {
+  ]) {
     it(`Given ${label}, When read, Then it is not opted in`, () => {
+      // Arrange
       const sut = relayOptInOf;
 
+      // Act
       const result = sut(manifest);
 
+      // Assert
       assert.deepEqual(result, { optedIn: false });
     });
   }
 
   it('Given relay slack, When read, Then it is opted in', () => {
+    // Arrange
     const sut = relayOptInOf;
 
+    // Act
     const result = sut({ relay: 'slack' });
 
+    // Assert
     assert.deepEqual(result, { optedIn: true });
   });
 
-  it('Given relay zulip, When read, Then the problem is reported', () => {
-    const sut = relayOptInOf;
+  for (const [label, value, problem] of [
+    ['zulip', 'zulip', 'unknown relay: zulip (expected slack)'],
+    ['null', null, NOT_A_STRING],
+  ]) {
+    it(`Given relay ${label}, When read, Then the problem is reported`, () => {
+      // Arrange
+      const sut = relayOptInOf;
 
-    const result = sut({ relay: 'zulip' });
+      // Act
+      const result = sut({ relay: value });
 
-    assert.deepEqual(result, { problem: 'unknown relay: zulip (expected slack)' });
-  });
-
-  it('Given relay null, When read, Then the problem is reported', () => {
-    const sut = relayOptInOf;
-
-    const result = sut({ relay: null });
-
-    assert.deepEqual(result, { problem: 'relay must be the string slack' });
-  });
-
-  it('Given a fixed sample of values, When each is checked, Then a value is opted in exactly when it has no problem and only the string slack has none', () => {
-    const sample = ['slack', 'Slack', 'slack ', ' slack', '', 'zulip', null, undefined, true, false, 0, 1, [], ['slack'], {}, { adapter: 'slack' }];
-
-    for (const v of sample) {
-      const problemFree = relayProblem(v) === null;
-      assert.equal(problemFree, v === 'slack');
-      assert.equal(relayOptInOf({ relay: v }).optedIn === true, problemFree);
-    }
-  });
+      // Assert
+      assert.deepEqual(result, { problem });
+    });
+  }
 });

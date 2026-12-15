@@ -13,6 +13,7 @@ subjects:
   - engine/src/ask-hook-main.js
   - engine/src/relay-opt-in.js
   - engine/src/relay/json.js
+  - engine/src/relay/one-line.js
   - engine/src/relay/session-main.js
   - engine/src/relay/adapters/canned.js
   - engine/src/relay/adapters/routing.js
@@ -134,15 +135,15 @@ The sock directory bound is 80 bytes: a registered socket name adds 24 bytes to 
 
 1. The payload does not parse: reason `unparseable stdin`.
 2. The payload is not a question, `RELAY_SOCKET` is set, or `CLAUDE_JOB_DIR` is unset: silent exit. The launcher hook owns a session with `RELAY_SOCKET`, so one question makes one post.
-3. `CLAUDE_PROJECT_DIR` is unset, is not in a git checkout, or is a bare repository or a git directory: silent.
-4. The manifest at `HEAD:.claude/workflow.md` of the git common dir. Missing: silent. A directory or submodule: `manifest refused: not a file`. Over 65536 bytes: `manifest refused: over 65536 bytes`. A failed git call: `manifest lookup failed (exit <n>)`.
-5. The parser does not load: `manifest parser unavailable (<code>)`. The frontmatter does not parse: `manifest unparseable: <line>`, the parser's first line only, which may quote a tag or an alias name from the file, with control characters replaced by `?`.
+3. `CLAUDE_PROJECT_DIR` is unset, is not in a git checkout, or is a bare repository or a git directory: silent. Git cannot start or is stopped: `repository lookup failed (<cause>)`.
+4. The manifest at `HEAD:.claude/workflow.md` of the git common dir. Missing: silent. A directory or submodule: `manifest refused: not a file`. Over 65536 bytes: `manifest refused: over 65536 bytes`. A failed git call: `manifest lookup failed (<cause>)`.
+5. The parser does not load: `manifest parser unavailable (<code>)`. The frontmatter does not parse: `manifest unparseable: <line>`, the parser's first line only, which may quote a tag or an alias name from the file.
 6. No `relay` key: silent. A value other than `slack`: `relay refused: <problem>`.
-7. A project name that is not a channel name: `project name cannot name a Slack channel`. A job id that is not a slug: `unreadable job id`. A failed run ledger lookup: `task lookup failed (exit <n>)`.
+7. A project name that is not a channel name: `project name cannot name a Slack channel`. A job id that is not a slug: `unreadable job id`. A failed run ledger lookup: `task lookup failed (<cause>)`.
 8. A question that cannot be mapped: `unrelayable payload`.
 9. Register on the control socket: `relay not running (<code>)`, `register timed out`, `daemon refused: <reason>`, `unparseable reply`, `reply without a valid lane`.
 10. Ask on the lane socket, with the reasons of the launcher hook.
 
-Any other error is `registration failed (<message>)`. Every reason prints as `relay-hook: <reason>; falling back to the session prompt`, with nothing on stdout.
+Any other error is `registration failed (<message>)`. `<cause>` is `exit <n>`, else the error code or the signal of a child with no exit status. Every reason prints as `relay-hook: <reason>; falling back to the session prompt`, with nothing on stdout. In a reason, control and format characters become spaces, and the text is cut to 300 characters.
 
-Git calls drop every `GIT_` variable from the environment. The first, which finds the common dir, runs with `safe.bareRepository=explicit`. The blob is read by object name through `--git-dir <common dir>`, so a worktree's own files and an uncommitted edit are never read. The task is the first word `scripts/run-ledger.sh locate --transcript <path>` prints, else `job-<job id>`.
+Every spawn drops the inherited `GIT_` variables, sets `GIT_NO_LAZY_FETCH=1` so a repository cannot have its own fetch command run for a missing object, and is stopped after 30 s (`SPAWN_TIMEOUT_MS`). The repository's `.git/config` still applies. The first, which finds the common dir, runs with `safe.bareRepository=explicit`. The blob is read by object name through `--git-dir <common dir>`, so a worktree's own files and an uncommitted edit are never read. The task is the first word `scripts/run-ledger.sh locate --transcript <path>` prints, cut to 80 characters (`MAX_TASK_LENGTH`), else `job-<job id>`.

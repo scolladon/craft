@@ -63,7 +63,7 @@ manifest), D-18 (the repository says yes, the machine owner says where and who).
 | P14 | A committed directory laid out as a bare repository (`git init --bare evil` inside a repository): default discovery from it, or from a subdir of it, returns `evil` itself with `--is-inside-git-dir` `true`. With `-c safe.bareRepository=explicit`: exit 128, `cannot use bare repository`. A bare clone's linked worktree still resolves under `explicit` (`<name>.git`, `--is-inside-git-dir` `false`); from inside the bare clone itself: exit 128 | probe | pinned |
 | P15 | `git cat-file --batch-check` fed `HEAD:.claude/workflow.md` prints `<sha> blob <size>`; prints `HEAD:.claude/workflow.md missing` with exit 0 both for an absent path and for an unborn `HEAD`; prints `<sha> tree <size>` when the path is a directory. `cat-file -p` gives exit 128 in all three failure cases, so only `--batch-check` tells "absent" from "broken" | probe | pinned |
 | P16 | `spawnSync` past `maxBuffer`: `error.code` `ENOBUFS`, the child killed with `SIGTERM` | probe | pinned |
-| P17 | `parseManifestContent` on: fenced `relay: slack` → `{relay:'slack'}`; fence-less prose `# W\n\nWe use craft.` → the string `"We use craft."`; fence-less prose with `Note: …` lines → a mapping with no `relay`; empty fence → `null`; `relay:` → `{relay:null}`; `relay: Slack` / `relay: yes` → those strings; `relay: [slack]` → a list; a duplicated key, a `!!js/function` tag, broken indentation → `YAMLException`, whose first message line holds a reason and a position, no file text | probe | pinned |
+| P17 | `parseManifestContent` on: fenced `relay: slack` → `{relay:'slack'}`; fence-less prose `# W\n\nWe use craft.` → the string `"We use craft."`; fence-less prose with `Note: …` lines → a mapping with no `relay`; empty fence → `null`; `relay:` → `{relay:null}`; `relay: Slack` / `relay: yes` → those strings; `relay: [slack]` → a list; a duplicated key, a `!!js/function` tag, broken indentation → `YAMLException`, whose first message line holds a reason and a position, and may quote a tag or an alias name from the file | probe | pinned |
 | P18 | Importing `engine/src/frontmatter.js` (and so `js-yaml`): about 5 ms warm. With `js-yaml` absent, the dynamic `import()` rejects with `code` `ERR_MODULE_NOT_FOUND`, which a `catch` receives | probe, a copy of `frontmatter.js` in a dir with no `node_modules` | pinned |
 | P19 | `@here` and `@channel` "won't notify people when their notifications are paused, or when they're used in threads"; `@here` reaches active members only | Slack help centre, "Notify a channel or workspace" | doc only |
 | P20 | The craft repository's largest manifest is 6422 bytes (`examples/deliberation-review/workflow.md`) | `wc -c` | pinned |
@@ -209,8 +209,11 @@ branch and its uncommitted edits do not count. Three spawns, about 30–45 ms (P
 a background session asking a question.
 
 **Git hardening.** Every spawn from the hook (the three git calls and `run-ledger.sh` in § 4)
-gets the hook's environment with every name starting `GIT_` removed (`gitEnvOf(env)` in
-`discover.js`). P13 shows `GIT_DIR` and `GIT_COMMON_DIR` redirect discovery and
+gets the hook's environment with every name starting `GIT_` removed and `GIT_NO_LAZY_FETCH=1`
+added (`gitEnvOf(env)` in `discover.js`), and is stopped after 30 s (`SPAWN_TIMEOUT_MS`). Without
+the flag, a repository whose `.git/config` names a promisor remote has its `uploadpack` command
+run when the manifest blob is missing. A child with no exit status is reported by its error code
+or signal: `<cause>` is `exit <n>`, `ENOENT`, `ETIMEDOUT`, `SIGKILL`… P13 shows `GIT_DIR` and `GIT_COMMON_DIR` redirect discovery and
 `GIT_OBJECT_DIRECTORY` redirects the blob read even under `--git-dir`; removing the whole
 prefix closes the class (D-2) rather than naming three of git's many repository variables.
 `rev-parse` runs with `-c safe.bareRepository=explicit`, as `scripts/run-ledger.sh:67-76`
@@ -227,8 +230,8 @@ bare clone itself does not route.
 | `… missing` (absent path, unborn `HEAD`) | not opted in, silent |
 | `<sha> blob <n>`, `n ≤ 65536` | read the blob |
 | `<sha> blob <n>`, `n > 65536` | `manifest refused: over 65536 bytes` |
-| `<sha> tree <n>` or any other type | `manifest refused: not a file` |
-| exit ≠ 0, or a line matching none of these | `manifest lookup failed (exit <n>)` |
+| `<sha> tree <n>`, `<sha> submodule` (no size) or any other type | `manifest refused: not a file` |
+| exit ≠ 0, or a line matching none of these | `manifest lookup failed (<cause>)` |
 
 `MAX_MANIFEST_BYTES = 65536` (D-5): ten times the largest manifest in this repository (P20).
 The blob read passes `maxBuffer: MAX_MANIFEST_BYTES + 1`, so a blob that grows between the two
@@ -242,7 +245,7 @@ The `sha` passed to the second call is taken only from a line matching
 |---|---|---|
 | parses; no `relay` key, or not a mapping (fence-less prose included) | silent, not opted in | The file positively says nothing about the relay. A fence-less prose file parses to a string or to a mapping of its `Word:` lines; neither holds `relay`. Most craft repositories have a manifest and no opt-in: a line there would be noise in every background question. |
 | `relay` present and refused | one line, `relay refused: <problem>` | The repository wrote the key; dropping it silently would hide a typo (D-1, D-16). |
-| `YAMLException` | one line, `manifest unparseable: <first message line>` | The file may hold a `relay: slack` the person meant; the hook cannot tell. The first message line holds a reason and a position, no file text (P17). |
+| `YAMLException` | one line, `manifest unparseable: <first message line>` | The file may hold a `relay: slack` the person meant; the hook cannot tell. The first message line holds a reason and a position; it may quote a tag or an alias name (P17). |
 | parser import fails | one line, `manifest parser unavailable (<code>)` | An installed plugin with no `engine/node_modules`. The hook cannot know whether the repository opted in, so it says why it gave up (D-16). Any repository with a manifest gets this line then; craft's own linters fail there too. |
 
 **Lazy `js-yaml`.** The composition root imports, statically, only `./relay/hook-main.js`
@@ -318,7 +321,7 @@ craft run gets `job-1f2e3d4c`. A session that starts a run after asking a first 
 to a new lane and a new thread for its run. The run ledger lives in the git common dir, so
 locate answers the same from a worktree. The script is spawned through the injected `run`
 (`node:child_process` in the bin), with the `GIT_*`-free env of § 2. A locate exit other than 0
-is a fallback with its reason (`task lookup failed (exit <n>)`), never a silent `job-` task.
+is a fallback with its reason (`task lookup failed (<cause>)`), never a silent `job-` task.
 
 ### 5. Lanes: registration, identity, lifetime
 
@@ -409,17 +412,18 @@ is the first and only load of `js-yaml`.
 | 2 | `PreToolUse` and `AskUserQuestion` | empty | none (as today) |
 | 3 | `RELAY_SOCKET` unset or empty | empty | none (launcher hook owns it) |
 | 4 | `CLAUDE_JOB_DIR` set, non-empty | empty | none (interactive session) |
-| 5 | `CLAUDE_PROJECT_DIR` set; `rev-parse` under § 2's hardening exits 0 with `--is-inside-git-dir` `false` | empty | none |
-| 6 | `--batch-check` finds a blob at `HEAD:.claude/workflow.md` | empty | none when `missing`; `manifest refused: not a file`, `manifest refused: over 65536 bytes`, `manifest lookup failed (exit <n>)` |
-| 7 | blob read within `maxBuffer` | empty | `manifest refused: over 65536 bytes`, `manifest lookup failed (exit <n>)` |
+| 5 | `CLAUDE_PROJECT_DIR` set; `rev-parse` under § 2's hardening exits 0 with `--is-inside-git-dir` `false` | empty | none; `repository lookup failed (<cause>)` when git has no exit status |
+| 6 | `--batch-check` finds a blob at `HEAD:.claude/workflow.md` | empty | none when `missing`; `manifest refused: not a file`, `manifest refused: over 65536 bytes`, `manifest lookup failed (<cause>)` |
+| 7 | blob read within `maxBuffer` | empty | `manifest refused: over 65536 bytes`, `manifest lookup failed (<cause>)` |
 | 8 | `readOptIn(blob)` → opted in | empty | none when no `relay`; `manifest parser unavailable (<code>)`, `manifest unparseable: <line>`, `relay refused: <problem>` |
-| 9 | project, owner, task derived | empty | `project name cannot name a Slack channel`, `unreadable job id`, `task lookup failed (exit <n>)` |
+| 9 | project, owner, task derived | empty | `project name cannot name a Slack channel`, `unreadable job id`, `task lookup failed (<cause>)` |
 | 10 | control socket answers within 5 s | empty | `relay not running (<code>)`, `register timed out`, `daemon refused: <reason>`, `unparseable reply` |
 | 11 | ask on the lane socket | empty | today's reasons (`daemon unreachable`, `daemon closed without a reply`, …) |
 | — | answer | `updatedInput.answers` | none |
 
 Every stderr line has the form `relay-hook: <reason>; falling back to the session prompt`, exit
-0. The launcher hook (`relay-hook.js` → `runHook`) keeps today's order and messages, including
+0. The reason is made one plain line (`one-line.js`: control and format characters become spaces)
+and cut to 300 characters, since it may quote the manifest or a daemon reply. The launcher hook (`relay-hook.js` → `runHook`) keeps today's order and messages, including
 `RELAY_SOCKET unset` on stderr. Cost in an interactive session: one node start, 70–90 ms (P8),
 on each `AskUserQuestion`, and no parser load.
 

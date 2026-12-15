@@ -258,4 +258,22 @@ describe('createOnce', () => {
     // Assert
     assert.equal(made, 2);
   });
+
+  it('Given an attempt forgotten while it runs, When it fails later, Then the attempt that replaced it stays shared', async () => {
+    // Arrange
+    const sut = createOnce();
+    let failFirst;
+    const first = sut.run('k', () => new Promise((_resolve, reject) => { failFirst = reject; }));
+    sut.forget('k');
+    const second = sut.run('k', async () => 'second');
+
+    // Act
+    failFirst(new Error('late'));
+    await assert.rejects(first);
+    const result = await sut.run('k', async () => 'third');
+
+    // Assert
+    assert.equal(result, 'second');
+    assert.equal(await second, 'second');
+  });
 });

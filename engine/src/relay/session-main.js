@@ -4,7 +4,7 @@ import { connect as netConnect } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { relayHomeOf } from './home.js';
+import { laneSocketPath, relayHomeOf, sockDirOf } from './home.js';
 import { parseLaneTable } from './lanes.js';
 
 export const HOOK_TIMEOUT_S = 86400;
@@ -114,7 +114,7 @@ const session = async (argv, io, deps) => {
   requireLane(relayHome, id);
   const problem = hookPathProblem(hookPath);
   if (problem) throw new Refusal(problem);
-  const socketPath = join(relayHome, 'sock', `${id}.sock`);
+  const socketPath = laneSocketPath(sockDirOf(relayHome), id);
   await probeSocket(connect, socketPath, id, probeTimeoutMs);
   const settings = buildSettings({ socketPath, hookPath, driverState });
   io.stdout.write(`${writeSettings(relayHome, settingsFileName(id, driverState), settings)}\n`);

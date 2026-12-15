@@ -788,6 +788,23 @@ describe('relay', () => {
     assert.equal(result, true);
   });
 
+  it('Given an ask still being posted, When asked, Then its lane is busy until the post settles either way', async () => {
+    // Arrange
+    const { sut, adapter } = setup();
+    let failPost;
+    adapter.post = () => new Promise((_resolve, reject) => { failPost = reject; });
+    const asking = sut.ask(lane, oneQuestion, waiter());
+
+    // Act
+    const during = sut.isIdle('a');
+    failPost(new Error('refused'));
+    await assert.rejects(asking);
+    const after = sut.isIdle('a');
+
+    // Assert
+    assert.deepEqual([during, after], [false, true]);
+  });
+
   it('Given an ask whose only waiter left, When asked before the grace ends, Then the lane is busy', async () => {
     // Arrange
     const { sut } = setup();

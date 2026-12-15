@@ -1,11 +1,13 @@
-import { askBody, dedupeKey, isRelayable, toAskHookOutput } from './answer-mapping.js';
 import { join } from 'node:path';
+import { askBody, dedupeKey, isRelayable, toAskHookOutput } from './answer-mapping.js';
 import { discoverRegistration } from './discover.js';
-import { CONTROL_SOCKET, REGISTERED_LANE, relayHomeOf } from './home.js';
+import { CONTROL_SOCKET, REGISTERED_LANE, laneSocketPath, relayHomeOf, sockDirOf } from './home.js';
 import { isObject, parseJson } from './json.js';
+import { oneLine } from './one-line.js';
 
-export const REGISTER_DEADLINE_MS = 5000;
+const REGISTER_DEADLINE_MS = 5000;
 const REGISTER_TIMEOUT_REASON = 'register timed out';
+const MAX_REASON_LENGTH = 300;
 
 // A payload the mapping cannot read yields no request, so the hook falls back before it connects.
 const requestOf = (payload) => {
@@ -68,8 +70,9 @@ const answerWith = ({ payload, stdout }, fallBack, settle) => (line) => {
   settle();
 };
 
+// A reason may quote a manifest or a daemon reply: neither may add a line, drive the terminal or flood it.
 const fallBackOf = (stderr, resolve) => (reason) => {
-  stderr.write(`relay-hook: ${reason}; falling back to the session prompt\n`);
+  stderr.write(`relay-hook: ${oneLine(reason).slice(0, MAX_REASON_LENGTH)}; falling back to the session prompt\n`);
   resolve();
 };
 
@@ -112,15 +115,19 @@ const register = ({ connect, socketDir, request, deadlineMs }, fallBack, onLane)
 
 const isBackgroundSession = (env) => !env.RELAY_SOCKET && Boolean(env.CLAUDE_JOB_DIR);
 
-const routeRegistered = ({ found, payload, env, stdout, connect, home, registerDeadlineMs }, fallBack, resolve) => {
+const routeRegistered = (
+  { found, payload, env, stdout, connect, home, registerDeadlineMs = REGISTER_DEADLINE_MS },
+  fallBack,
+  resolve,
+) => {
   if (found.silent) return resolve();
   if (found.reason) return fallBack(found.reason);
   const ask = requestOf(payload);
   if (!ask) return fallBack('unrelayable payload');
-  const socketDir = join(relayHomeOf(env, home), 'sock');
+  const socketDir = sockDirOf(relayHomeOf(env, home));
   const answer = answerWith({ payload, stdout }, fallBack, resolve);
   register({ connect, socketDir, request: found.request, deadlineMs: registerDeadlineMs }, fallBack, (lane) =>
-    exchange({ connect, socketPath: join(socketDir, `${lane}.sock`), request: ask }, answer, fallBack),
+    exchange({ connect, socketPath: laneSocketPath(socketDir, lane), request: ask }, answer, fallBack),
   );
 };
 

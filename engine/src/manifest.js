@@ -364,8 +364,6 @@ function validateHygiene(hygiene, errors) {
   }
 }
 
-const LESSONS_MAX_INJECTED = 'max_injected';
-
 /**
  * Validate the `relay` opt-in value.
  * @param {unknown} value
@@ -375,6 +373,8 @@ function validateRelay(value, errors) {
   const problem = relayProblem(value);
   if (problem !== null) errors.push(problem);
 }
+
+const LESSONS_MAX_INJECTED = 'max_injected';
 
 /**
  * Validate the `lessons` sub-object.
