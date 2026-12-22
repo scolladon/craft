@@ -1,6 +1,6 @@
 ---
 name: decisions
-description: Craft phase 3 - the user decides every load-bearing design choice; decisions are recorded as rulings; deviations fold back into the design.
+description: Craft phase 3 - resolve every load-bearing design choice from the sources and ask the user only when the escalation test fires; decisions are recorded as rulings; deviations fold back into the design.
 ---
 
 # craft:decisions
