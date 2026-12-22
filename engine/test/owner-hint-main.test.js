@@ -124,6 +124,22 @@ test('Given one rule and two refused lines, When main runs, Then it prints the r
   assert.deepEqual(result, { status: 0, stdout: printed(['small functions']), stderr: refusedNote(1) + refusedNote(5) });
 });
 
+test('Given as many rules as refused lines, When main runs, Then it prints the rule and notes the refused line', () => {
+  const sut = readLines;
+
+  const result = sut([marked('small functions'), '', marked(REFUSED_PHRASE)]);
+
+  assert.deepEqual(result, { status: 0, stdout: printed(['small functions']), stderr: refusedNote(3) });
+});
+
+test('Given as many rules as attached lines, When main runs, Then it prints the rule and notes the attached line', () => {
+  const sut = readLines;
+
+  const result = sut([marked('small functions'), 'a private line', marked('early returns')]);
+
+  assert.deepEqual(result, { status: 0, stdout: printed(['small functions']), stderr: attachedNote(3) });
+});
+
 test('Given refused lines alone, When main runs, Then it prints the notes only', () => {
   const sut = readLines;
 
