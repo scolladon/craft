@@ -55,6 +55,7 @@ const FRAGMENTS = {
   'harness-exec': readFragment('harness-exec'),
   delivery:       readFragment('delivery'),
   refinement:     readFragment('refinement'),
+  escalation:     readFragment('escalation'),
 };
 
 // ── Descriptors ───────────────────────────────────────────────────────────────

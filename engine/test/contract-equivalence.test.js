@@ -23,6 +23,7 @@ const FRAGMENTS = {
   'harness-exec': readFragment('harness-exec'),
   delivery:       readFragment('delivery'),
   refinement:     readFragment('refinement'),
+  escalation:     readFragment('escalation'),
 };
 
 const DESCRIPTORS = parsePipeline(
@@ -37,6 +38,7 @@ const PHASE_EXPECTATIONS = {
   'harness-exec': ['triages', 'Never weaken', 'change-scoped'],
   delivery:       ['traceable', 'listed targets', 'synthesis records'],
   refinement:     ['Behavior-preserving', 'mechanically', 'refactor('],
+  escalation:     ['Escalation test: a choice goes to the owner only when'],
 };
 
 function linesOf(text) {
@@ -332,4 +334,45 @@ test('Given the implementation descriptor, when assembled in agent mode, then th
     result.includes(CONSTRUCTION_GUARD_PHRASE),
     `Descriptor "implementation": "${CONSTRUCTION_GUARD_PHRASE}" missing with its exact casing`,
   );
+});
+
+// ─── escalation test: delivered to the phases that decide ─────────────────
+
+const ESCALATION_MARKER = 'Escalation test: a choice goes to the owner only when';
+
+for (const id of ['requirements', 'design', 'decisions']) {
+  for (const execution of ['agent', 'inline']) {
+    test(`Given the ${id} descriptor, when assembled in ${execution} mode, then the block holds the escalation test`, () => {
+      const descriptor = DESCRIPTORS.find(d => d.id === id);
+      const sut = assembleContract;
+
+      const result = sut(descriptor, {}, FRAGMENTS, { execution });
+
+      assert.ok(result.includes(ESCALATION_MARKER), `Descriptor "${id}": escalation test missing`);
+    });
+  }
+}
+
+test('Given the design descriptor, when assembled, then the escalation test sits after the producer lines and before the retrieval note', () => {
+  const descriptor = DESCRIPTORS.find(d => d.id === 'design');
+  const sut = assembleContract;
+
+  const result = sut(descriptor, {}, FRAGMENTS, { execution: 'agent' });
+
+  const lastProducerLine = result.indexOf('State-mutating probes');
+  const escalation = result.indexOf(ESCALATION_MARKER);
+  const retrieval = result.indexOf('retrieval:');
+  assert.ok(
+    lastProducerLine >= 0 && lastProducerLine < escalation && escalation < retrieval,
+    `Descriptor "design": unexpected order ${JSON.stringify({ lastProducerLine, escalation, retrieval })}`,
+  );
+});
+
+test('Given the planning descriptor, when assembled, then the block does not hold the escalation test', () => {
+  const descriptor = DESCRIPTORS.find(d => d.id === 'planning');
+  const sut = assembleContract;
+
+  const result = sut(descriptor, {}, FRAGMENTS, { execution: 'agent' });
+
+  assert.ok(!result.includes(ESCALATION_MARKER), 'Descriptor "planning": escalation test must not be delivered');
 });
