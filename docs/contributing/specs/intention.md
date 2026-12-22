@@ -162,8 +162,30 @@ Without a `covers` declaration, the coverage check is a recorded no-op — probi
 covers list, never *impose* one.
 
 **Decision memory.** Decision records do not reach the phases through `consult`: the rulings hint
-(`engine/bin/rulings-hint.js`, run by the design, decisions and planning phases) slices the
+(`engine/bin/rulings-hint.js`, run by the requirements, design, decisions and planning phases) slices the
 rulings register for the phase's touched set. Only the living lane reaches `assert-fresh`.
+
+The hint has a second section: the precedents by trade-off, one line per key, the most recently
+used first, at most 100 keys. It prints even when no path matches. A register line with no
+`Trade-off:` segment is not in it.
+
+One command prints how often the owner is asked. `from` is the first id written with the
+`Trade-off:` segment:
+
+```bash
+awk -v from=779 '
+  /^- R-/ { id = substr($2, 3) + 0; if (id < from) next
+    total++
+    if (/ Ruled: /) asked++
+    if (/ Ruled: with the recommendation\./) matched++
+    if (/ Adopted: / && / (Rejected|Superseded by R-[0-9]+): /) overturned++ }
+  END { printf "settled %d, asked %d, matched %d, overturned %d\n", total, asked, matched, overturned }
+' docs/contributing/RULINGS.md
+```
+
+The asked share is asked / settled. The matched share is matched / asked. Two biases: `overturned`
+also counts an adopted line superseded for a narrower scope, and a reversal the owner states
+unasked counts as asked.
 
 **Zero-config probe.** With no `intention:` configuration key at all, the `file` backend probes
 the conventional corpus: `docs/contributing/specs/*.md`, `docs/contributing/prd/DESIGN-*.md`,

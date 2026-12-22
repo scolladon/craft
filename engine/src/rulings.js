@@ -182,9 +182,9 @@ export function formatRulingLine(ruling) {
 
 export const REGISTER_HEADER = `# Rulings
 
-What is settled, what was refused, for which paths. One line per ruling, append-only; the
-decisions phase writes them, \`rulings-lint\` checks them. Why a ruling was made is not stored:
-infer it from \`DOCTRINE.md\` and the code.
+What is settled, what was refused, for which paths. One line per ruling, append-only; the decisions phase writes them, \`rulings-lint\` checks them.
+Segments, in order: \`Refused:\`, \`Trade-off: <key> -> <pick>.\`, \`Ruled:\` (the owner decided) or \`Adopted:\` (craft resolved it), \`Superseded by\` or \`Rejected:\`. To veto an adopted ruling, append \` Rejected: <reason>.\` to its line.
+Why a ruling was made is not stored: infer it from \`DOCTRINE.md\` and the code.
 
 `;
 

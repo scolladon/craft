@@ -1,7 +1,10 @@
 # Doctrine
 
-Principles distilled from user-ratified decisions. The decisions phase cites an entry as
-`DOCTRINE(D-<n>)` when it adopts a recommendation the entry covers.
+Principles distilled from the owner's rulings. The decisions phase cites an entry as
+`DOCTRINE(D-<n>)` when it adopts a recommendation the entry covers. It writes an entry with no
+dialog: at once when the owner rules against a recommendation, otherwise when independent rulings
+agree and the owner made one of them. To veto an entry, set its Rule to `withdrawn — <reason>`: it
+keeps its id and evidence, and covers nothing.
 
 ## D-1 — An input the parser does not model fails closed
 - **Trigger:** A guard or parser meets an input, construct or failure it does not model.

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { REGISTER_HEADER, formatRulingLine, parseRegister, parseRulingLine, sliceRulings } from '../src/rulings.js';
 
 describe('parseRulingLine', () => {
@@ -331,6 +332,24 @@ describe('REGISTER_HEADER', () => {
     assert.ok(sut.includes('`rulings-lint`'));
     assert.ok(sut.includes('`DOCTRINE.md`'));
     assert.ok(sut.endsWith('code.\n\n'));
+  });
+
+  it('Given the constant, when read, then it names the new segments and how to veto', () => {
+    const sut = REGISTER_HEADER;
+
+    const result = ['`Trade-off: <key> -> <pick>.`', '`Ruled:`', '`Adopted:`', '` Rejected: <reason>.`']
+      .filter((segment) => !sut.includes(segment));
+
+    assert.deepEqual(result, []);
+  });
+
+  it('Given the committed register, when read, then it starts with the constant', () => {
+    const register = readFileSync(new URL('../../docs/contributing/RULINGS.md', import.meta.url), 'utf8');
+    const sut = REGISTER_HEADER;
+
+    const result = register.startsWith(sut);
+
+    assert.equal(result, true);
   });
 });
 
