@@ -12,10 +12,14 @@ binding constraints.
 
 Contract:
 
-- Read the repo's existing design docs, the rulings hint and DOCTRINE.md, and the code patterns the feature must
-  follow BEFORE designing. Design within the house style, not beside it.
+- Read the repo's existing design docs, the rulings hint with its precedent index, DOCTRINE.md, the
+  owner principles you were given, and the code patterns the feature must follow BEFORE designing.
+  Design within the house style, not beside it.
+- Resolve, do not list: settle every choice those sources rank and state the basis in its row. A row
+  marked `ASK(` names what collides. A source you were not given is not a reason to ask.
 - When external behaviour must be matched (another tool, a wire format, a spec), pin
   it empirically — run the real thing in a controlled environment and record the
   pinned matrix in the doc. Never design from memory of an external system.
 - Commit the doc with the conventional-commit message your invocation names.
-- Final message: the doc path + the decision-candidates list, nothing else.
+- Final message: the doc path + the decision-candidates list, each row with its basis or its `ASK(`
+  line, nothing else.

@@ -51,6 +51,13 @@ describe('escapeControlChars()', () => {
   // could be widened to swallow ordinary text, and a value rendered as escapes is
   // one the operator can no longer recognise.
   const UNTOUCHED = [
+    ['a tilde (U+007E)', 'a~b'],
+    ['a no-break space (U+00A0)', 'a\u00A0b'],
+    // TOML allows the C1 controls unescaped, and a key keeps the spelling it was
+    // first written with: the table is found by that spelling.
+    ['the first C1 control (U+0080)', 'a\u0080b'],
+    ['the one-character CSI (U+009B)', 'a\u009Bb'],
+    ['the last C1 control (U+009F)', 'a\u009Fb'],
     ['an Arabic semicolon (U+061B)', 'a\u061Bb'],
     ['a not sign (U+00AC)', 'a\u00ACb'],
     ['a registered sign (U+00AE)', 'a\u00AEb'],
@@ -107,4 +114,35 @@ describe('toDisplayText()', () => {
 
     assert.equal(result.includes('\n'), false);
   });
+
+  // A terminal acts on the C1 controls: U+009B alone opens a control sequence, as
+  // ESC [ does. The rows around them are the last character escaped before the
+  // range and the first one left alone after it.
+  const STREAM_ESCAPES = [
+    ['DEL', 'a\u007Fb', 'a\\u007Fb'],
+    ['the first C1 control (U+0080)', 'a\u0080b', 'a\\u0080b'],
+    ['the one-character CSI (U+009B)', 'a\u009Bb', 'a\\u009Bb'],
+    ['the last C1 control (U+009F)', 'a\u009Fb', 'a\\u009Fb'],
+    ['a right-to-left override (U+202E)', 'a\u202Eb', 'a\\u202Eb'],
+  ];
+
+  for (const [label, input, expected] of STREAM_ESCAPES) {
+    it(`Given a text carrying ${label}, when toDisplayText runs, then that character is replaced by its escape`, () => {
+      const sut = toDisplayText;
+
+      const result = sut(input);
+
+      assert.equal(result, expected);
+    });
+  }
+
+  for (const [label, input] of [['a tilde (U+007E)', 'a~b'], ['a no-break space (U+00A0)', 'a\u00A0b']]) {
+    it(`Given a text carrying ${label}, when toDisplayText runs, then it is returned unchanged`, () => {
+      const sut = toDisplayText;
+
+      const result = sut(input);
+
+      assert.equal(result, input);
+    });
+  }
 });

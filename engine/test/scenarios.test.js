@@ -51,6 +51,7 @@ const FRAGMENTS = {
   'harness-exec': readBundle('harness-exec'),
   delivery:       readBundle('delivery'),
   refinement:     readBundle('refinement'),
+  escalation:     readBundle('escalation'),
 };
 
 // Real (shipping) contract bundles — the source contract-equivalence.test.js assembles
@@ -537,6 +538,24 @@ test('S7 Given extends.phases acme:bench, when resolvePipeline runs, then acme:b
   const validationIdx = ids.indexOf('validation');
   const benchIdx = ids.indexOf('acme:bench');
   assert.ok(benchIdx > validationIdx, 'acme:bench must appear after validation');
+});
+
+test('S7 Given an extends phase listing the escalation bundle, when resolved and assembled, then the block holds its text after the producer bundle', () => {
+  const defaults = loadDefault();
+  const manifest = loadScenarioManifest('S7');
+  manifest.extends.phases[0].contract = ['producer', 'escalation'];
+  const sut = resolvePipeline;
+
+  const result = sut(defaults, manifest);
+
+  assert.equal(result.ok, true, `Expected ok but got errors: ${result.errors?.join('; ')}`);
+  const bench = result.effective.find(d => d.id === 'acme:bench');
+  assert.deepEqual(bench.contract, ['producer', 'escalation']);
+  const block = assembleContract(bench, manifest, FRAGMENTS, {});
+  const producerAt = block.indexOf(FRAGMENTS.producer.trim());
+  const escalationAt = block.indexOf('Escalation test: ask the owner only when it fires.');
+  assert.ok(producerAt >= 0, 'the producer bundle must be in the block');
+  assert.ok(escalationAt > producerAt, 'the escalation bundle must follow the producer bundle');
 });
 
 // ─── S7: registered profile acme-full selectable via pipeline.profile ────────

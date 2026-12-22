@@ -368,6 +368,16 @@ describe('main() — listing diagnostics', () => {
     assert.match(stderr.text(), /failed to load hook config/);
   });
 
+  it('Given a listing error whose message holds a C1 control and a bidi override, when main runs, then stderr shows both escaped', async () => {
+    const errors = [{ message: 'failed\u009b to load\u202e', path: '/fixture/other/config.toml' }];
+    const { deps, stderr } = createDeps({ hooks: [craftHook({ trustStatus: 'trusted' })], errors });
+    const sut = main;
+
+    await sut([], deps);
+
+    assert.match(stderr.text(), /failed\\u009B to load\\u202E/);
+  });
+
   it('Given an untrusted matched hook and a non-empty errors list, when main runs, then it refuses to write because the listing it arbitrated on is incomplete', async () => {
     const errors = [{ message: 'failed to load hook config', path: '/fixture/other/config.toml' }];
     const { deps, writeCalls, stderr } = createDeps({ hooks: [craftHook({ trustStatus: 'untrusted' })], errors });

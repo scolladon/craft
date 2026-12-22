@@ -30,9 +30,13 @@
 ### Provenance & verification
 
 <!-- Craft's traceability payload, kept as a checklist rather than prose. Fill every line
-     the run produced; where one is genuinely empty, write "none" instead of dropping it. -->
+     the run produced; where one is genuinely empty, write "none" instead of dropping it.
+     The Veto line is fixed text: keep it when a ruling was adopted or an entry was written, else
+     drop it. -->
 
-- **Decisions:** <ratified: R-### …; adopted: R-### (R-NNN | DOCTRINE(D-n) | no trade-off) …; or none>
+- **Decisions:** <ratified: R-NNN <key> -> <pick> (with the recommendation | against the recommendation | no recommendation) …; adopted: R-NNN <key> -> <pick> (<basis>) …; or none>
+- **Doctrine:** <D-n added from R-NNN: <title> …; D-n counter-case R-NNN …; D-n withdrawn …; or none>
+- **Veto:** append ` Rejected: <reason>.` to a ruling's line, never delete the line; or set an entry's Rule to `withdrawn — <reason>`
 - **Design:** <docs/contributing/design/<slug>.md or none>
 - **Divergences:** <plan → implementation deltas, or none>
 - **Pinned behaviours:** <invariants locked by tests, or none>

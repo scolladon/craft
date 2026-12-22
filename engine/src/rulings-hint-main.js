@@ -1,10 +1,13 @@
 /**
- * `rulings-hint` — the rulings settled for the paths a phase touches, read from the
- * working-tree register. Advisory: every failure but a usage error is a stderr note and exit 0.
+ * `rulings-hint` — the rulings settled for the paths a phase touches, then the precedents
+ * indexed by trade-off, read from the working-tree register. Advisory: every failure but a
+ * usage error is a stderr note and exit 0.
  */
 
 import { readFileSync } from 'node:fs';
 import { safeLabel } from './cli-io.js';
+import { precedentIndex } from './precedents.js';
+import { formatId } from './ruling-id.js';
 import { parseRegister, sliceRulings } from './rulings.js';
 
 const EXIT_OK = 0;
@@ -14,6 +17,8 @@ const USAGE = 'usage: rulings-hint --register <file>\n';
 const NOTE_PREFIX = 'craft-rulings-hint:';
 const HEADER = 'Rulings (settled for these paths — a proposal that re-opens one escalates):';
 const REGISTER_FLAG = '--register';
+const INDEX_HEADER = 'Precedents by trade-off (reuse a key when the question is the same):';
+const MAX_PRECEDENT_KEYS = 100;
 
 const DEFAULT_DEPS = Object.freeze({
   readFile: (path) => readFileSync(path, 'utf8'),
@@ -40,10 +45,25 @@ function formatHint({ matched, pathless }, register) {
   return `${[HEADER, ...matched.map((ruling) => safeLabel(ruling.raw)), ...tail].join('\n')}\n`;
 }
 
+const formatIds = (ids) => ids.map(formatId).join(', ');
+const formatPick = ({ pick, vetoed, ids }) => `${pick}${vetoed ? ' vetoed' : ''} ${formatIds(ids)}`;
+
+function formatEntry({ key, contested, picks }) {
+  if (contested) return `- ${key} contested: ${picks.map(formatPick).join(' · ')}`;
+  return `- ${key} -> ${picks[0].pick} (${formatIds(picks[0].ids)})`;
+}
+
+function formatIndex({ entries, older }, register) {
+  if (entries.length === 0) return '';
+  const tail = older > 0 ? [`(${older} older keys — search ${safeLabel(register)} for "Trade-off:")`] : [];
+  return `${[INDEX_HEADER, ...entries.map(formatEntry), ...tail].join('\n')}\n`;
+}
+
 function buildHint(register, scope, readFile) {
   const { rulings, errors } = parseRegister(readFile(register));
   if (errors.length > 0) throw new Error(`${safeLabel(register)} has parse errors (line ${errors[0].line}: ${errors[0].message})`);
-  return formatHint(sliceRulings(rulings, scope), register);
+  const slice = formatHint(sliceRulings(rulings, scope), register);
+  return slice + formatIndex(precedentIndex(rulings, MAX_PRECEDENT_KEYS), register);
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { REGISTER_HEADER, formatRulingLine, parseRegister, parseRulingLine, sliceRulings } from '../src/rulings.js';
 
 describe('parseRulingLine', () => {
@@ -81,8 +82,81 @@ describe('parseRulingLine', () => {
     assert.deepEqual(result.ruling.status, { kind: 'superseded', by: 912, scope: 'a' });
   });
 
-  const NOT_A_RULING = 'not a ruling line: expected "- R-NNN [paths] statement."';
+  it('Given a line with a trade-off and a ruled segment, when parsed, then both are captured and leave the other fields alone', () => {
+    const sut = parseRulingLine;
+
+    const result = sut('- R-901 [] S. Refused: a. Trade-off: unread-output -> cut. Ruled: against the recommendation.', 1);
+
+    assert.deepEqual(result.ruling.tradeOff, { key: 'unread-output', pick: 'cut' });
+    assert.equal(result.ruling.ruled, 'against');
+    assert.equal(result.ruling.adopted, null);
+    assert.equal(result.ruling.statement, 'S');
+    assert.deepEqual(result.ruling.refused, ['a']);
+  });
+
+  const ruledPhrases = [
+    ['with the recommendation', 'with'],
+    ['no recommendation', 'none'],
+  ];
+  for (const [phrase, expected] of ruledPhrases) {
+    it(`Given a line ruled "${phrase}", when parsed, then the ruled value is ${expected}`, () => {
+      const sut = parseRulingLine;
+
+      const result = sut(`- R-901 [] S. Ruled: ${phrase}.`, 1);
+
+      assert.equal(result.ruling.ruled, expected);
+    });
+  }
+
+  it('Given a line with neither a trade-off nor a ruled segment, when parsed, then both are null', () => {
+    const sut = parseRulingLine;
+
+    const result = sut('- R-901 [] S.', 1);
+
+    assert.equal(result.ruling.tradeOff, null);
+    assert.equal(result.ruling.ruled, null);
+  });
+
+  const longestTerm = 'a'.repeat(40);
+  const acceptedTradeOffs = [
+    ['a key of 40 characters', longestTerm, 'b'],
+    ['a pick of 40 characters', 'a', longestTerm],
+    ['digits and hyphens in a term', 'a1-b2', 'c'],
+  ];
+  for (const [name, key, pick] of acceptedTradeOffs) {
+    it(`Given a trade-off with ${name}, when parsed, then the key and the pick are captured`, () => {
+      const sut = parseRulingLine;
+
+      const result = sut(`- R-901 [] S. Trade-off: ${key} -> ${pick}.`, 1);
+
+      assert.deepEqual(result.ruling.tradeOff, { key, pick });
+    });
+  }
+
+  const NOT_A_RULING ='not a ruling line: expected "- R-NNN [paths] statement."';
+  const BAD_TRADE_OFF = 'trade-off must be "<key> -> <pick>", both kebab-case, at most 40 characters each';
+  const tooLongTerm = 'a'.repeat(41);
+  const tradeOffRefusals = [
+    ['the trade-off has no arrow', 'a'],
+    ['the trade-off has two arrows', 'a -> b -> c'],
+    ['the key holds a capital', 'A -> b'],
+    ['the pick holds an underscore', 'a -> b_c'],
+    ['the key ends with a hyphen', 'a- -> b'],
+    ['the key starts with a hyphen', '-a -> b'],
+    ['the key holds a double hyphen', 'a--b -> c'],
+    ['the pick is empty', 'a -> '],
+    ['the key has 41 characters', `${tooLongTerm} -> b`],
+    ['the pick has 41 characters', `a -> ${tooLongTerm}`],
+  ].map(([name, text]) => [name, `- R-911 [] S. Trade-off: ${text}.`, BAD_TRADE_OFF]);
   const refusals = [
+    ...tradeOffRefusals,
+    ['the trade-off follows the ruled segment', '- R-911 [] S. Ruled: no recommendation. Trade-off: a -> b.', 'reserved markers are out of order'],
+    ['the ruled segment follows the adoption', '- R-911 [] S. Adopted: x. Ruled: no recommendation.', 'reserved markers are out of order'],
+    ['the trade-off repeats', '- R-911 [] S. Trade-off: a -> b. Trade-off: a -> b.', 'reserved marker "Trade-off:" repeats'],
+    ['the ruled segment repeats', '- R-911 [] S. Ruled: no recommendation. Ruled: no recommendation.', 'reserved marker "Ruled:" repeats'],
+    ['ruled and adopted are both present', '- R-911 [] S. Trade-off: a -> b. Ruled: no recommendation. Adopted: x.', 'a ruling cannot be both ruled and adopted'],
+    ['the ruled phrase is unknown', '- R-911 [] S. Ruled: maybe.', 'ruled must be "with the recommendation", "against the recommendation" or "no recommendation"'],
+    ['the trade-off segment has no terminating dot', '- R-911 [] S. Trade-off: a -> b', 'every segment must end with a dot'],
     ['markers are out of order', '- R-911 [] S. Adopted: x. Refused: a.', 'reserved markers are out of order'],
     ['a marker repeats', '- R-911 [] S. Refused: a. Refused: b.', 'reserved marker "Refused:" repeats'],
     ['superseded and rejected are both present', '- R-911 [] S. Superseded by R-912: x. Rejected: y.', 'a ruling cannot be both superseded and rejected'],
@@ -146,12 +220,21 @@ function makeList(random, separator) {
   return Array.from({ length: 1 + random(3) }, () => makeText(random)).join(separator);
 }
 
+const TERMS = ['cut', 'unread-output', 'a1-b2', 'fixed-token'];
+const PHRASES = ['with the recommendation', 'against the recommendation', 'no recommendation'];
+
+function makeSettlement(random) {
+  if (random(2)) return ` Adopted: ${makeText(random)}.`;
+  return random(2) ? ` Ruled: ${PHRASES[random(PHRASES.length)]}.` : '';
+}
+
 function makeLine(random) {
   const id = String(random(1000)).padStart(3, '0');
   const paths = random(3) === 0 ? '' : makeList(random, ', ').replaceAll(' ', '-');
   const parts = [`- R-${id} [${paths}] ${makeText(random)}.`];
   if (random(2)) parts.push(` Refused: ${makeList(random, ' · ')}.`);
-  if (random(2)) parts.push(` Adopted: ${makeText(random)}.`);
+  if (random(2)) parts.push(` Trade-off: ${TERMS[random(TERMS.length)]} -> ${TERMS[random(TERMS.length)]}.`);
+  parts.push(makeSettlement(random));
   const status = random(3);
   if (status === 1) parts.push(` Superseded by R-${String(random(1000)).padStart(3, '0')}: ${makeText(random)}.`);
   if (status === 2) parts.push(` Rejected: ${makeText(random)}.`);
@@ -249,6 +332,24 @@ describe('REGISTER_HEADER', () => {
     assert.ok(sut.includes('`rulings-lint`'));
     assert.ok(sut.includes('`DOCTRINE.md`'));
     assert.ok(sut.endsWith('code.\n\n'));
+  });
+
+  it('Given the constant, when read, then it names the new segments and how to veto', () => {
+    const sut = REGISTER_HEADER;
+
+    const result = ['`Trade-off: <key> -> <pick>.`', '`Ruled:`', '`Adopted:`', '` Rejected: <reason>.`']
+      .filter((segment) => !sut.includes(segment));
+
+    assert.deepEqual(result, []);
+  });
+
+  it('Given the committed register, when read, then it starts with the constant', () => {
+    const register = readFileSync(new URL('../../docs/contributing/RULINGS.md', import.meta.url), 'utf8');
+    const sut = REGISTER_HEADER;
+
+    const result = register.startsWith(sut);
+
+    assert.equal(result, true);
   });
 });
 

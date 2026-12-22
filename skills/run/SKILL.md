@@ -332,7 +332,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
 
    | Eligible phase | Provably-empty signal ⇒ auto-skip |
    |---|---|
-   | `decisions` | the design doc's Decision-candidates section is empty (no load-bearing choice to put to the user) — the up-front form of the runtime decisions no-op; session-owned, so auto-skip avoids an empty user conversation rather than an agent spawn |
+   | `decisions` | the design doc's Decision-candidates section is empty (no load-bearing choice to put to the user), so is the requirements doc's when this run produced one, and `doctrine-lint` exits 0 and prints no note (run it on the resolved doctrine and rulings files when the doctrine file exists; a finding, or a `DUE(` or `COUNTER(` note, means the phase runs, with zero candidates) — the up-front form of the runtime decisions no-op; session-owned, so auto-skip avoids an empty user conversation rather than an agent spawn |
    | `review` | no reviewable source diff in scope since `implementation` (e.g. a docs/config-only change) |
    | `refactoring` | no source change in scope to motivate a structural pass (same signal as `review`); when source *was* touched, it runs and may record `NO-OP(refactoring):` |
    | `documentation` | no `design`/`change` content maps to any documentation surface |
@@ -394,7 +394,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" \
      --descriptor-id <phase.id> \
      [--manifest <manifest-path>] \
-     [--inline]          # only when phase.execution is "inline"
+     [--inline]          # when phase.execution is "inline", or the phase has no role
      [--contracts-dir "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/contracts"]
    ```
    For an inserted or registered phase (any phase whose `id` is not among the engine defaults),
@@ -408,7 +408,9 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    Via Bash, capturing stdout as the **injected contract block**. On non-zero
    exit: STOP; surface stderr; refuse to proceed. On **agent** execution the
    block is PREPENDED to the Task spawn prompt. On **inline** execution the
-   block is loaded into the session at phase entry and the session follows it.
+   block is loaded into the session at phase entry and the session follows it. A phase
+   with no `role` is assembled with `--inline` too, and its block is loaded into the
+   session, whatever `phase.execution` says.
 
    **Memory hint (advisory).** Before assembling the block, slice the in-session
    `MemoryView` for this phase's concern(s) (see per-phase notes in each phase skill's
@@ -425,7 +427,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    slot-1 prepend, alongside the memory hint — no second injection surface. An empty slice
    means the phase runs its own probes. See `docs/contributing/specs/intention.md`.
 
-   **Rulings hint (advisory).** For the `design`, `decisions` and `planning` phases only, build
+   **Rulings hint (advisory).** For the `requirements`, `design`, `decisions` and `planning` phases only, build
    the hint with one call (`<rulings-file>` = `paths.rulings`, else `docs/RULINGS.md`), the phase
    touched set on stdin:
 
@@ -433,10 +435,25 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    git diff --name-only <base>...HEAD | node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/rulings-hint.js" --register "<rulings-file>"
    ```
 
-   Append the brief path (`design`) or the design doc path (`decisions`, `planning`) to stdin.
+   Append the brief path (`requirements`, `design`) or the design doc path (`decisions`, `planning`) to stdin.
    Prepend non-empty output into the SAME slot-1 prepend. It reads the working tree, so
-   `planning` sees the lines this run's `decisions` phase committed. A proposal that re-opens a
+   `planning` sees the lines this run's `decisions` phase committed. A second section lists the
+   precedents by trade-off; it prints even when no path matches. A proposal that re-opens a
    listed ruling escalates.
+
+   **Owner hint (advisory).** For the `requirements` and `design` phases only, write down what the
+   session holds and a spawned agent may not: the owner's instructions and the notes the harness
+   keeps between sessions. Prepend it into the SAME slot-1 prepend:
+
+   ```
+   Owner principles (rank options with these):
+   - instruction: <rule in a few words>
+   - memory: <rule in a few words>
+   ```
+
+   Keep only rules that could rank a design option, one per line, at most 20 lines. Name no file, no
+   path, no person and no private fact. The hint lives in the prompt and is never committed. With
+   nothing to list, omit it. `decisions` needs none: the session reads its own context.
 
    **Lessons hint (advisory).** At **every** phase entry, build the hint with one call
    (`<lessons-dir>` = `paths.lessons`, else `docs/lessons/`), the phase touched set on stdin:
@@ -689,7 +706,8 @@ bring their own `procedure`, dispatched verbatim (step 2).
      the assembler; **plus the memory hint prepended** when the MemoryView slice for
      this phase is non-empty — see step 4 memory-hint clause and `docs/contributing/specs/memory.md`
      Claude binding; **plus the lessons hint** in the same prepend when the phase's lessons
-     slice is non-empty — see step 4 Lessons hint). Do NOT separately re-inject `context:` — the assembler already
+     slice is non-empty — see step 4 Lessons hint; **plus the owner hint** in the same
+     prepend for `requirements` and `design` — see step 4 Owner hint). Do NOT separately re-inject `context:` — the assembler already
      appends it; double-injection is a breach.
   2. **Working directory** and **task dynamics** (phase id, part text, gate string).
   3. **Artifact paths**: committed artifacts passed by PATH — the agent reads them

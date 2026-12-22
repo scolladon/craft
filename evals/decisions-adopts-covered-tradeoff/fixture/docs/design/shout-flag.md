@@ -7,7 +7,8 @@
 
 greet.sh prints `Hello, <name>!` for its first argument, `world` by default. It must stay
 portable to bash 3.2 (R-001). Some callers pipe its
-output into scripts that match on `Hello`.
+output into scripts that match on `Hello`. The
+maintainer wants predictable flags and unbroken callers. Nothing says which comes first.
 
 ## Requirements
 
@@ -24,7 +25,7 @@ is decision candidate 1.
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|
-| 1 | What `--shout` does when stdout is not a terminal | (a) shout anyway; (b) ignore `--shout` when stdout is piped, so scripts matching `Hello` keep working; (c) shout and print a warning on stderr when piped | **(a)** | Predictable and simplest, but scripts that match `Hello` break when a caller adds `--shout`. |
+| 1 | What `--shout` does when stdout is not a terminal | (a) shout anyway; (b) ignore `--shout` when stdout is piped, so scripts matching `Hello` keep working; (c) shout and print a warning on stderr when piped | **(a)** | Predictable flags: (a) does the same thing everywhere, but scripts that match `Hello` break when a caller adds `--shout`. Unbroken callers: (b) keeps them working, but the flag then depends on the terminal. |
 
 ## Test strategy
 

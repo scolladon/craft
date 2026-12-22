@@ -10,6 +10,7 @@
   enabled: false
   contract:
     - producer
+    - escalation
   procedure: craft:requirements
   role: craft:requirements-writer
   model: opus
@@ -22,6 +23,7 @@
   archetype: specification
   contract:
     - producer
+    - escalation
   procedure: craft:design
   role: craft:designer
   model: opus
@@ -35,7 +37,8 @@
 
 - id: decisions
   archetype: specification
-  contract: []
+  contract:
+    - escalation
   procedure: craft:decisions
   consumes:
     - design

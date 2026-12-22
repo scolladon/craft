@@ -201,7 +201,7 @@ function renderPhaseToolsLine(manifest, phaseId) {
  *
  * @param {{ id: string, contract: string[], archetype?: string, turn_budget?: number|null }} descriptor
  * @param {{ context?: unknown, phases?: Record<string, { context?: unknown, tools?: unknown, turn_budget?: number }> }|null|undefined} manifest
- * @param {{ core: string, producer: string, construction: string, 'harness-read': string, 'harness-exec': string, delivery: string, refinement: string }} fragments
+ * @param {{ core: string, producer: string, construction: string, 'harness-read': string, 'harness-exec': string, delivery: string, refinement: string, escalation: string }} fragments
  * @param {{ execution?: string }} opts
  * @returns {string}
  */

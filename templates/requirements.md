@@ -28,9 +28,12 @@
 
 ## Decision candidates
 
-<!-- REQUIRED section, may be empty ("none — fully pre-decided").
-     Every load-bearing choice not yet settled: ≤3 alternatives each,
-     with a recommendation. Resolved in the decisions phase. -->
+<!-- REQUIRED section, may be empty ("none — fully pre-decided by existing rulings").
+     One row per load-bearing choice no existing ruling settles: ≤3 alternatives, one
+     recommendation. The author resolves the row from the sources, and the text above is
+     written on that pick. Why ends with `Trade-off: <key> -> <pick>. Basis: <basis>.`, or
+     with `ASK(<a|b|c>): <reason>` when the owner must choose. The decisions phase checks
+     each verdict and records it. -->
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|

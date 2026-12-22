@@ -9,11 +9,9 @@
 When the decisions phase reaches a candidate already triaged as escalated (triage itself
 stays the engine default), conduct that one conversation over Slack instead of in-terminal:
 
-1. **Applies to steps 2 and 2b only.** Only the fork conversation and the doctrine harvest
-   draft that follows its ruling move to Slack; the draft is posted and answered (accept, edit
-   or decline) the same way as the fork. Adoption, the no-op record, the cross-candidate check,
-   ruling authoring, and scope-fold all continue exactly as the engine default — nothing here
-   alters them.
+1. **Applies to step 2 only.** Only the fork conversation moves to Slack. Adoption, the no-op
+   record, the cross-candidate check, ruling authoring, the doctrine write and scope-fold all
+   continue exactly as the engine default — nothing here alters them.
 2. **Preconditions / secrets.** Read `$SLACK_WEBHOOK_URL`, `$SLACK_BOT_TOKEN`, and
    `$SLACK_CHANNEL_ID` from the environment. Never hardcode a secret. If any is unset, announce
    the fallback loudly in the run record and conduct the fork the normal in-session way
@@ -28,6 +26,8 @@ stays the engine default), conduct that one conversation over Slack instead of i
      --data "{\"text\": \"Decision fork: <question>\nA) <option A>\nB) <option B>\nC) <option C>\nRecommendation: <letter>\"}" \
      "$SLACK_WEBHOOK_URL"
    ```
+
+   When the two values collide, the question names both.
 
 4. **Poll for the answer.** Call the Slack Web API `conversations.history` with
    `$SLACK_BOT_TOKEN` and `$SLACK_CHANNEL_ID` at a stated interval (e.g. every 30 seconds)

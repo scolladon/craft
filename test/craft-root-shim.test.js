@@ -14,8 +14,8 @@ const BARE_INVOCATION_PATTERN = /\$\{CLAUDE_PLUGIN_ROOT\}\//;
 // on any single file fails loud instead of averaging out against the total.
 const TARGET_FILES = [
   { file: 'hooks/hooks.json', count: 4 },
-  { file: 'skills/decisions/SKILL.md', count: 3 },
-  { file: 'skills/design/SKILL.md', count: 1 },
+  { file: 'skills/decisions/SKILL.md', count: 4 },
+  { file: 'skills/design/SKILL.md', count: 2 },
   { file: 'skills/documentation/SKILL.md', count: 1 },
   { file: 'skills/impact-triage/SKILL.md', count: 1 },
   { file: 'skills/implementation/SKILL.md', count: 1 },
@@ -25,7 +25,7 @@ const TARGET_FILES = [
   { file: 'skills/planning/SKILL.md', count: 2 },
   { file: 'skills/promote-config/SKILL.md', count: 4 },
   { file: 'skills/propose/SKILL.md', count: 2 },
-  { file: 'skills/requirements/SKILL.md', count: 1 },
+  { file: 'skills/requirements/SKILL.md', count: 2 },
   { file: 'skills/review/SKILL.md', count: 2 },
   { file: 'skills/run/SKILL.md', count: 18 },
   { file: 'skills/tune/SKILL.md', count: 5 },

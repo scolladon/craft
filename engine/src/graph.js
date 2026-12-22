@@ -4,6 +4,7 @@ import { formatProducerList } from './format-producer-entry.js';
 /** Closed bundle vocabulary — every contract name must be in this set. */
 export const BUNDLE_VOCAB = new Set([
   'core', 'producer', 'construction', 'harness-read', 'harness-exec', 'delivery', 'refinement',
+  'escalation',
 ]);
 
 /**

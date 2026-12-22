@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { main } from '../src/rulings-lint-main.js';
-import { REGISTER_HEADER } from '../src/rulings.js';
+import { REGISTER_HEADER, registerFindings } from '../src/rulings.js';
 import { makeCaptureIo } from '../test-helpers/capture-io.js';
 
 const EXIT_OK = 0;
@@ -115,6 +116,12 @@ describe('rulings-lint main', () => {
     expectFinding(result, 7, PATH_MESSAGE('a b/x'));
   });
 
+  it('Given a path holding a C1 control and a bidi override, when main runs, then the reported path escapes both', () => {
+    const result = findingsOf(register('- R-001 [../a\u009bb\u202e.js] First.'));
+
+    expectFinding(result, 7, PATH_MESSAGE('../a\\x9bb\\u{202e}.js'));
+  });
+
   for (const [name, paths] of [['a trailing empty path', 'a, '], ['an inner empty path', 'a, , b']]) {
     it(`Given ${name}, when main runs, then it reports the empty path`, () => {
       const result = findingsOf(register(`- R-001 [${paths}] First.`));
@@ -195,6 +202,30 @@ describe('rulings-lint main', () => {
     const result = findingsOf(register('- R-001 [] First. Adopted: DOCTRINE(D-4).'));
 
     assert.equal(result.code, EXIT_OK);
+  });
+
+  it('Given an old-form line after a new-form one, when main runs, then it reports the later line', () => {
+    const content = register('- R-901 [] First. Trade-off: a-key -> b-pick. Ruled: no recommendation.', '- R-902 [] Second.');
+
+    const result = findingsOf(content);
+
+    expectFinding(result, 8, 'a ruling in the new form needs "Ruled:" or "Adopted:"');
+  });
+
+  it('Given a precedent citing a ruling with no line, when main runs, then only the missing line is reported', () => {
+    const content = register('- R-901 [] First. Trade-off: a-key -> b-pick. Adopted: PRECEDENT(R-977).');
+
+    const result = findingsOf(content);
+
+    assert.equal(result.stdout, `rulings-lint: ${REGISTER}:7: adoption basis names R-977 which has no line\n`);
+  });
+
+  it('Given the committed register, when its findings are computed, then there are none', () => {
+    const content = readFileSync(new URL('../../docs/contributing/RULINGS.md', import.meta.url), 'utf8');
+
+    const result = registerFindings(content);
+
+    assert.deepEqual(result, []);
   });
 
   it('Given a semantic finding before a parse error, when main runs, then the output follows line order', () => {

@@ -1,7 +1,10 @@
 # Doctrine
 
-Principles distilled from user-ratified decisions. The decisions phase cites an entry as
-`DOCTRINE(D-<n>)` when it adopts a recommendation the entry covers.
+Principles distilled from the owner's rulings. The decisions phase cites an entry as
+`DOCTRINE(D-<n>)` when it adopts a recommendation the entry covers. It writes an entry with no
+dialog: at once when the owner rules against a recommendation, otherwise when independent rulings
+agree and the owner made one of them. To veto an entry, set its Rule to `withdrawn — <reason>`: it
+keeps its id and evidence, and covers nothing.
 
 ## D-1 — An input the parser does not model fails closed
 - **Trigger:** A guard or parser meets an input, construct or failure it does not model.
@@ -18,7 +21,7 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 ## D-3 — A proven defect the change exposes is fixed in the change, not filed
 - **Trigger:** A change exposes a proven defect adjacent to its scope and the recommendation is to file a follow-up.
 - **Rule:** Fix it in the same change, with test cover.
-- **Evidence:** R-234, R-338
+- **Evidence:** R-234, R-338, R-799
 - **Counter-cases:** R-325 — the defect is unreachable on every supported platform, so it is documented
 
 ## D-4 — Code that cannot change behaviour is deleted
@@ -66,7 +69,7 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 ## D-11 — One verdict, one implementation, shared by every caller
 - **Trigger:** The same verdict, predicate or procedure is composed in more than one place.
 - **Rule:** Give it one home that every caller uses, and delete the local copies.
-- **Evidence:** R-640, R-487, R-556, R-216, R-251
+- **Evidence:** R-640, R-487, R-556, R-216, R-251, R-794
 - **Counter-cases:** none
 
 ## D-12 — Shipped artifacts carry no provenance refs and no home-rooted paths

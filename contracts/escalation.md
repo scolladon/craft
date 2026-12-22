@@ -1,0 +1,1 @@
+Escalation test: a choice goes to the owner only when (a) the recommendation conflicts with a ruling, a precedent or a doctrine entry; (b) the choice is irreversible or outward-facing; or (c) each option wins on a different value the owner holds and no source ranks those values.

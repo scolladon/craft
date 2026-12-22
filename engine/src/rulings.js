@@ -3,15 +3,30 @@
  */
 
 import { matchGlob } from './glob.js';
+import { precedentFindings } from './precedents.js';
+import { isUnsafePath } from './repo-path.js';
+import { formatId } from './ruling-id.js';
 
 const LINE_PATTERN = /^- R-(\d{3,}) \[([^\]]*)\] (.+)$/;
 const PATH_SEPARATOR = ', ';
 const ITEM_SEPARATOR = ' · ';
 const REFUSED_MARKER = ' Refused: ';
+const TRADE_OFF_MARKER = ' Trade-off: ';
+const RULED_MARKER = ' Ruled: ';
 const ADOPTED_MARKER = ' Adopted: ';
 const SUPERSEDED_MARKER = ' Superseded by R-';
 const REJECTED_MARKER = ' Rejected: ';
-const MARKERS = [REFUSED_MARKER, ADOPTED_MARKER, SUPERSEDED_MARKER, REJECTED_MARKER];
+const MARKERS = [REFUSED_MARKER, TRADE_OFF_MARKER, RULED_MARKER, ADOPTED_MARKER, SUPERSEDED_MARKER, REJECTED_MARKER];
+
+const KEBAB_TERM = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const TERM_MAX_LENGTH = 40;
+const PICK_ARROW = ' -> ';
+const RULED_PHRASES = new Map([
+  ['with the recommendation', 'with'],
+  ['against the recommendation', 'against'],
+  ['no recommendation', 'none'],
+]);
+const isTerm = (text) => KEBAB_TERM.test(text) && text.length <= TERM_MAX_LENGTH;
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 export const CONTROL_MESSAGE = 'control character in ruling line';
@@ -31,10 +46,18 @@ function markerError(tail) {
   // equivalent mutant (i > 0 → true / i >= 0): positions[-1] is undefined and `at < undefined` is false, so the guard adds nothing
   // equivalent mutant (< → <=): two distinct markers cannot start at one index — none is a prefix of another
   if (positions.some((at, i) => i > 0 && at < positions[i - 1])) return 'reserved markers are out of order';
-  if (found.some(({ marker }) => marker === SUPERSEDED_MARKER) && found.some(({ marker }) => marker === REJECTED_MARKER)) {
-    return 'a ruling cannot be both superseded and rejected';
-  }
-  return null;
+  return exclusivityError(found);
+}
+
+const EXCLUSIVE_MARKERS = [
+  [RULED_MARKER, ADOPTED_MARKER, 'a ruling cannot be both ruled and adopted'],
+  [SUPERSEDED_MARKER, REJECTED_MARKER, 'a ruling cannot be both superseded and rejected'],
+];
+
+function exclusivityError(found) {
+  const present = new Set(found.map(({ marker }) => marker));
+  const clash = EXCLUSIVE_MARKERS.find(([first, second]) => present.has(first) && present.has(second));
+  return clash ? clash[2] : null;
 }
 
 function splitSegments(tail) {
@@ -66,6 +89,14 @@ function parseStatus(segments) {
   return null;
 }
 
+function parseTradeOff(text) {
+  const terms = text.split(PICK_ARROW);
+  return terms.length === 2 && terms.every(isTerm) ? { key: terms[0], pick: terms[1] } : null;
+}
+
+const readTradeOff = (text) => (text === undefined ? null : parseTradeOff(text));
+const readRuled = (text) => RULED_PHRASES.get(text) ?? null;
+
 function emptySegmentError(segments) {
   if (isBlank(segments.statement)) return 'empty statement';
   const refused = segments[REFUSED_MARKER];
@@ -83,7 +114,17 @@ function segmentError(raw, segments, status) {
   if (empty) return empty;
   if (Object.values(raw).some((text) => !text.endsWith(DOT))) return 'every segment must end with a dot';
   if (segments[SUPERSEDED_MARKER] !== undefined && status === null) return 'superseded status needs an id and a scope';
-  return null;
+  return tradeOffError(segments[TRADE_OFF_MARKER]) ?? ruledError(segments[RULED_MARKER]);
+}
+
+function tradeOffError(text) {
+  if (text === undefined || parseTradeOff(text)) return null;
+  return `trade-off must be "<key>${PICK_ARROW}<pick>", both kebab-case, at most ${TERM_MAX_LENGTH} characters each`;
+}
+
+function ruledError(text) {
+  if (text === undefined || RULED_PHRASES.has(text)) return null;
+  return 'ruled must be "with the recommendation", "against the recommendation" or "no recommendation"';
 }
 
 function toRuling(match, lineNo, segments, status) {
@@ -95,6 +136,8 @@ function toRuling(match, lineNo, segments, status) {
     paths: paths === '' ? [] : paths.split(PATH_SEPARATOR),
     statement: segments.statement,
     refused: refused === undefined ? [] : refused.split(ITEM_SEPARATOR),
+    tradeOff: readTradeOff(segments[TRADE_OFF_MARKER]),
+    ruled: readRuled(segments[RULED_MARKER]),
     adopted: segments[ADOPTED_MARKER] ?? null,
     status,
     raw: match[0],
@@ -118,27 +161,31 @@ export function parseRulingLine(line, lineNo) {
   return { ruling: toRuling(match, lineNo, segments, status) };
 }
 
-const ID_WIDTH = 3;
-export const formatId = (id) => `R-${String(id).padStart(ID_WIDTH, '0')}`;
-
 function formatStatus(status) {
   if (status === null) return '';
   if (status.kind === 'superseded') return `${SUPERSEDED_MARKER}${formatId(status.by).slice(2)}: ${status.scope}.`;
   return `${REJECTED_MARKER}${status.reason}.`;
 }
 
+const PHRASE_BY_RULED = new Map([...RULED_PHRASES].map(([phrase, ruled]) => [ruled, phrase]));
+
+const formatTradeOff = (tradeOff) =>
+  tradeOff === null ? '' : `${TRADE_OFF_MARKER}${tradeOff.key}${PICK_ARROW}${tradeOff.pick}.`;
+const formatRuled = (ruled) => (ruled === null ? '' : `${RULED_MARKER}${PHRASE_BY_RULED.get(ruled)}.`);
+
 export function formatRulingLine(ruling) {
   const refused = ruling.refused.length ? `${REFUSED_MARKER}${ruling.refused.join(ITEM_SEPARATOR)}.` : '';
+  const precedent = `${formatTradeOff(ruling.tradeOff)}${formatRuled(ruling.ruled)}`;
   const adopted = ruling.adopted === null ? '' : `${ADOPTED_MARKER}${ruling.adopted}.`;
   const head = `- ${formatId(ruling.id)} [${ruling.paths.join(PATH_SEPARATOR)}] ${ruling.statement}.`;
-  return `${head}${refused}${adopted}${formatStatus(ruling.status)}`;
+  return `${head}${refused}${precedent}${adopted}${formatStatus(ruling.status)}`;
 }
 
 export const REGISTER_HEADER = `# Rulings
 
-What is settled, what was refused, for which paths. One line per ruling, append-only; the
-decisions phase writes them, \`rulings-lint\` checks them. Why a ruling was made is not stored:
-infer it from \`DOCTRINE.md\` and the code.
+What is settled, what was refused, for which paths. One line per ruling, append-only; the decisions phase writes them, \`rulings-lint\` checks them.
+Segments, in order: \`Refused:\`, \`Trade-off: <key> -> <pick>.\`, \`Ruled:\` (the owner decided) or \`Adopted:\` (craft resolved it), \`Superseded by\` or \`Rejected:\`. To veto an adopted ruling, append \` Rejected: <reason>.\` to its line.
+Why a ruling was made is not stored: infer it from \`DOCTRINE.md\` and the code.
 
 `;
 
@@ -185,8 +232,6 @@ export function sliceRulings(rulings, touched) {
   };
 }
 
-const NON_CANONICAL_SEGMENTS = new Set(['', '.', '..']);
-const SAFE_PATH_BREAKERS = /[\s,[]/;
 const BASIS_RULING_REF = /R-(\d{3,})/g;
 
 const finding = (ruling, message) => ({ line: ruling.line, message });
@@ -202,10 +247,6 @@ function orderFindings(rulings) {
   });
   return findings;
 }
-
-// equivalent mutant (startsWith('/') → endsWith('/')): a leading or trailing '/' yields an empty segment, which NON_CANONICAL_SEGMENTS refuses either way
-const isUnsafePath = (path) =>
-  path.startsWith('/') || path.startsWith('~') || path.split('/').some((segment) => NON_CANONICAL_SEGMENTS.has(segment)) || SAFE_PATH_BREAKERS.test(path);
 
 const pathFindings = (ruling) => ruling.paths.filter(isUnsafePath).map((path) =>
   finding(ruling, `path "${path}" must be repo-relative, canonical, without whitespace, "..", "~", "," or brackets`));
@@ -238,13 +279,22 @@ function basisFindings(ruling, byId) {
  * @returns {{ line: number, message: string }[]}
  */
 export function registerFindings(content) {
-  const { rulings, errors } = parseRegister(content);
+  return parsedRegisterFindings(parseRegister(content));
+}
+
+/**
+ * The same checks on a register that is already parsed, for a caller that also needs its lines.
+ * @param {{ rulings: object[], errors: { line: number, message: string }[] }} register
+ * @returns {{ line: number, message: string }[]}
+ */
+export function parsedRegisterFindings({ rulings, errors }) {
   const byId = new Map(rulings.map((ruling) => [ruling.id, ruling]));
   const semantic = [
     ...orderFindings(rulings),
     ...rulings.flatMap(pathFindings),
     ...rulings.flatMap((ruling) => supersessionFindings(ruling, byId)),
     ...rulings.flatMap((ruling) => basisFindings(ruling, byId)),
+    ...precedentFindings(rulings),
   ];
   return [...errors, ...semantic].sort((a, b) => a.line - b.line);
 }

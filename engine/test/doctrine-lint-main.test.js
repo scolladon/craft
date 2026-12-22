@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { main } from '../src/doctrine-lint-main.js';
 import { makeCaptureIo } from '../test-helpers/capture-io.js';
 
@@ -120,7 +121,7 @@ describe('doctrine-lint main', () => {
     assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: R-901 does not resolve\n`);
   });
 
-  it('Given a cited id on two register lines, the first superseded, when main runs, then it reports the id is ambiguous', () => {
+  it('Given a cited id on two register lines, the first superseded, when main runs, then it reports the duplicate and that the id is ambiguous', () => {
     const doctrine = `${entry(1, { Evidence: 'R-901 — why' })}\n`;
     const registerText = register(line(901, ' Superseded by R-902: the whole ruling.'), line(901), line(902));
     const argv = [DOCTRINE, REGISTER];
@@ -128,7 +129,7 @@ describe('doctrine-lint main', () => {
     const result = run(argv, { doctrine, registerText });
 
     assert.equal(result.code, EXIT_INVALID);
-    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: R-901 is ambiguous\n`);
+    assert.equal(result.out, `doctrine-lint: ${REGISTER}:4: duplicate id R-901\ndoctrine-lint: ${DOCTRINE}:1: D-1: R-901 is ambiguous\n`);
   });
 
   it('Given a cited ruling that is superseded, when main runs, then it reports it is superseded', () => {
@@ -175,7 +176,7 @@ describe('doctrine-lint main', () => {
 
   it('Given an adoption basis naming an existing entry, when main runs, then it reports nothing', () => {
     const doctrine = `${entry(1)}\n`;
-    const registerText = register(line(546, ' Adopted: DOCTRINE(D-1).'));
+    const registerText = register(line(546), line(547, ' Adopted: DOCTRINE(D-1).'));
     const argv = [DOCTRINE, REGISTER];
 
     const result = run(argv, { doctrine, registerText });
@@ -185,12 +186,43 @@ describe('doctrine-lint main', () => {
 
   it('Given a basis holding only the placeholder DOCTRINE(D-n), when main runs, then it reports nothing', () => {
     const doctrine = `${entry(1)}\n`;
-    const registerText = register(line(546, ' Adopted: DOCTRINE(D-n) and DOCTRINE(D-<n>).'));
+    const registerText = register(line(546), line(547, ' Adopted: DOCTRINE(D-n) and DOCTRINE(D-<n>).'));
     const argv = [DOCTRINE, REGISTER];
 
     const result = run(argv, { doctrine, registerText });
 
     assert.equal(result.code, EXIT_OK);
+  });
+
+  it('Given an entry resting on one line adopted on a principle, when main runs, then it reports that no owner ruling stands behind it', () => {
+    const doctrine = `${entry(1)}\n`;
+    const registerText = register(line(546, ' Adopted: PRINCIPLE(YAGNI).'));
+    const argv = [DOCTRINE, REGISTER];
+
+    const result = run(argv, { doctrine, registerText });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: no ruling the owner made stands behind it\n`);
+  });
+
+  it('Given a withdrawn entry resting on one adopted line, when main runs, then it returns 0', () => {
+    const doctrine = `${entry(1, { Rule: 'withdrawn — too broad' })}\n`;
+    const registerText = register(line(546, ' Adopted: PRINCIPLE(YAGNI).'));
+    const argv = [DOCTRINE, REGISTER];
+
+    const result = run(argv, { doctrine, registerText });
+
+    assert.equal(result.code, EXIT_OK);
+  });
+
+  it('Given a withdrawn entry citing a missing ruling, when main runs, then it reports it does not resolve and returns 2', () => {
+    const doctrine = `${entry(1, { Rule: 'withdrawn — too broad', Evidence: 'R-901 — why' })}\n`;
+    const argv = [DOCTRINE, REGISTER];
+
+    const result = run(argv, { doctrine });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: R-901 does not resolve\n`);
   });
 
   it('Given a register with a malformed line, when main runs, then the parse error is a finding at that line', () => {
@@ -240,6 +272,18 @@ describe('doctrine-lint main', () => {
     assert.ok(!io.stdout.joined().includes('\u001b'));
   });
 
+  it('Given a ruling path holding a C1 control and a bidi override, when its finding is reported, then the message escapes both', () => {
+    const io = makeCaptureIo();
+    const argv = [DOCTRINE, REGISTER];
+    const registerText = register(line(546), '- R-547 [../a\u009bb\u202e.js] A statement.');
+    const deps = { cwd: () => WORK, isFile: () => true, readFile: (p) => (p.endsWith(DOCTRINE) ? `${entry(1)}\n` : registerText) };
+
+    const code = sut(argv, io, deps);
+
+    assert.equal(code, EXIT_INVALID);
+    assert.equal(io.stdout.joined(), `doctrine-lint: ${REGISTER}:4: path "../a\\x9bb\\u{202e}.js" must be repo-relative, canonical, without whitespace, "..", "~", "," or brackets\n`);
+  });
+
   it('Given a doctrine path holding a control character, when a citation does not resolve, then the citation label escapes it', () => {
     const io = makeCaptureIo();
     const argv = ['a\u001bb.md', REGISTER];
@@ -250,5 +294,90 @@ describe('doctrine-lint main', () => {
     assert.equal(code, EXIT_INVALID);
     assert.match(io.stdout.joined(), /^doctrine-lint: a\\x1bb\.md:\d+: .*R-999 does not resolve/m);
     assert.ok(!io.stdout.joined().includes('\u001b'));
+  });
+});
+
+const AGAINST = 'Ruled: against the recommendation.';
+const WITH = 'Ruled: with the recommendation.';
+const keyed = (id, pick, tail) => line(id, ` Trade-off: unread-output -> ${pick}. ${tail}`);
+const okLine = (citations) => `doctrine-lint: 1 entries, ${citations} ruling citations — OK\n`;
+
+describe('doctrine-lint main, notes', () => {
+  const argv = [DOCTRINE, REGISTER];
+  const doctrineOn = (overrides) => `${entry(1, overrides)}\n`;
+  const dueLines = [keyed(901, 'cut', WITH), keyed(911, 'cut', 'Adopted: PRINCIPLE(YAGNI).')];
+
+  it('Given a due promotion, when main runs, then it prints the note before the OK line and returns 0', () => {
+    const registerText = register(line(546), ...dueLines);
+
+    const result = run(argv, { doctrine: doctrineOn(), registerText });
+
+    assert.equal(result.code, EXIT_OK);
+    assert.equal(result.out, `doctrine-lint: DUE(unread-output): cut from R-901, R-911\n${okLine(1)}`);
+  });
+
+  const counterCases = [
+    ['a live line with another pick', keyed(923, 'keep', WITH), 'R-923 opposes'],
+    ['a vetoed line with the pick of its evidence', keyed(930, 'cut', 'Adopted: PRINCIPLE(YAGNI). Rejected: no.'), 'R-930 vetoed'],
+  ];
+  for (const [name, other, note] of counterCases) {
+    it(`Given an entry lacking ${name} as a counter-case, when main runs, then it prints the note and returns 0`, () => {
+      const registerText = register(keyed(901, 'cut', AGAINST), other);
+
+      const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901 — why' }), registerText });
+
+      assert.equal(result.code, EXIT_OK);
+      assert.equal(result.out, `doctrine-lint: COUNTER(D-1): ${note}\n${okLine(1)}`);
+    });
+  }
+
+  it('Given a due promotion and a missing counter-case, when main runs, then the promotion is printed first', () => {
+    const overruled = line(905, ' Trade-off: other-key -> go. Ruled: against the recommendation.');
+    const registerText = register(keyed(901, 'cut', AGAINST), overruled, keyed(923, 'keep', WITH));
+
+    const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901 — why' }), registerText });
+
+    assert.equal(result.out, `doctrine-lint: DUE(other-key): go from R-905\ndoctrine-lint: COUNTER(D-1): R-923 opposes\n${okLine(1)}`);
+  });
+
+  it('Given a register its own lint refuses, when main runs, then the register finding is printed, no note, and it returns 2', () => {
+    const forged = [keyed(901, 'cut', `${AGAINST} Superseded by R-903: all.`), keyed(902, 'keep', `${WITH} Superseded by R-903: all.`), keyed(903, 'cut', 'Adopted: PRINCIPLE(YAGNI).')];
+    const registerText = register(line(546), ...forged);
+
+    const result = run(argv, { doctrine: doctrineOn(), registerText });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${REGISTER}:6: an adopted line cannot overturn R-902: a line that changes its key or pick is "Ruled:"\n`);
+  });
+
+  it('Given a finding and a due promotion, when main runs, then only the finding is printed and it returns 2', () => {
+    const registerText = register(line(546), ...dueLines);
+
+    const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-999 — why' }), registerText });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: R-999 does not resolve\n`);
+  });
+
+  it('Given an entry that lists the counter-case, when main runs, then it prints the OK line only', () => {
+    const registerText = register(keyed(901, 'cut', AGAINST), keyed(923, 'keep', WITH));
+    const doctrine = doctrineOn({ Evidence: 'R-901 — why', 'Counter-cases': 'R-923 — exception' });
+
+    const result = run(argv, { doctrine, registerText });
+
+    assert.equal(result.out, okLine(2));
+  });
+});
+
+describe('doctrine-lint main, the committed files', () => {
+  const committed = (name) => fileURLToPath(new URL(`../../docs/contributing/${name}`, import.meta.url));
+
+  it('Given the committed doctrine and register, when main runs, then it returns 0 and ends on the OK line, pending notes or not', () => {
+    const io = makeCaptureIo();
+
+    const code = sut([committed('DOCTRINE.md'), committed('RULINGS.md')], io);
+
+    assert.equal(code, EXIT_OK);
+    assert.match(io.stdout.joined(), /(^|\n)doctrine-lint: \d+ entries, \d+ ruling citations — OK\n$/);
   });
 });

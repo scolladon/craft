@@ -138,6 +138,73 @@ for (const argv of [[], ['--register'], ['--other', 'x'], ['--register', 'a', '-
   });
 }
 
+const INDEX_HEADER = 'Precedents by trade-off (reuse a key when the question is the same):';
+const OWNER = 'Ruled: with the recommendation.';
+const keyed = (id, tradeOff, tail = OWNER) => `- R-${id} [] Line. Trade-off: ${tradeOff}. ${tail}`;
+const manyKeys = (count) => Array.from({ length: count }, (_, i) => keyed(1000 + i, `key-${i} -> x-pick`));
+
+test('Given keyed rulings beside a matching one, When a touched path matches, Then the index follows the path slice', () => {
+  const register = registerOf(
+    MATCHING,
+    keyed(901, 'unread-output -> cut'),
+    keyed(911, 'unread-output -> cut'),
+    keyed(915, 'follow-up-timing -> fix-now'),
+    keyed(922, 'follow-up-timing -> file'),
+    keyed(930, 'helper-home -> shared', `${OWNER} Rejected: no.`),
+  );
+
+  const result = run({ register, stdin: 'src/a.js\n' });
+
+  assert.equal(
+    result.out,
+    `${HEADER}\n${MATCHING}\n(5 rulings carry no paths — search ${REGISTER_FILE} by topic)\n`
+      + `${INDEX_HEADER}\n- helper-home contested: shared vetoed R-930\n`
+      + '- follow-up-timing contested: fix-now R-915 · file R-922\n- unread-output -> cut (R-901, R-911)\n',
+  );
+});
+
+test('Given a keyed ruling, When no touched path matches, Then the index alone is printed', () => {
+  const register = registerOf(MATCHING, keyed(901, 'unread-output -> cut'));
+
+  const result = run({ register, stdin: 'src/other.js\n' });
+
+  assert.equal(result.out, `${INDEX_HEADER}\n- unread-output -> cut (R-901)\n`);
+});
+
+test('Given two contested ids on one pick, When the index is printed, Then they are joined by a comma', () => {
+  const register = registerOf(keyed(901, 'a-key -> x-pick'), keyed(902, 'a-key -> x-pick'), keyed(903, 'a-key -> y-pick'));
+
+  const result = run({ register });
+
+  assert.equal(result.out, `${INDEX_HEADER}\n- a-key contested: x-pick R-901, R-902 · y-pick R-903\n`);
+});
+
+test('Given as many keys as the cap, When the index is printed, Then no tail counts older keys', () => {
+  const register = registerOf(...manyKeys(100));
+
+  const result = run({ register });
+
+  assert.equal(result.out.split('\n').length, 102);
+  assert.ok(!result.out.includes('older keys'));
+});
+
+test('Given one key more than the cap, When the index is printed, Then the last line counts the older key', () => {
+  const register = registerOf(...manyKeys(101));
+
+  const result = run({ register });
+
+  assert.ok(result.out.endsWith(`(1 older keys — search ${REGISTER_FILE} for "Trade-off:")\n`));
+  assert.ok(!result.out.includes('- key-0 '));
+});
+
+test('Given a register path with a control character, When the older keys are counted, Then the path is escaped', () => {
+  const register = registerOf(...manyKeys(101));
+
+  const result = run({ register, argv: ['--register', 'a\u001bb'] });
+
+  assert.ok(result.out.endsWith('(1 older keys — search a\\x1bb for "Trade-off:")\n'));
+});
+
 test('Given a read failure naming a control character, When main runs, Then the note escapes it', () => {
   const io = makeCaptureIo();
   const readFile = () => { throw new Error('a\u001bb'); };
@@ -146,4 +213,12 @@ test('Given a read failure naming a control character, When main runs, Then the 
 
   assert.equal(code, 0);
   assert.equal(io.stderr.joined(), 'craft-rulings-hint: a\\x1bb\n');
+});
+
+test('Given a matching ruling whose statement holds a C1 control and a bidi override, When the hint is printed, Then both are escaped', () => {
+  const register = registerOf('- R-900 [src/a.js] Keep a\u009bb\u202e settled.');
+
+  const result = run({ register, stdin: 'src/a.js\n' });
+
+  assert.equal(result.out, `${HEADER}\n- R-900 [src/a.js] Keep a\\x9bb\\u{202e} settled.\n`);
 });

@@ -3,34 +3,69 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { sliceProse } = require('./helpers/region-slice');
+const { TO_END, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const PREAMBLE = /^## Preamble/;
 const PROCEDURE = /^## Procedure/;
 const STEP_1 = /^1\. \*\*Triage/;
 const STEP_2 = /^2\. \*\*Escalated candidates/;
-const STEP_2B = /^2b\. \*\*Harvest/;
 const STEP_3 = /^3\. \*\*No escalated/;
 const STEP_4 = /^4\. \*\*Cross-candidate/;
 const STEP_5 = /^5\. Author each/;
 const STEP_6 = /^6\. \*\*Scope-fold/;
-const HARVEST_TOKEN = 'DOCTRINE-HARVEST(<candidate>)';
-const HARVEST_LINE = `${HARVEST_TOKEN}: D-<n> added | D-<n> amended | declined — <reason> | none — covered by D-<n> | none — one-off`;
+const RETIRED_TOKEN = 'DOCTRINE-HARVEST';
+const RETIRED_STEP = '2b.';
+const ADOPT_TOKENS = [
+  '`R-NNN`',
+  '`PRECEDENT(R-NNN)`',
+  '`DOCTRINE(D-<n>)`',
+  '`PRINCIPLE(<rule in a few words>)`',
+  '`PATTERN(<repo path>)`',
+  '`BRIEF(<words>)`',
+  '`no trade-off: <reason>`',
+];
 
 const skill = () => fs.readFileSync(path.join(ROOT, 'skills', 'decisions', 'SKILL.md'), 'utf8');
 const runRecordSpec = () =>
   fs.readFileSync(path.join(ROOT, 'docs', 'contributing', 'specs', 'run-record.md'), 'utf8');
 
-test('Given the decisions skill Procedure step 1, when read, then it names the three escalation triggers and the adopt bases', () => {
+test('Given the decisions skill step 1, when read, then it asks on the contract block test alone and adopts the rest', () => {
   const sut = skill();
 
   const result = sliceProse(sut, STEP_1, STEP_2);
 
-  assert.match(result, /\(a\) its recommendation conflicts with an existing ruling/);
-  assert.match(result, /\(b\) it is irreversible or outward-facing/);
-  assert.match(result, /\(c\) it carries a real user-judgment trade-off that no ruling or doctrine entry covers/);
-  assert.ok(result.includes('R-NNN, DOCTRINE(D-<n>), or "no trade-off"'));
+  assert.ok(result.includes("the escalation test of this phase's contract block"));
+  assert.ok(result.includes('A choice no source covers is adopted.'));
+  assert.equal(result.includes('that no ruling or doctrine entry covers'), false);
+});
+
+const TRIAGE_RULES = [
+  ['an antagonism it cannot word is adopted', 'When you cannot write that sentence, adopt.'],
+  ['a withdrawn entry covers nothing', 'A withdrawn entry covers nothing.'],
+  ['a vetoed or contested pick is a conflict', 'A recommended pick the index marks as vetoed, or as contested by a live line, is a conflict (a).'],
+  ['the sources are ranked', "the owner's instructions beat the notes, which beat a code pattern."],
+  ['two opposite instructions rank nothing', 'Two instructions that rank the options in opposite ways rank nothing: (c).'],
+  ['an unmatched principle does not count', 'A `PRINCIPLE` that matches no instruction or note in this session does not count.'],
+  ['a key is reused only for the same question', 'Reuse a key only when the question is the same: open the cited line and compare.'],
+  ['a pattern basis names a path in the register form', 'A `PATTERN` path is repo-relative, with no trailing slash, blank or bracket.'],
+];
+for (const [name, sentence] of TRIAGE_RULES) {
+  test(`Given the decisions skill step 1, when read, then ${name}`, () => {
+    const sut = skill();
+
+    const result = sliceProse(sut, STEP_1, STEP_2);
+
+    assert.ok(result.includes(sentence));
+  });
+}
+
+test('Given the decisions skill step 1, when read, then it names every basis token an adopted choice may cite', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_1, STEP_2);
+
+  assert.deepEqual(ADOPT_TOKENS.filter((token) => !result.includes(token)), []);
 });
 
 test('Given the decisions skill Procedure step 1, when read, then it guards irreversible and conflicting choices against doctrine', () => {
@@ -39,9 +74,10 @@ test('Given the decisions skill Procedure step 1, when read, then it guards irre
   const result = sliceProse(sut, STEP_1, STEP_2);
 
   assert.ok(result.includes('Read the doctrine file whole'));
-  assert.ok(result.includes('Any trigger escalates; a covering entry never overrides (a) or (b).'));
+  assert.ok(result.includes('a covering source never overrides (a) or (b)'));
   assert.ok(result.includes('a Rule that picks another option is a conflict (a)'));
-  assert.ok(result.includes('an entry doctrine-lint flags covers nothing'));
+  assert.ok(result.includes('an entry it flags covers nothing'));
+  assert.ok(result.includes('also with zero candidates'));
 });
 
 test('Given the decisions skill, when read, then the stated craft principle phrase is absent', () => {
@@ -70,35 +106,42 @@ test('Given the decisions skill Preamble, when read, then it resolves paths.doct
   assert.match(result, /absent file means no entries/);
 });
 
-test('Given the decisions skill, when the harvest step is read, then it holds the token, always, and accept/edit/decline', () => {
+test('Given the decisions skill Preamble, when read, then it loads the contract block and reads the instructions from the session', () => {
   const sut = skill();
 
-  const result = sliceProse(sut, STEP_2B, STEP_3);
+  const result = sliceProse(sut, PREAMBLE, PROCEDURE);
 
-  assert.ok(result.includes(`${HARVEST_LINE}`));
-  assert.ok(result.includes("when the ruling differs from the design's recommendation or contradicts a doctrine entry: always."));
-  assert.ok(result.includes('draft one only if that rationale reaches beyond this candidate'));
-  assert.match(result, /accepts, edits or declines/);
+  assert.ok(result.includes('contract-assemble.js'));
+  assert.ok(result.includes('--descriptor-id decisions --inline'));
+  assert.ok(result.includes('A non-zero exit stops the phase'));
+  assert.ok(result.includes("the owner's instructions"));
 });
 
-test('Given the decisions skill Procedure, when read, then the harvest step precedes the cross-candidate check', () => {
+test('Given the decisions skill, when read, then the harvest token and its step are gone', () => {
   const sut = skill();
 
-  const result = sliceProse(sut, STEP_2, STEP_5);
+  const result = [RETIRED_TOKEN, RETIRED_STEP].filter((retired) => sut.includes(retired));
 
-  const harvest = result.indexOf('2b. **Harvest');
-  const crossCheck = result.indexOf('4. **Cross-candidate');
-
-  assert.ok(harvest >= 0 && crossCheck >= 0);
-  assert.ok(harvest < crossCheck);
+  assert.deepEqual(result, []);
 });
 
-test('Given the run-record spec Token vocabulary region, when read, then it lists the doctrine harvest token', () => {
+test('Given the run-record spec Token vocabulary region, when read, then the harvest token is gone', () => {
   const sut = runRecordSpec();
 
   const result = sliceProse(sut, /^## Token vocabulary/, /^## Compaction survival/);
 
-  assert.ok(result.includes(HARVEST_LINE));
+  assert.equal(result.includes(RETIRED_TOKEN), false);
+});
+
+test('Given the decisions skill step 2, when read, then it captures how the ruling stands to the recommendation', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_2, STEP_3);
+
+  assert.ok(result.includes('with the recommendation'));
+  assert.ok(result.includes('against the recommendation'));
+  assert.ok(result.includes('no recommendation'));
+  assert.ok(result.includes('names both values'));
 });
 
 test('Given the decisions skill step 3, when read, then the no-op token and the adopt bases are kept', () => {
@@ -112,13 +155,25 @@ test('Given the decisions skill step 3, when read, then the no-op token and the 
   assert.ok(result.includes('Adopted: <basis>.'));
 });
 
-test('Given the decisions skill step 4, when read, then a re-escalated adopted choice falls under trigger (c) and goes through the harvest', () => {
+test('Given the decisions skill step 4, when read, then an affected choice is triaged again by the same test', () => {
   const sut = skill();
 
   const result = sliceProse(sut, STEP_4, STEP_5);
 
-  assert.ok(result.includes('under trigger (c)'));
-  assert.ok(result.includes('its ruling goes through step 2b'));
+  assert.ok(result.includes('triaged again by the same test'));
+  assert.equal(result.includes('step 2b'), false);
+});
+
+test('Given the decisions skill step 5, when read, then it records the trade-off and handles doctrine notes without a dialog', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_5, STEP_6);
+
+  assert.ok(result.includes('Trade-off: <key> -> <pick>.'));
+  assert.ok(result.includes('DUE('));
+  assert.ok(result.includes('COUNTER('));
+  assert.ok(result.includes('withdrawn — <reason>'));
+  assert.ok(result.includes('until no note remains'));
 });
 
 test('Given the decisions skill step 5, when read, then the adopted marker carries a basis suffix', () => {
@@ -141,7 +196,10 @@ test('Given the decisions skill step 5, when read, then the doctrine write lints
   assert.ok(result.includes('commit only when it exits 0'));
   assert.ok(result.includes('a finding that predates this write is fixed in the same commit or escalated'));
   assert.ok(result.includes('cited as doctrine evidence or counter-case'));
-  assert.match(result, /re-point the citation to the superseding ruling/);
+  assert.ok(result.includes('| R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |'));
+  assert.ok(result.includes('| same pick, or R-N has no key | R-N becomes R-M | — | kept |'));
+  assert.ok(result.includes('| other pick, ruled against the recommendation | R-N becomes R-M |'));
+  assert.ok(result.includes('| other pick, otherwise | R-N removed | R-M added |'));
 });
 
 test('Given the decisions skill, when scanned, then it holds no numbered ADR id and no numbered doctrine citation', () => {
@@ -170,4 +228,31 @@ test('Given the decisions skill, when read, then it appends one register line pe
   assert.ok(authoring.includes('docs(rulings): R-NNN <statement>'));
   assert.ok(authoring.includes('Superseded by R-M: <scope>.'));
   assert.ok(authoring.includes('DECISION-REVERSAL(R-N): <scope> -> R-M'));
+});
+
+test('Given the decisions skill step 2, when read, then the question shows the recommendation of the row itself', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_2, STEP_3);
+
+  assert.ok(result.includes("with the row's recommendation"));
+});
+
+test('Given the decisions skill step 5, when read, then only the owner reverses a ruling', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_5, STEP_6);
+
+  assert.ok(result.includes('a line that supersedes a keyed line without keeping its key and pick is `Ruled:`, and `rulings-lint` refuses an adopted one'));
+});
+
+test('Given the decisions skill step 6, when read, then a ruling against a row revises the doc that holds it, the requirements doc first', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_6, TO_END);
+
+  assert.ok(result.includes("deviates from a candidate row's recommendation"));
+  assert.ok(result.includes('is revised BEFORE the planning phase, by a FRESH author fed the R-ids + the doc PATH'));
+  assert.ok(result.includes('A design row: spawn a FRESH **craft:designer** to revise, committing `docs(design): revise <slug> against rulings <range>`'));
+  assert.ok(result.includes('A requirements row: first spawn a FRESH **craft:requirements-writer**, committing `docs(requirements): revise <slug> against rulings <range>`, then the designer as for a design row'));
 });

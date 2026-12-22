@@ -7,6 +7,20 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Added
+- Rulings record their trade-off (`Trade-off: <key> -> <pick>.`) and how they were settled (`Ruled:` or `Adopted:`). `rulings-hint` lists them by trade-off, and `doctrine-lint` notes the doctrine entries that are due. A register without these segments lints as before.
+- The `escalation` contract bundle, usable in `extends.phases`.
+
+### Changed
+- The design and requirements authors settle each choice from your rulings, doctrine, instructions and code, and state the basis. The decisions phase asks only on a conflict, an irreversible or outward-facing choice, or two of your values that collide; a choice nothing covers is no longer asked.
+- Doctrine entries are written with no dialog; you veto one in the PR diff, as the PR body's Veto line says. `DOCTRINE-HARVEST` is gone from the run record.
+- `doctrine-lint` refuses an entry with no ruling the owner made behind it. It also reports what `rulings-lint` finds in the register, and computes no note from a register that lint refuses.
+- `rulings-lint` refuses an adopted line that supersedes a keyed line without keeping its key and pick: only a `Ruled:` line overturns a ruling. A promotion to doctrine always follows your latest ruling on the key, even after a line superseded it. It also refuses a `PATTERN(<path>)` basis whose path is not repo-relative.
+
+### Fixed
+- `rulings-hint`, `rulings-lint` and `doctrine-lint` escape C1 controls, format and default-ignorable characters (bidi overrides, zero-width characters, variation selectors) and line separators in the findings, hints and labels they print, as `\xNN` or `\u{…}`. `rulings-migrate` does so in its messages, not in the register text it writes. They escaped only C0 controls and DEL, so a ruling line could carry a terminal sequence or hidden text into the output.
+- The Codex adapter escapes C1 controls (U+0080 to U+009F) in the trust hook's messages. U+009B alone opens a terminal control sequence. A TOML key keeps them as written, so a table written before is still found.
+
 ## [3.0.1] - 2026-12-22
 
 ### Fixed
