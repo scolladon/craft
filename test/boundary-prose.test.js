@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { TO_END, sliceProse } = require('./helpers/region-slice');
+const { TO_END, sliceRegion, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const run = fs.readFileSync(path.join(ROOT, 'skills', 'run', 'SKILL.md'), 'utf8');
@@ -308,8 +308,8 @@ const RUN_IT_START = /^## Run it/;
 const EDGE_BEHAVIOUR_START = /^## Edge behaviour/;
 const DRIVER_RUN_END_PARAGRAPH = [
   "A run's end is its `status` file, never a turn end or an idle session. With `compact`",
-  'boundaries a driven session ends a turn at each boundary with no `status`; the craft plugin',
-  'compacts the session and starts the next turn itself. Keep waiting while no `status` exists.',
+  'boundaries, the default, a driven session ends a turn at each boundary with no `status`; the craft',
+  'plugin compacts the session and starts the next turn itself. Keep waiting while no `status` exists.',
   "A session idle with no `status` whose ledger's last record is `BOUNDARY(<next>): compact` has",
   'stalled at that boundary: any message sent to it continues the run uncompacted.',
 ].join(' ');
@@ -374,6 +374,36 @@ test('Given the customizing guide, when the boundaries section is read, then it 
   ]);
 });
 
+const boundaryModeRow = (mode) =>
+  sliceRegion(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START)
+    .split('\n')
+    .find((line) => line.startsWith(`| \`${mode}\` |`));
+
+test('Given the customizing guide, when the boundary modes table is read, then compact is the default and continue is not', () => {
+  const sut = { compactRow: boundaryModeRow('compact'), continueRow: boundaryModeRow('continue') };
+
+  assert.ok(sut.compactRow.includes('This is the default.'));
+  assert.ok(!sut.continueRow.includes('This is the default.'));
+});
+
+test('Given the customizing guide, when the boundaries section is read, then it gives the line that keeps a run in the same uncompacted session', () => {
+  const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
+
+  assertIncludesAll(sut, [
+    'pipeline: { boundaries: continue }',
+    '/craft:run --boundaries continue',
+  ]);
+});
+
+test('Given the customizing guide, when the compact mode is explained, then the session continues by itself and the status line shown meanwhile is named', () => {
+  const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
+
+  assertIncludesAll(sut, [
+    'continues by itself after the compaction',
+    'While it compacts, the status line reads `waiting on you — <phase>`',
+  ]);
+});
+
 test('Given the customizing guide, when the precedence list is read, then the per-invocation flags name --boundaries', () => {
   const sut = sliceProse(customizingGuide, PER_INVOCATION_FLAGS, CONFIG_FLAG);
 
@@ -385,4 +415,16 @@ test('Given the ask-relay guide, when the run and edge sections are read, then t
   const edges = sliceProse(askRelayGuide, EDGE_BEHAVIOUR_START, TO_END);
 
   assertIncludesAll(`${runIt} ${edges}`, ['--join', 'run-ledger.sh cross']);
+});
+
+test('Given the run-record token table, when its SESSION row is read, then it allows an empty id for a session with none', () => {
+  const sut = runRecordSpec.split('\n').find((line) => line.startsWith('| `SESSION:'));
+
+  assertIncludesAll(sut, ['{7,63})?$', 'empty for a session with no id']);
+});
+
+test('Given the Done section, when it states the single metrics call, then it covers a run whose sessions have no id', () => {
+  const sut = sliceProse(run, DONE_START, TO_END);
+
+  assert.ok(sut.includes('a run whose sessions have no id'));
 });

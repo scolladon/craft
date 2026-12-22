@@ -129,10 +129,26 @@ test('Given no flag and a manifest compact, when resolveBoundaryMode runs, then 
   assert.deepEqual(result, { mode: 'compact' });
 });
 
-test('Given neither flag nor manifest, when resolveBoundaryMode runs, then it returns continue', () => {
+test('Given neither flag nor manifest, when resolveBoundaryMode runs, then it returns compact', () => {
   const sut = resolveBoundaryMode;
 
   const result = sut(undefined, undefined);
+
+  assert.deepEqual(result, { mode: 'compact' });
+});
+
+test('Given no flag and a manifest continue, when resolveBoundaryMode runs, then it returns continue', () => {
+  const sut = resolveBoundaryMode;
+
+  const result = sut(undefined, 'continue');
+
+  assert.deepEqual(result, { mode: 'continue' });
+});
+
+test('Given a flag continue and a manifest compact, when resolveBoundaryMode runs, then it returns continue', () => {
+  const sut = resolveBoundaryMode;
+
+  const result = sut('continue', 'compact');
 
   assert.deepEqual(result, { mode: 'continue' });
 });

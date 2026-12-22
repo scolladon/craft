@@ -12,7 +12,7 @@ evidence:
 source: { run: relay-driven-session, phase: review, date: 2026-12-11 }
 status: active
 supersedes: []
-last-verified: 2026-12-15
+last-verified: 2026-12-22
 ---
 # 019 — A security claim is written from the refusal list, not from the intent
 

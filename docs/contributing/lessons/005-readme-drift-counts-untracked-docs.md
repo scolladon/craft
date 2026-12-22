@@ -8,11 +8,11 @@ phases: [decisions, design, planning, lessons]
 kind: trap
 trigger: committing one of several new corpus docs while the others sit untracked in the tree
 evidence:
-  - engine/src/readme-drift-main.js:121
+  - engine/src/readme-drift-main.js:122
 source: { run: guard-fuzz-scale-ext-diff-widen, phase: decisions, date: 2026-10-20 }
 status: active
 supersedes: []
-last-verified: 2026-12-15
+last-verified: 2026-12-22
 ---
 # 005 — The README corpus count reads the files on disk, not the index
 
@@ -32,4 +32,4 @@ The corpus-count guard lists the directory with `readdirSync`, so it sees every 
 
 ## Evidence
 
-`engine/src/readme-drift-main.js:121` counts with `readdirSync(join(root, dir))`, so an untracked `docs/contributing/plan/*.md` changes the expected count.
+`engine/src/readme-drift-main.js:122` counts with `readdirSync(join(root, dir))`, so an untracked `docs/contributing/plan/*.md` changes the expected count.

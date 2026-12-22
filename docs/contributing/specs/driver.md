@@ -83,8 +83,8 @@ Once `status` is linked it is published: a temp that cannot be removed afterward
 on stderr and the call still exits 0.
 
 A run's end is its `status` file, never a turn end or an idle session. With `compact`
-boundaries a driven session ends a turn at each boundary with no `status`; the craft plugin
-compacts the session and starts the next turn itself. Keep waiting while no `status` exists.
+boundaries, the default, a driven session ends a turn at each boundary with no `status`; the craft
+plugin compacts the session and starts the next turn itself. Keep waiting while no `status` exists.
 A session idle with no `status` whose ledger's last record is `BOUNDARY(<next>): compact` has
 stalled at that boundary: any message sent to it continues the run uncompacted.
 

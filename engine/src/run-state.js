@@ -29,7 +29,7 @@ const FINDINGS_RE = new RegExp(`^FINDINGS\\((${TOKEN_ID})\\): c(\\d+) (\\S+) n=(
 const HARNESS_BG_RE = new RegExp(`^HARNESS-BG\\((${PHASE_ID}):(${TOKEN_ID})\\): pid=(\\d+) out=(\\S+) spec=(\\S+)$`);
 const GATE_RE = new RegExp(`^GATE\\((${PHASE_ID})\\): (green|red)$`);
 const BOUNDARY_RE = new RegExp(`^BOUNDARY\\((${PHASE_ID})\\): (compact|split)$`);
-const SESSION_RE = /^SESSION: ([0-9a-f][0-9a-f-]{7,63})$/;
+const SESSION_RE = /^SESSION: ([0-9a-f][0-9a-f-]{7,63})?$/;
 const SESSION_PREFIX = 'SESSION:';
 export const NO_OP_RELEASE_RE = new RegExp(`^NO-OP\\((${PHASE_ID})\\):`);
 
@@ -270,7 +270,7 @@ function pendingBoundary(records) {
 }
 
 /**
- * Session id of every SESSION record, in ledger order; null for a malformed one.
+ * Session id of every SESSION record, in ledger order; null for an empty id or a malformed record.
  * @param {{ record: string }[]} records
  * @returns {(string | null)[]}
  */

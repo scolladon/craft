@@ -659,6 +659,36 @@ test('Given a malformed SESSION line then a valid one, when deriveRunState runs,
   assert.equal(result.state.lastSession, SESSION_8);
 });
 
+const hasSessionWarning = (warnings) => warnings.some((warning) => warning.startsWith('malformed SESSION'));
+
+test('Given one SESSION line with an empty id, when deriveRunState runs, then sessions is empty, lastSession is null and no SESSION warning is given', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine('')], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.sessions, []);
+  assert.equal(result.state.lastSession, null);
+  assert.equal(hasSessionWarning(result.state.warnings), false);
+});
+
+test('Given a valid SESSION line then one with an empty id, when deriveRunState runs, then lastSession is null, the valid id is kept and no SESSION warning is given', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), sessionLine('')], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.lastSession, null);
+  assert.deepEqual(result.state.sessions, [SESSION_8]);
+  assert.equal(hasSessionWarning(result.state.warnings), false);
+});
+
+test('Given a SESSION record without its trailing space, when deriveRunState runs, then a warning names the record', () => {
+  const sut = deriveRunState;
+
+  const result = sut(['demo resolve SESSION:'], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.ok(result.state.warnings.includes('malformed SESSION record: SESSION:'));
+});
+
 for (const separator of ['\u2028', '\u2029']) {
   test(`Given a PHASE-DONE outcome holding the code point ${separator.codePointAt(0).toString(16)}, when deriveRunState runs, then the phase still completes`, () => {
     const lines = [

@@ -15,10 +15,11 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - An ask relay (`scripts/relay.sh`) that puts a background Claude Code session's `AskUserQuestion` calls to a person in Slack and returns the answer to the session; see `docs/guides/ask-relay.md`.
 - `scripts/relay.sh session <lane> --driver-state <dir>` launches a relayed session that is also driven: the dir reaches the session through the launcher's settings file, and an exported `CRAFT_DRIVER_STATE` is never passed on, with a note on stderr when no `--driver-state` is given; see `docs/guides/ask-relay.md`.
 - `relay: slack` in a repository's committed `.claude/workflow.md` routes a background session's questions through the running relay, with no lane row and no restart. Each repository gets its own channel, and `mention` in `config.json` picks `<!here>` or the allow-listed members for each post; see `docs/guides/ask-relay.md`.
-- Phase boundaries: `--boundaries continue|compact|split`, or `pipeline.boundaries` in the manifest, cuts a run before `implementation`, `review` and `validation`. `compact` compacts the session and continues the run; `split` stops it and prints `/craft:run --join <run-id>` for a new session. `continue` is the default and changes nothing; see `docs/guides/customizing.md`.
+- Phase boundaries: `--boundaries continue|compact|split`, or `pipeline.boundaries` in the manifest, cuts a run before `implementation`, `review` and `validation`. `compact` compacts the session and continues the run; `split` stops it and prints `/craft:run --join <run-id>` for a new session. `compact` is the default; `continue` keeps the 2.1.0 behaviour; see `docs/guides/customizing.md`.
 - A driven `split` run ends each session with a `YIELDED` status and a `resume.prompt` for the next one; see `docs/contributing/specs/driver.md`.
 
 ### Changed
+- A run now compacts the session at each phase boundary by default, from 120000 context tokens up. `--boundaries continue`, or `pipeline: { boundaries: continue }` in `.claude/workflow.md`, keeps the old behaviour.
 - `relay.sh start` no longer needs a `lanes` file.
 - The Slack `allowList` now accepts member ids only.
 - Each question post mentions `<!here>` by default.
