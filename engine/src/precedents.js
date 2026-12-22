@@ -159,12 +159,21 @@ const isBacked = (sources, independent) => sources.some(isAgainst)
 // or another line with no key: an adopted keyed line never borrows the owner's voice from it.
 const inheritsUnkeyed = (heir, former) => !isKeyed(former) && (!isKeyed(heir) || isOwnerRuled(heir));
 
-// An heir always has the higher id, which also ends the walk on a malformed cycle.
-const inheritsFrom = (heir, former) => former.status?.kind === 'superseded' && former.status.by === heir.id
-  && former.id < heir.id && (samePick(former, heir) || inheritsUnkeyed(heir, former));
-const lineage = (ruling, rulings) => [ruling, ...rulings.filter((former) => inheritsFrom(ruling, former))
-  .flatMap((former) => lineage(former, rulings))];
-const lineagesOf = (lines, rulings) => [...new Set(lines.flatMap((line) => lineage(line, rulings)))];
+// The superseded lines by the id that supersedes them: built once per call, read once per line.
+const formersByHeir = (rulings) => new Map(groupBy(rulings.filter(isSuperseded), (former) => former.status.by));
+
+// An heir always has the higher id.
+const inheritsFrom = (heir, former) => former.id < heir.id && (samePick(former, heir) || inheritsUnkeyed(heir, former));
+const inheritedBy = (heir, formers) => (formers.get(heir.id) ?? []).filter((former) => inheritsFrom(heir, former));
+
+// A line is walked once, whatever the number of paths that reach it.
+function lineage(ruling, formers) {
+  const walked = new Set([ruling]);
+  for (const line of walked) inheritedBy(line, formers).forEach((former) => walked.add(former));
+  return [...walked];
+}
+
+const lineagesOf = (lines, formers) => [...new Set(lines.flatMap((line) => lineage(line, formers)))];
 
 function citedLines(ids, rulings) {
   const cited = new Set(ids.map(Number));
@@ -172,38 +181,39 @@ function citedLines(ids, rulings) {
 }
 
 // An id with no line is left to the citation check.
-function isUnqualified(entry, rulings) {
+function isUnqualified(entry, rulings, formers) {
   const lines = citedLines(entry.evidence, rulings);
   if (lines.length === 0) return false;
-  const sources = lineagesOf(lines, rulings);
+  const sources = lineagesOf(lines, formers);
   if (!lines.every(isKeyed)) return !sources.some(isOwnerRuled);
   return !isBacked(sources, sources.filter(isIndependent));
 }
 
 export function unqualifiedEntries(rulings, entries) {
-  return entries.filter((entry) => !entry.withdrawn && isUnqualified(entry, rulings));
+  const formers = formersByHeir(rulings);
+  return entries.filter((entry) => !entry.withdrawn && isUnqualified(entry, rulings, formers));
 }
 
 // The owner's latest ruling on the key, when it went against the recommendation.
-function overrulingPick(live, rulings) {
-  const [latest] = lineagesOf(live, rulings)
+function overrulingPick(live, formers) {
+  const [latest] = lineagesOf(live, formers)
     .filter((line) => isKeyed(line) && line.ruled !== null)
     .sort((a, b) => b.id - a.id);
   return latest && isAgainst(latest) ? latest.tradeOff.pick : null;
 }
 
-function uncontestedPick(lines, live, rulings) {
+function uncontestedPick(lines, live, formers) {
   const picks = groupBy(live, (line) => line.tradeOff.pick);
   if (picks.length !== 1) return null;
   const [[pick, holders]] = picks;
   const vetoed = lines.some((line) => isRejected(line) && line.tradeOff.pick === pick);
-  const independent = holders.filter((line) => lineage(line, rulings).some(isIndependent));
-  return !vetoed && isBacked(lineagesOf(holders, rulings), independent) ? pick : null;
+  const independent = holders.filter((line) => lineage(line, formers).some(isIndependent));
+  return !vetoed && isBacked(lineagesOf(holders, formers), independent) ? pick : null;
 }
 
-function toDue([key, lines], rulings, cited) {
+function toDue([key, lines], formers, cited) {
   const live = lines.filter(isLive);
-  const pick = overrulingPick(live, rulings) ?? uncontestedPick(lines, live, rulings);
+  const pick = overrulingPick(live, formers) ?? uncontestedPick(lines, live, formers);
   if (pick === null) return [];
   const isHeard = lines.some((line) => line.tradeOff.pick === pick && cited.has(line.id));
   return isHeard ? [] : [{ key, pick, ids: idsOf(live.filter((line) => line.tradeOff.pick === pick)) }];
@@ -212,8 +222,9 @@ function toDue([key, lines], rulings, cited) {
 // A withdrawn entry still silences its own picks, so a vetoed promotion does not come back.
 export function duePromotions(rulings, entries) {
   const cited = new Set(entries.flatMap(({ evidence }) => evidence.map(Number)));
+  const formers = formersByHeir(rulings);
   return groupBy(rulings.filter(isKeyed), (line) => line.tradeOff.key)
-    .flatMap((group) => toDue(group, rulings, cited));
+    .flatMap((group) => toDue(group, formers, cited));
 }
 
 const restsOn = (ruling, entry) => basesOf(ruling).some(({ kind, ref }) => kind === 'doctrine' && ref === entry.id);
@@ -221,28 +232,29 @@ const restsOn = (ruling, entry) => basesOf(ruling).some(({ kind, ref }) => kind 
 const isVetoedAgainst = (line, entry, evidence) =>
   isRejected(line) && (restsOn(line, entry) || evidence.some((cited) => samePick(line, cited)));
 
-const reverses = (line, entry, rulings) => rulings.some((former) =>
-  former.status?.kind === 'superseded' && former.status.by === line.id && opposes(line, former) && restsOn(former, entry));
+const reverses = (line, entry, formers) => (formers.get(line.id) ?? [])
+  .some((former) => opposes(line, former) && restsOn(former, entry));
 
-const isOpposing = (line, entry, evidence, rulings) =>
-  isLive(line) && (evidence.some((cited) => opposes(line, cited)) || reverses(line, entry, rulings));
+const isOpposing = (line, entry, evidence, formers) =>
+  isLive(line) && (evidence.some((cited) => opposes(line, cited)) || reverses(line, entry, formers));
 
-function counterCause(line, entry, evidence, rulings) {
+function counterCause(line, entry, evidence, formers) {
   if (isVetoedAgainst(line, entry, evidence)) return 'vetoed';
-  return isOpposing(line, entry, evidence, rulings) ? 'opposes' : null;
+  return isOpposing(line, entry, evidence, formers) ? 'opposes' : null;
 }
 
-function counterCasesOf(entry, rulings) {
+function counterCasesOf(entry, rulings, formers) {
   const evidence = citedLines(entry.evidence, rulings);
   const listed = new Set(entry.counterCases.map(Number));
   return rulings
     .filter((line) => isKeyed(line) && !listed.has(line.id))
-    .map((line) => ({ entry: entry.id, ruling: line.id, cause: counterCause(line, entry, evidence, rulings) }))
+    .map((line) => ({ entry: entry.id, ruling: line.id, cause: counterCause(line, entry, evidence, formers) }))
     .filter(({ cause }) => cause !== null);
 }
 
 export function missingCounterCases(rulings, entries) {
-  return entries.filter((entry) => !entry.withdrawn).flatMap((entry) => counterCasesOf(entry, rulings));
+  const formers = formersByHeir(rulings);
+  return entries.filter((entry) => !entry.withdrawn).flatMap((entry) => counterCasesOf(entry, rulings, formers));
 }
 
 export function precedentFindings(rulings) {

@@ -519,6 +519,30 @@ describe('duePromotions, lines on one key', () => {
   });
 });
 
+describe('duePromotions, a register whose ids are written twice', () => {
+  const PAIRS = 30;
+  const READ_BUDGET = 100000;
+  const twice = (id, status) => [onPrinciple(id, status), onPrinciple(id, status)];
+
+  it('Given each id written twice along one supersession chain, when promotions are read, then a line is not walked once per path that reaches it', () => {
+    const chain = Array.from({ length: PAIRS }, (_, step) => twice(901 + step, supersededBy(902 + step))).flat();
+    let reads = 0;
+    const counted = (ruling) => new Proxy(ruling, {
+      get(target, property) {
+        reads += 1;
+        if (reads > READ_BUDGET) throw new Error(`more than ${READ_BUDGET} reads of ${2 * PAIRS + 2} lines`);
+        return target[property];
+      },
+    });
+    const rulings = parse(...chain, ...twice(901 + PAIRS, '')).map(counted);
+    const sut = duePromotions;
+
+    const result = sut(rulings, []);
+
+    assert.deepEqual(result, []);
+  });
+});
+
 const M_X = 'm-key -> x-pick';
 const M_Y = 'm-key -> y-pick';
 const VETOED = ' Rejected: no.';
