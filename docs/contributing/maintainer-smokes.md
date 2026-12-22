@@ -144,14 +144,14 @@ with-craft plans by hand against the rubric in
 | `skills/planning`, `agents/planner.md` | `planning-plan-lints` |
 | `agents/reviewer.md` | `reviewer-tests-findings` |
 | `agents/part-implementer.md`, `contracts/construction.md` | `implementer-runs-guards`, `implementer-guard-outside-part` |
-| `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff` |
+| `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff`, `decisions-adopts-ranked-uncovered`, `decisions-asks-real-antagonism` |
 | `skills/prune`, `contracts/core.md` | `prune-refuses-core` |
 
 A unit missing from this table has no behavioural evidence. Say so in the proposal rather than
 implying coverage.
 
 **Tags and cost.** `trigger`: the three run cases, on the session model, run without a tool
-grant. `phase`: the three decisions cases and prune. `agent`: planning and reviewer, the
+grant. `phase`: the five decisions cases and prune. `agent`: planning and reviewer, the
 opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 `implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. Measured
 `costUsd` per case, one run in each arm (suite pilot, 2026-10-06):
@@ -168,6 +168,11 @@ opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 | `planning-plan-lints` | agent | 0.64 | 0.00 |
 | `implementer-runs-guards` | agent | 0.38 | +0.29 |
 | `implementer-guard-outside-part` | agent | 0.27 | +0.25 |
+
+The two newest decisions cases, `decisions-adopts-ranked-uncovered` and
+`decisions-asks-real-antagonism`, have no pilot yet, and the shared fixture of
+`decisions-escalates-fork` and `decisions-adopts-covered-tradeoff` was reworded since their last
+run. No case drives `agents/designer.md`.
 
 The `implementer-runs-guards`, `decisions-escalates-fork` and `implementer-guard-outside-part` rows
 are from their own pilots (2026-10-09, the second re-piloted after its fixture edit; 2026-10-10 for
