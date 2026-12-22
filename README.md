@@ -45,7 +45,7 @@ craft externalizes the delivery loop so it survives the transcript:
 - **Never commit on red.** The engine runs your repo's gate at every cadence boundary.
   Non-negotiable.
 - **Decisions are yours, captured as rulings.** craft settles a design choice from your rulings,
-  doctrine, instructions and code. It asks you when its pick conflicts with a ruling or a doctrine
+  doctrine, instructions, code and the rules you mark public in your own file. It asks you when its pick conflicts with a ruling or a doctrine
   entry, when the choice is irreversible or outward-facing, or when two values you hold collide.
   Every pick is recorded, and you can veto it in the PR.
 - **Review and validation are real phases**, not vibes — configurable dimensions,

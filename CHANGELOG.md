@@ -10,6 +10,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 ### Added
 - Rulings record their trade-off (`Trade-off: <key> -> <pick>.`) and how they were settled (`Ruled:` or `Adopted:`). `rulings-hint` lists them by trade-off, and `doctrine-lint` notes the doctrine entries that are due. A register without these segments lints as before.
 - The `escalation` contract bundle, usable in `extends.phases`.
+- A user-level doctrine: set `CRAFT_USER_DOCTRINE` to the absolute path of a markdown file of your own, and craft ranks choices with its lines marked `PUBLIC: `, each below a blank line or another rule. `node engine/bin/owner-hint.js` prints the rules craft reads, with notes on stderr for what it leaves out; see `docs/guides/customizing.md`.
+- `OWNER(<public line>)` is an adoption basis that `rulings-lint` accepts, so a ruling can cite one of your rules without your file.
 
 ### Changed
 - The design and requirements authors settle each choice from your rulings, doctrine, instructions and code, and state the basis. The decisions phase asks only on a conflict, an irreversible or outward-facing choice, or two of your values that collide; a choice nothing covers is no longer asked.
