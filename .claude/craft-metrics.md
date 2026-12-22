@@ -762,3 +762,7 @@ phase-boundary implementation turns=242 tool_calls=353 tokens=15020729 duration_
 phase-boundary planning turns=130 tool_calls=138 tokens=15297636 duration_ms=1360142 cache_read=14736425 cache_creation=452123 output=108828 avg_ctx=116837 equiv=2583196
 phase-boundary review turns=216 tool_calls=223 tokens=14104217 duration_ms=2648579 cache_read=13259352 cache_creation=686763 output=157670 avg_ctx=64567 equiv=2973171
 phase-boundary validation turns=18 tool_calls=19 tokens=806760 duration_ms=294523 cache_read=740088 cache_creation=53740 output=12896 avg_ctx=44104 equiv=205700
+default-compact-boundaries design turns=17 tool_calls=41 tokens=2328012 duration_ms=980103 cache_read=2125239 cache_creation=171514 output=31225 avg_ctx=135105 equiv=583075
+default-compact-boundaries implementation turns=32 tool_calls=32 tokens=1136169 duration_ms=136602 cache_read=1004149 cache_creation=115705 output=16251 avg_ctx=34997 equiv=326365
+default-compact-boundaries planning turns=15 tool_calls=23 tokens=1481122 duration_ms=429282 cache_read=1334827 cache_creation=124507 output=21758 avg_ctx=97291 equiv=397936
+default-compact-boundaries review turns=18 tool_calls=38 tokens=997985 duration_ms=181953 cache_read=707897 cache_creation=271930 output=18122 avg_ctx=54437 equiv=501348
