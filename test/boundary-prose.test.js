@@ -308,8 +308,8 @@ const RUN_IT_START = /^## Run it/;
 const EDGE_BEHAVIOUR_START = /^## Edge behaviour/;
 const DRIVER_RUN_END_PARAGRAPH = [
   "A run's end is its `status` file, never a turn end or an idle session. With `compact`",
-  'boundaries a driven session ends a turn at each boundary with no `status`; the craft plugin',
-  'compacts the session and starts the next turn itself. Keep waiting while no `status` exists.',
+  'boundaries, the default, a driven session ends a turn at each boundary with no `status`; the craft',
+  'plugin compacts the session and starts the next turn itself. Keep waiting while no `status` exists.',
   "A session idle with no `status` whose ledger's last record is `BOUNDARY(<next>): compact` has",
   'stalled at that boundary: any message sent to it continues the run uncompacted.',
 ].join(' ');
