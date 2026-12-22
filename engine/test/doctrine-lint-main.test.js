@@ -335,7 +335,7 @@ describe('doctrine-lint main, notes', () => {
     const result = run(argv, { doctrine: doctrineOn(), registerText });
 
     assert.equal(result.code, EXIT_INVALID);
-    assert.equal(result.out, `doctrine-lint: ${REGISTER}:6: an adopted line cannot reverse R-902 on its key: a reversal is "Ruled:"\n`);
+    assert.equal(result.out, `doctrine-lint: ${REGISTER}:6: an adopted line cannot overturn R-902: a line that changes its key or pick is "Ruled:"\n`);
   });
 
   it('Given a finding and a due promotion, when main runs, then only the finding is printed and it returns 2', () => {

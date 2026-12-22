@@ -492,6 +492,10 @@ describe('duePromotions, lines on one key', () => {
     ['two lines on a principle, one superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), onPrinciple(902), onPrinciple(903)], []],
     ['a keyed line with neither a ruling nor an adoption and a line on a principle', [undecided(901), onPrinciple(902)], []],
     ['an against ruling superseded by a same-pick line on a principle', [formerAgainst(), onPrinciple(902)], due('x-pick', 902)],
+    ['an owner ruling retired by an adopted line of another key, beside two agreeing lines with another pick', [unrecommended(901), onPrinciple(902), onYPick(903, `Ruled: no recommendation.${supersededBy(904)}`), keyed(904, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick')], []],
+    ['an older against ruling, after the latest owner ruling was retired by an adopted line of another key', [keyed(901, `Ruled: against the recommendation.${supersededBy(904)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick'), onPrinciple(904)], []],
+    ['an older against ruling, after the latest owner ruling was retired by a line adopted with no trade-off', [keyed(901, `Ruled: against the recommendation.${supersededBy(904)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), '- R-903 [] Line. Adopted: no trade-off: mechanics only.', onPrinciple(904)], []],
+    ['an against ruling retired by an adopted line of another key, its pick held by no live line', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), keyed(902, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick')], []],
     ['an against ruling inherited by a same-pick line, beside a live line with another pick', [formerAgainst(), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], due('x-pick', 902)],
     ['an owner line reached through its heir and a second owner line', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902), keyed(903)], due('x-pick', 902, 903)],
   ];
@@ -624,14 +628,16 @@ describe('missingCounterCases, a line against an entry whose evidence is one key
   });
 });
 
-const reverses = (id) => `an adopted line cannot reverse R-${id} on its key: a reversal is "Ruled:"`;
+const reverses = (id) => `an adopted line cannot overturn R-${id}: a line that changes its key or pick is "Ruled:"`;
 
-describe('precedentFindings, a line that supersedes another pick on its key', () => {
+describe('precedentFindings, a line that supersedes a ruling without keeping its key and pick', () => {
   const reported = [
     ['an adopted line supersedes an owner ruling with another pick', [opposing(901, supersededBy(905)), onPrinciple(905)], [901]],
     ['an adopted line supersedes an adopted line with another pick', [onYPick(901, `Adopted: PRINCIPLE(YAGNI).${supersededBy(905)}`), onPrinciple(905)], [901]],
     ['an adopted line supersedes the owner ruling that followed an older ruling for its pick', [keyed(901, `Ruled: against the recommendation.${supersededBy(905)}`), opposing(902, supersededBy(905)), onPrinciple(905)], [902]],
     ['a line adopted on a precedent supersedes the opposing line, which then no longer contests it', [keyed(901), opposing(902, supersededBy(905)), citing(901)], [902]],
+    ['an adopted line supersedes an owner ruling of another key', [keyed(901, `${OWNER}${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)], [901]],
+    ['a line adopted with no trade-off supersedes an owner ruling', [keyed(901, `${OWNER}${supersededBy(905)}`), '- R-905 [] Line. Adopted: no trade-off: mechanics only.'], [901]],
     ['an adopted line supersedes two owner rulings with another pick', [opposing(901, supersededBy(905)), opposing(902, supersededBy(905)), onPrinciple(905)], [901, 902]],
   ];
   for (const [name, lines, reversed] of reported) {
@@ -649,7 +655,9 @@ describe('precedentFindings, a line that supersedes another pick on its key', ()
     ['an owner ruling supersedes a line with another pick', [opposing(901, supersededBy(905)), keyed(905)]],
     ['an adopted line refines the owner ruling that reversed the line', [opposing(901, supersededBy(905)), keyed(902, `${OWNER}${supersededBy(905)}`), onPrinciple(905)]],
     ['an adopted line supersedes a line with the same pick', [keyed(901, `${OWNER}${supersededBy(905)}`), onPrinciple(905)]],
-    ['an adopted line supersedes a line of another key', [keyed(901, `${OWNER}${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)]],
+    ['an adopted line supersedes an adopted line of another key', [keyed(901, `Adopted: PRINCIPLE(YAGNI).${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)]],
+    ['a line adopted with no trade-off supersedes an adopted line', [onPrinciple(901, supersededBy(905)), '- R-905 [] Line. Adopted: no trade-off: mechanics only.']],
+    ['a later line names an earlier ruled line with another pick as its superseder', [opposing(901), keyed(905, `${OWNER}${supersededBy(901)}`)]],
     ['an adopted line supersedes an old line with no key', [oldOwner(901, supersededBy(905)), onPrinciple(905)]],
     ['a line with another pick is superseded by an id with no line', [opposing(901, supersededBy(999)), onPrinciple(905)]],
   ];
@@ -663,4 +671,15 @@ describe('precedentFindings, a line that supersedes another pick on its key', ()
       assert.deepEqual(result, []);
     });
   }
+});
+
+describe('precedentFindings, a superseder that names no decider', () => {
+  it('Given a keyed line with neither a ruling nor an adoption that supersedes another pick, when checked, then only its missing decider is reported', () => {
+    const rulings = parse(opposing(901, supersededBy(905)), undecided(905));
+    const sut = precedentFindings;
+
+    const result = sut(rulings);
+
+    assert.deepEqual(result, [{ line: 4, message: NEEDS_DECIDER }]);
+  });
 });

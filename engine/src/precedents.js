@@ -196,12 +196,10 @@ export function unqualifiedEntries(rulings, entries) {
   return entries.filter((entry) => !entry.withdrawn && isUnqualified(entry, rulings, formers));
 }
 
-// The owner's latest ruling on the key, when it went against the recommendation.
-function overrulingPick(live, formers) {
-  const [latest] = lineagesOf(live, formers)
-    .filter((line) => isKeyed(line) && line.ruled !== null)
-    .sort((a, b) => b.id - a.id);
-  return latest && isAgainst(latest) ? latest.tradeOff.pick : null;
+// The owner's latest word on the key, superseded or not: retiring it never revives an older pick.
+function latestOwnerRuling(lines) {
+  const [latest] = lines.filter((line) => line.ruled !== null && !isRejected(line)).sort((a, b) => b.id - a.id);
+  return latest ?? null;
 }
 
 function uncontestedPick(lines, live, formers) {
@@ -213,12 +211,21 @@ function uncontestedPick(lines, live, formers) {
   return !vetoed && isBacked(lineagesOf(holders, formers), independent) ? pick : null;
 }
 
+// The owner's latest ruling when it went against the recommendation, else the uncontested pick,
+// and never a pick other than the one of the owner's latest ruling.
+function duePick(lines, live, formers) {
+  const owner = latestOwnerRuling(lines);
+  const pick = owner !== null && isAgainst(owner) ? owner.tradeOff.pick : uncontestedPick(lines, live, formers);
+  return owner === null || owner.tradeOff.pick === pick ? pick : null;
+}
+
 function toDue([key, lines], formers, cited) {
   const live = lines.filter(isLive);
-  const pick = overrulingPick(live, formers) ?? uncontestedPick(lines, live, formers);
-  if (pick === null) return [];
+  const pick = duePick(lines, live, formers);
+  const holders = live.filter((line) => line.tradeOff.pick === pick);
+  if (holders.length === 0) return [];
   const isHeard = lines.some((line) => line.tradeOff.pick === pick && cited.has(line.id));
-  return isHeard ? [] : [{ key, pick, ids: idsOf(live.filter((line) => line.tradeOff.pick === pick)) }];
+  return isHeard ? [] : [{ key, pick, ids: idsOf(holders) }];
 }
 
 // A withdrawn entry still silences its own picks, so a vetoed promotion does not come back.
@@ -260,25 +267,31 @@ export function missingCounterCases(rulings, entries) {
 }
 
 // A pointer names the head of its chain, which may be an adopted line refining a later ruling of
-// the owner: that ruling is in the head's lineage, and it is the one that reversed the line.
-const isReversedByOwner = (heir, former, formers) =>
+// the owner: that ruling is in the head's lineage, and it is the one that overturned the line.
+const isOverturnedByOwner = (heir, former, formers) =>
   lineage(heir, formers).some((line) => isOwnerRuled(line) && line.id > former.id);
 
-const reversalMessage = (former) =>
-  `an adopted line cannot reverse ${formatId(former.id)} on its key: a reversal is "Ruled:"`;
+// Another pick on the key overturns any line. Leaving the key and pick of a ruling the owner made
+// retires the owner's word.
+const overturns = (heir, former) => isKeyed(former) && !samePick(heir, former)
+  && (sameKey(heir, former) || isOwnerRuled(former));
 
-// Only the owner reverses a ruling, so no adopted line borrows a voice it has just overturned.
-function reversalFindings({ rulings, byId, formers }) {
-  return rulings.filter(isSuperseded).flatMap((former) => {
-    const heir = byId.get(former.status.by);
-    const isUnbacked = heir !== undefined && opposes(heir, former) && !isReversedByOwner(heir, former, formers);
-    return isUnbacked ? [finding(heir, reversalMessage(former))] : [];
-  });
+const isUsurped = (former, heir, formers) => heir !== undefined && heir.adopted !== null
+  && overturns(heir, former) && !isOverturnedByOwner(heir, former, formers);
+
+const overturnMessage = (former) =>
+  `an adopted line cannot overturn ${formatId(former.id)}: a line that changes its key or pick is "Ruled:"`;
+
+// Only the owner overturns a ruling, so no adopted line retires a voice and then borrows it.
+function overturnFindings({ rulings, byId, formers }) {
+  return rulings.filter(isSuperseded)
+    .filter((former) => isUsurped(former, byId.get(former.status.by), formers))
+    .map((former) => finding(byId.get(former.status.by), overturnMessage(former)));
 }
 
 export function precedentFindings(rulings) {
   const byId = new Map(rulings.map((ruling) => [ruling.id, ruling]));
   const register = { rulings, byId, formers: formersByHeir(rulings) };
   const citations = rulings.flatMap((ruling) => citationFindings(ruling, register));
-  return [...formFindings(rulings), ...citations, ...reversalFindings(register)];
+  return [...formFindings(rulings), ...citations, ...overturnFindings(register)];
 }
