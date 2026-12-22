@@ -19,6 +19,7 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ### Fixed
 - The four register commands (`rulings-hint`, `rulings-lint`, `doctrine-lint`, `rulings-migrate`) escape C1 controls, format characters such as bidi overrides and zero-width characters, and line separators in what they print, as `\xNN` or `\u{…}`. They escaped only C0 controls and DEL, so a ruling line could carry a terminal sequence into the output.
+- The Codex adapter escapes C1 controls (U+0080 to U+009F) in the trust hook's messages and in the TOML key. U+009B alone opens a terminal control sequence.
 
 ## [3.0.1] - 2026-12-22
 

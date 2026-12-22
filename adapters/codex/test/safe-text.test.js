@@ -13,6 +13,11 @@ describe('escapeControlChars()', () => {
     // other control character, so the range may not stop one short of it.
     ['a unit separator (U+001F)', 'a\u001Fb', 'a\\u001Fb'],
     ['DEL', 'a\u007Fb', 'a\\u007Fb'],
+    // The C1 controls follow DEL. TOML allows them unescaped, but a terminal acts on
+    // them: U+009B alone opens a control sequence, as ESC [ does.
+    ['the first C1 control (U+0080)', 'a\u0080b', 'a\\u0080b'],
+    ['the one-character CSI (U+009B)', 'a\u009Bb', 'a\\u009Bb'],
+    ['the last C1 control (U+009F)', 'a\u009Fb', 'a\\u009Fb'],
     // Invisible on every sink this renders to, and a bidi override reorders the
     // visible text around it — so a command shown to a human can read as something
     // other than what it is while its bytes stay untouched. The echoed value IS the
@@ -51,6 +56,8 @@ describe('escapeControlChars()', () => {
   // could be widened to swallow ordinary text, and a value rendered as escapes is
   // one the operator can no longer recognise.
   const UNTOUCHED = [
+    ['a tilde (U+007E)', 'a~b'],
+    ['a no-break space (U+00A0)', 'a\u00A0b'],
     ['an Arabic semicolon (U+061B)', 'a\u061Bb'],
     ['a not sign (U+00AC)', 'a\u00ACb'],
     ['a registered sign (U+00AE)', 'a\u00AEb'],

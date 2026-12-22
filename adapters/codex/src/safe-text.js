@@ -9,9 +9,9 @@
  * this tool's own prefix, a zero-width character hides a difference between two
  * values that look identical, and a bidi override reverses the visible order of
  * the text around it. Since the echoed values are the human-visible safeguard —
- * what is being trusted is shown, not inferred — three classes reach neither sink
- * verbatim: the control characters TOML forbids, every Unicode bidi control, and
- * the BMP's invisible-format blocks.
+ * what is being trusted is shown, not inferred — four classes reach neither sink
+ * verbatim: the control characters TOML forbids, the C1 controls a terminal acts
+ * on, every Unicode bidi control, and the BMP's invisible-format blocks.
  *
  * Two classes stay out, and naming them is the point. A code point above the BMP
  * is left as it is: the escape emitted here is four hex digits wide, and a
@@ -22,9 +22,12 @@
  */
 
 // Control characters (U+0000-U+001F) plus DEL (U+007F): the two ranges TOML
-// forbids unescaped inside a basic string.
+// forbids unescaped inside a basic string. The C1 controls (U+0080-U+009F)
+// follow DEL: TOML allows them, but a terminal acts on them, and U+009B alone
+// opens a control sequence.
 const CONTROL_CHAR_UPPER_BOUND = 0x1f;
 const DELETE_CHAR_CODE_POINT = 0x7f;
+const C1_CONTROL_UPPER_BOUND = 0x9f;
 const ESCAPE_HEX_DIGITS = 4;
 
 // Legal in a TOML basic string and harmless to a terminal's cursor, but not to
@@ -49,7 +52,7 @@ function isInvisibleCodePoint(codePoint) {
 function isControlCodePoint(codePoint) {
   return (
     codePoint <= CONTROL_CHAR_UPPER_BOUND ||
-    codePoint === DELETE_CHAR_CODE_POINT ||
+    (codePoint >= DELETE_CHAR_CODE_POINT && codePoint <= C1_CONTROL_UPPER_BOUND) ||
     isInvisibleCodePoint(codePoint)
   );
 }
