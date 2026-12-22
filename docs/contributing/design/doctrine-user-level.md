@@ -78,11 +78,13 @@ in the exact form to cite, so no agent file gains a citation rule. The fact alon
 ### The user doctrine file
 
 A markdown file of any shape. craft knows one thing about it: a line that starts at column 0 with
-`PUBLIC: `, outside a fenced block, is a rule the owner agrees to publish.
+`PUBLIC: `, outside a fenced block, is a rule the owner agrees to publish. The line counts where a paragraph
+starts: at the top of the file, below a blank line, below the end of a fenced block or below another rule.
 
 ```
 ## Types first                                    never leaves the file
 Learned on the billing work, see my notes.        never leaves the file
+
 PUBLIC: types over runtime checks                 ──▶ - OWNER(types over runtime checks)
 ```
 
@@ -105,14 +107,26 @@ the scan.
 | `<!--` on its own line, then a marked line | hidden in a comment | left out, with a note |
 | a marked line above any of these | shown | published |
 
-Two limits stay. A comment that opens in the middle of a line is not seen, so a marked line inside it is
-published: to withdraw a rule, delete its mark. A line that starts with `<` and opens no HTML block, an
-autolink for one, still stops the rules.
+**Where a marked line counts.** Inside a paragraph, a reader can hide text that no fence holds: a comment
+that opens in the middle of a line, a link title or a reference definition that runs over several lines.
+None of them crosses a blank line. So a marked line is read only where a paragraph starts: at the top of
+the file, below a blank line, below the end of a fence, or below a rule just published, which holds nothing
+a reader hides. A marked line right below any other line is left out, and a note gives its number.
 
-The fence rule was checked by hand against `pandoc -f commonmark`, on two alphabets of random files: the
-scanner before the rule published a fenced mark in 6 of 600 files, the rule in none of 9 000. No committed
-test runs a markdown parser (R-484 refused the dependency); a property on files built block by block pins
-the rule.
+| Above the marked line | A markdown reader | craft |
+|---|---|---|
+| a blank line, the end of a fence, another rule | shows the line | published |
+| a prose line or a heading | shows it glued to that line | left out, with a note |
+| `text <!--`, `[//]: # (`, a link title left open | hides it | left out, with a note |
+
+One limit stays: a line that starts with `<` and opens no HTML block, an autolink for one, still stops the
+rules. To withdraw a rule, delete its mark or comment it out.
+
+Both rules were checked by hand against `pandoc -f commonmark` on random files. Fences: the scanner
+before the rule published a fenced mark in 6 of 600 files, the rule in none of 9 000. Hidden text: the
+parser before the paragraph rule published a line the reader does not show as text in 11 of 800 files, the
+rule in none of 4 000. No committed test runs a markdown parser (R-484 refused the dependency); a property
+on files built block by block pins both rules.
 
 **The publishable form.** At most 80 characters. Words of letters and digits, one blank between two
 words. Inside a word, an apostrophe or a hyphen, only before a letter. Nothing else.
@@ -139,8 +153,8 @@ what covers it: the owner wrote that line to be published.
 
 - New `engine/src/public-phrase.js`, pure: `isPublicPhrase(text) → boolean`, `MAX_PUBLIC_PHRASE_LENGTH`.
   Imported by the parser below and by `engine/src/precedents.js`, so the bin and the lint share one verdict.
-- New `engine/src/user-doctrine.js`, pure: `parsePublicRules(content) → { rules: string[], refused: number[], unplaced: { from, count } | null }`,
-  where `refused` and `unplaced.from` hold 1-based line numbers, never text.
+- New `engine/src/user-doctrine.js`, pure: `parsePublicRules(content) → { rules, refused, attached, unplaced: { from, count } | null }`, where
+  `refused`, `attached` and `unplaced.from` hold 1-based line numbers, never text.
 - The fence scanner exists as the private `unfencedLines(content) → string[]` in
   `engine/src/hygiene-lint-core.js`, with `openedFence`, `closesFence`, `indentWidth` and their constants.
   Move them to a new `engine/src/unfenced-lines.js` as
@@ -189,6 +203,7 @@ Each line is the citation itself. The author copies it, so neither the agent fil
 | the read fails | 0 bytes | the same, with the error code: `(EACCES)` | 0 |
 | no `PUBLIC:` line | 0 bytes | `the user doctrine holds no PUBLIC line` | 0 |
 | a marked line outside the form | the other lines | `line <n>: not a publishable rule; left out` | 0 |
+| a marked line right below a line that is not blank | the other lines | `line <n>: needs a blank line above it; left out` | 0 |
 | marked lines below a line craft cannot place | the rules above it | `line <n>: a markdown reader may hide or fence what follows; PUBLIC lines left out: <k>` | 0 |
 | more than 20 rules | the first 20, in file order | `<n> rules over the cap of 20; left out` | 0 |
 | any argument | 0 bytes | usage | 2 |
@@ -329,8 +344,8 @@ Each keeps its heading, Trigger, Evidence and Counter-cases. Only the Rule chang
 - **Rule:** withdrawn — an owner rule, not a rule of this repository; its home is the owner's user doctrine
 ```
 
-The four public lines for the owner to put in the user file. Each passes the form. They restate text this
-repository already publishes:
+The four public lines for the owner to put in the user file, as one block below a blank line. Each passes
+the form. They restate text this repository already publishes:
 
 | Entry | Line |
 |---|---|
@@ -447,7 +462,7 @@ Unit and bin:
 - `public-phrase`: the matrix above, 80 and 81 characters, linear time on the long inputs.
 - `user-doctrine`: a marked line; an indented, lower-case or fenced mark is not public; an unclosed fence hides
   what follows; CRLF; refused line numbers; each line that makes what follows unplaceable; the files a
-  markdown reader shows with the mark inside a fence or a comment.
+  markdown reader shows with the mark inside a fence or a comment; the lines a marked line may not follow.
 - `owner-hint-main`: one case per row of the state table; 20 and 21 rules.
 - `owner-hint.bin`: variable unset gives 0 bytes on both streams; a set variable prints the hint; an unreadable
   path appears on neither stream.

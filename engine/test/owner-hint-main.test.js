@@ -89,6 +89,7 @@ const marked = (rule) => `PUBLIC: ${rule}`;
 const numberedRules = (count) => Array.from({ length: count }, (_, i) => `invented rule ${i + 1}`);
 const printed = (rules) => [HEADER, ...rules.map((rule) => `- OWNER(${rule})`)].map((line) => `${line}\n`).join('');
 const refusedNote = (line) => `${NOTE}line ${line}: not a publishable rule; left out\n`;
+const attachedNote = (line) => `${NOTE}line ${line}: needs a blank line above it; left out\n`;
 const unplacedNote = (line, count) => `${NOTE}line ${line}: a markdown reader may hide or fence what follows; PUBLIC lines left out: ${count}\n`;
 const ACCENTED_RULE = '\u00e9tat partag\u00e9';
 
@@ -98,7 +99,7 @@ const readLines = (lines) =>
 test('Given two public rules, When main runs, Then it prints the header and both rules', () => {
   const sut = readLines;
 
-  const result = sut([marked('types over runtime checks'), 'a private line', marked('small functions')]);
+  const result = sut([marked('types over runtime checks'), 'a private line', '', marked('small functions')]);
 
   assert.deepEqual(result, {
     status: 0,
@@ -118,9 +119,9 @@ test('Given no marked line, When main runs, Then it notes it and prints no heade
 test('Given one rule and two refused lines, When main runs, Then it prints the rule and names both line numbers', () => {
   const sut = readLines;
 
-  const result = sut([marked(REFUSED_PHRASE), marked('small functions'), 'a private line', marked(REFUSED_PHRASE)]);
+  const result = sut([marked(REFUSED_PHRASE), '', marked('small functions'), 'a private line', marked(REFUSED_PHRASE)]);
 
-  assert.deepEqual(result, { status: 0, stdout: printed(['small functions']), stderr: refusedNote(1) + refusedNote(4) });
+  assert.deepEqual(result, { status: 0, stdout: printed(['small functions']), stderr: refusedNote(1) + refusedNote(5) });
 });
 
 test('Given refused lines alone, When main runs, Then it prints the notes only', () => {
@@ -129,6 +130,14 @@ test('Given refused lines alone, When main runs, Then it prints the notes only',
   const result = sut([marked(REFUSED_PHRASE)]);
 
   assert.deepEqual(result, { status: 0, stdout: '', stderr: refusedNote(1) });
+});
+
+test('Given a marked line right below a private line, When main runs, Then it prints no rule and notes the line that needs a blank line', () => {
+  const sut = readLines;
+
+  const result = sut(['a private line', marked('small functions')]);
+
+  assert.deepEqual(result, { status: 0, stdout: '', stderr: attachedNote(2) });
 });
 
 test('Given marked lines below a fence that cannot be placed, When main runs, Then it prints the rules above it and notes the line and the count', () => {
@@ -186,12 +195,13 @@ function temporaryDir() {
   return dir;
 }
 
-test('Given 21 rules, a refused line and an unplaced one, When main runs, Then the notes follow the file and the cap note comes last', () => {
+test('Given 21 rules, a refused line, an attached one and an unplaced one, When main runs, Then the notes come in that order and the cap note comes last', () => {
   const sut = readLines;
+  const lines = [...numberedRules(21).map(marked), marked(REFUSED_PHRASE), 'a private line', marked('early returns'), '- ```', marked('small functions')];
 
-  const result = sut([...numberedRules(21).map(marked), marked(REFUSED_PHRASE), '- ```', marked('small functions')]);
+  const result = sut(lines);
 
-  assert.equal(result.stderr, `${refusedNote(22)}${unplacedNote(23, 1)}${NOTE}1 rules over the cap of 20; left out\n`);
+  assert.equal(result.stderr, `${refusedNote(22)}${attachedNote(24)}${unplacedNote(25, 1)}${NOTE}1 rules over the cap of 20; left out\n`);
 });
 
 test('Given a real file with an accented rule and only the environment injected, When main runs, Then it prints the hint', () => {

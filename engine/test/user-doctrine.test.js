@@ -5,7 +5,7 @@ import { parsePublicRules } from '../src/user-doctrine.js';
 import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 
 const content = (...lines) => `${lines.join('\n')}\n`;
-const parsed = ({ rules = [], refused = [], unplaced = null } = {}) => ({ rules, refused, unplaced });
+const parsed = ({ rules = [], refused = [], attached = [], unplaced = null } = {}) => ({ rules, refused, attached, unplaced });
 
 const PRIVATE = [
   ['a leading blank before the mark', ' PUBLIC: a'],
@@ -26,6 +26,16 @@ const REFUSED = [
   ['a trailing blank', 'PUBLIC: a '],
   ['a path', 'PUBLIC: see /srv/x'],
   ['a byte-order mark inside the phrase', 'PUBLIC: a\ufeffb'],
+];
+
+// A reader hides the mark of each file inside a paragraph, or shows it glued to the line above.
+const ATTACHED = [
+  ['a prose line', ['Learned on the billing work.', 'PUBLIC: a']],
+  ['a heading', ['# Rules', 'PUBLIC: a']],
+  ['a private line that follows a blank line', ['', 'a private line', 'PUBLIC: a']],
+  ['a comment that opens in the middle of a line', ['Some text <!--', 'PUBLIC: a', '-->']],
+  ['a reference definition that opens a title', ['[//]: # (', 'PUBLIC: a', ')']],
+  ['a link title that spans lines', ['See [a link](https://x "title', 'PUBLIC: a', '") here.']],
 ];
 
 // Outside a fence, each of these lines makes what follows it unplaceable.
@@ -52,6 +62,9 @@ const UNPLACEABLE = [
   ['an HTML comment line', '<!-- a note -->'],
   ['an HTML tag line', '<div>'],
   ['an HTML tag indented 3 columns', '   <div>'],
+  ['a closing HTML tag', '</div>'],
+  ['an upper-case HTML tag', '<DIV>'],
+  ['a processing instruction', '<?x'],
   ['an autolink at the start of a line', '<https://example.org>'],
 ];
 
@@ -67,7 +80,7 @@ const FENCED_FOR_A_READER = [
   ['a fenced line that holds a lone carriage return', ['```', 'code\r```', '', '```', 'PUBLIC: a', '```'], 2],
 ];
 
-// Each line only looks like one of the lines above: what follows it can still be placed.
+// Each line only looks like one of the unplaceable lines: what follows it can still be placed.
 const PLACEABLE = [
   ['a bullet with a two-backtick code span', '- ``x`` is code'],
   ['a bullet with struck text', '- ~~x~~ is struck'],
@@ -85,8 +98,8 @@ describe('parsePublicRules', () => {
     assert.deepEqual(result, parsed({ rules: ['types over runtime checks'] }));
   });
 
-  it('Given several marked lines among headings and prose, when the file is parsed, then only they are rules, in file order', () => {
-    const text = content('# Rules', 'PUBLIC: small functions', 'Some private prose.', '## More', 'PUBLIC: early returns');
+  it('Given marked lines below blank lines among headings and prose, when the file is parsed, then only they are rules, in file order', () => {
+    const text = content('# Rules', '', 'PUBLIC: small functions', 'Some private prose.', '', '## More', '', 'PUBLIC: early returns');
     const sut = parsePublicRules;
 
     const result = sut(text);
@@ -134,7 +147,7 @@ describe('parsePublicRules', () => {
   it('Given CRLF content, when the file is parsed, then the rule holds no carriage return and is not refused', () => {
     const sut = parsePublicRules;
 
-    const result = sut('# Rules\r\nPUBLIC: early returns\r\n');
+    const result = sut('# Rules\r\n\r\nPUBLIC: early returns\r\n');
 
     assert.deepEqual(result, parsed({ rules: ['early returns'] }));
   });
@@ -148,7 +161,59 @@ describe('parsePublicRules', () => {
   });
 });
 
-describe('parsePublicRules, where fences cannot be placed', () => {
+describe('parsePublicRules, where a paragraph starts', () => {
+  for (const [name, lines] of ATTACHED) {
+    it(`Given a marked line right below ${name}, when the file is parsed, then it is left out by its number`, () => {
+      const sut = parsePublicRules;
+
+      const result = sut(content(...lines));
+
+      assert.deepEqual(result, parsed({ attached: [lines.indexOf('PUBLIC: a') + 1] }));
+    });
+  }
+
+  it('Given marked lines one below the other, when the file is parsed, then all are rules', () => {
+    const sut = parsePublicRules;
+
+    const result = sut(content('a private line', '', 'PUBLIC: a', 'PUBLIC: b', 'PUBLIC: c'));
+
+    assert.deepEqual(result, parsed({ rules: ['a', 'b', 'c'] }));
+  });
+
+  it('Given a marked line below a refused one, when the file is parsed, then it is left out and the refused one is refused', () => {
+    const sut = parsePublicRules;
+
+    const result = sut(content('PUBLIC: a', 'PUBLIC: see /srv/x', 'PUBLIC: b'));
+
+    assert.deepEqual(result, parsed({ rules: ['a'], refused: [2], attached: [3] }));
+  });
+
+  it('Given a refused line right below a private line, when the file is parsed, then it is refused and not reported twice', () => {
+    const sut = parsePublicRules;
+
+    const result = sut(content('a private line', 'PUBLIC: see /srv/x'));
+
+    assert.deepEqual(result, parsed({ refused: [2] }));
+  });
+
+  it('Given a marked line below a line of blanks and tabs, when the file is parsed, then it is a rule', () => {
+    const sut = parsePublicRules;
+
+    const result = sut(content('a private line', ' \t', 'PUBLIC: a'));
+
+    assert.deepEqual(result, parsed({ rules: ['a'] }));
+  });
+
+  it('Given a marked line right below the end of a fence, when the file is parsed, then it is a rule', () => {
+    const sut = parsePublicRules;
+
+    const result = sut(content('```', 'code', '```', 'PUBLIC: a'));
+
+    assert.deepEqual(result, parsed({ rules: ['a'] }));
+  });
+});
+
+describe('parsePublicRules, where the file cannot be placed', () => {
   for (const [name, line] of UNPLACEABLE) {
     it(`Given ${name} between two marked lines, when the file is parsed, then only the first is a rule`, () => {
       const sut = parsePublicRules;
@@ -170,10 +235,10 @@ describe('parsePublicRules, where fences cannot be placed', () => {
   }
 
   for (const [name, line] of PLACEABLE) {
-    it(`Given ${name} above a marked line, when the file is parsed, then the marked line is a rule`, () => {
+    it(`Given ${name} and a blank line above a marked line, when the file is parsed, then the marked line is a rule`, () => {
       const sut = parsePublicRules;
 
-      const result = sut(content(line, 'PUBLIC: a'));
+      const result = sut(content(line, '', 'PUBLIC: a'));
 
       assert.deepEqual(result, parsed({ rules: ['a'] }));
     });
@@ -216,7 +281,7 @@ describe('parsePublicRules, where fences cannot be placed', () => {
   it('Given marked lines inside and below an HTML comment block, when the file is parsed, then only the one above it is a rule', () => {
     const sut = parsePublicRules;
 
-    const result = sut(content('PUBLIC: a', '<!--', 'PUBLIC: b', '-->', 'PUBLIC: c'));
+    const result = sut(content('PUBLIC: a', '<!--', '', 'PUBLIC: b', '', '-->', '', 'PUBLIC: c'));
 
     assert.deepEqual(result, parsed({ rules: ['a'], unplaced: { from: 2, count: 2 } }));
   });
@@ -227,12 +292,14 @@ const RANDOM_FILES = 400;
 const MAX_BLOCKS = 12;
 const FENCES = ['```', '````', '~~~', '~~~~~'];
 const INFOS = ['', 'js', ' text'];
+const ATTACHED_AT = 1;
 
-// A block knows what it publishes and whether the file can still be placed after it.
+// A block knows what it publishes, which of its lines is left out and whether the file can still be placed after it.
 const BLOCKS = [
   (rule) => ({ lines: [`PUBLIC: ${rule}`], marked: 1, rules: [rule] }),
   (rule) => ({ lines: [`PUBLIC: ${rule}`, ''], marked: 1, rules: [rule] }),
   () => ({ lines: ['private prose', ''], marked: 0, rules: [] }),
+  (rule) => ({ lines: ['a private line', `PUBLIC: ${rule}`, ''], marked: 1, rules: [], attachedAt: ATTACHED_AT }),
   (rule, random) => ({ lines: [oneOf(UNPLACEABLE, random)[1]], marked: 0, rules: [], unplaceable: true }),
   (rule, random) => {
     const fence = oneOf(FENCES, random);
@@ -241,16 +308,22 @@ const BLOCKS = [
   },
 ];
 
+const lineCount = (blocks) => blocks.reduce((sum, { lines }) => sum + lines.length, 0);
+
 function randomFile(random) {
   const length = 1 + Math.floor(random() * MAX_BLOCKS);
   const blocks = Array.from({ length }, (_, index) => oneOf(BLOCKS, random)(`rule ${index}`, random));
   const cutAt = blocks.findIndex(({ unplaceable }) => unplaceable === true);
   const placed = cutAt === -1 ? blocks : blocks.slice(0, cutAt);
   const count = blocks.slice(placed.length).reduce((sum, { marked }) => sum + marked, 0);
-  const from = placed.reduce((sum, { lines }) => sum + lines.length, 1);
+  const firstLineOf = (index) => lineCount(placed.slice(0, index)) + 1;
   return {
     content: content(...blocks.flatMap(({ lines }) => lines)),
-    expected: parsed({ rules: placed.flatMap(({ rules }) => rules), unplaced: count === 0 ? null : { from, count } }),
+    expected: parsed({
+      rules: placed.flatMap(({ rules }) => rules),
+      attached: placed.flatMap(({ attachedAt }, index) => (attachedAt === undefined ? [] : [firstLineOf(index) + attachedAt])),
+      unplaced: count === 0 ? null : { from: lineCount(placed) + 1, count },
+    }),
   };
 }
 
@@ -264,6 +337,7 @@ describe('parsePublicRules, on random files built block by block', () => {
 
     assert.deepEqual(result, []);
     assert.ok(files.some(({ expected }) => expected.unplaced !== null), 'no file left a marked line out');
+    assert.ok(files.some(({ expected }) => expected.attached.length > 0), 'no file held a marked line below a private line');
     assert.ok(files.some(({ expected }) => expected.unplaced === null && expected.rules.length > 1), 'no file was placed whole');
   });
 });

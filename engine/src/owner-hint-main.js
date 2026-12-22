@@ -50,12 +50,14 @@ function unplacedNotes(unplaced) {
   return [`line ${unplaced.from}: a markdown reader may hide or fence what follows; PUBLIC lines left out: ${unplaced.count}`];
 }
 
-function ruleNotes({ rules, refused, unplaced }) {
-  if (rules.length === 0 && refused.length === 0 && unplaced === null) return [NO_PUBLIC_LINE];
+function ruleNotes({ rules, refused, attached, unplaced }) {
+  const marked = rules.length + refused.length + attached.length;
+  if (marked === 0 && unplaced === null) return [NO_PUBLIC_LINE];
   const excess = rules.length - MAX_RULES;
   const overCap = excess > 0 ? [`${excess} rules over the cap of ${MAX_RULES}; left out`] : [];
   return [
     ...refused.map((line) => `line ${line}: not a publishable rule; left out`),
+    ...attached.map((line) => `line ${line}: needs a blank line above it; left out`),
     ...unplacedNotes(unplaced),
     ...overCap,
   ];
