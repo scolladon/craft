@@ -20,6 +20,7 @@ const ADOPT_TOKENS = [
   '`R-NNN`',
   '`PRECEDENT(R-NNN)`',
   '`DOCTRINE(D-<n>)`',
+  '`OWNER(<public line>)`',
   '`PRINCIPLE(<rule in a few words>)`',
   '`PATTERN(<repo path>)`',
   '`BRIEF(<words>)`',
@@ -49,6 +50,9 @@ const TRIAGE_RULES = [
   ['an unmatched principle does not count', 'A `PRINCIPLE` that matches no instruction or note in this session does not count.'],
   ['a key is reused only for the same question', 'Reuse a key only when the question is the same: open the cited line and compare.'],
   ['a pattern basis names a path in the register form', 'A `PATTERN` path is repo-relative, with no trailing slash, blank or bracket.'],
+  ['an owner line ranks below the repository sources', "An `OWNER` line ranks as an owner's instruction, below a ruling, a precedent or a doctrine entry of the repository."],
+  ['an owner line against a repository source is a conflict', 'A recommendation that follows an `OWNER` line against one of them is a conflict (a).'],
+  ['an unprinted owner text does not count', 'An `OWNER` text the bin did not print in this session does not count.'],
 ];
 for (const [name, sentence] of TRIAGE_RULES) {
   test(`Given the decisions skill step 1, when read, then ${name}`, () => {
@@ -117,6 +121,15 @@ test('Given the decisions skill Preamble, when read, then it loads the contract 
   assert.ok(result.includes("the owner's instructions"));
 });
 
+test('Given the decisions skill Preamble, when read, then it prints the owner public rules and never opens their file', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, PREAMBLE, PROCEDURE);
+
+  assert.ok(result.includes('node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"'));
+  assert.ok(result.includes('never open the file it names'));
+});
+
 test('Given the decisions skill, when read, then the harvest token and its step are gone', () => {
   const sut = skill();
 
@@ -175,6 +188,21 @@ test('Given the decisions skill step 5, when read, then it records the trade-off
   assert.ok(result.includes('withdrawn — <reason>'));
   assert.ok(result.includes('until no note remains'));
 });
+
+const OWNER_DUE_RULES = [
+  ['a due entry an owner line states is withdrawn as an owner rule', '`withdrawn — an owner rule; its home is the owner\'s user doctrine`'],
+  ['the lines join the withdrawn entry that states the same rule', 'add the lines to the Evidence of the withdrawn entry that states the same rule'],
+  ['the user doctrine file is never written', 'Never write the user doctrine file: the owner adds a line there by hand.'],
+];
+for (const [name, sentence] of OWNER_DUE_RULES) {
+  test(`Given the decisions skill step 5, when read, then ${name}`, () => {
+    const sut = skill();
+
+    const result = sliceProse(sut, STEP_5, STEP_6);
+
+    assert.ok(result.includes(sentence));
+  });
+}
 
 test('Given the decisions skill step 5, when read, then the adopted marker carries a basis suffix', () => {
   const sut = skill();
