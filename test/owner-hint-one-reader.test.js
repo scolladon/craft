@@ -19,7 +19,7 @@ const SHIPPED_DIRS = [
 ];
 const BIN_NAME = 'owner-hint.js';
 const VARIABLE = 'CRAFT_USER_DOCTRINE';
-const EXPANSIONS = [`$${VARIABLE}`, `\${${VARIABLE}`];
+const SHELL_READS = [`$${VARIABLE}`, `\${${VARIABLE}`, `printenv ${VARIABLE}`];
 const CALL = 'node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"';
 const DECISIONS_SKILL = 'skills/decisions/SKILL.md';
 const RUN_SKILL = 'skills/run/SKILL.md';
@@ -62,10 +62,10 @@ test('Given the shipped tree, when searched for the user doctrine variable, then
   assert.deepStrictEqual(result, [READER_MODULE, DECISIONS_SKILL, RUN_SKILL]);
 });
 
-test('Given the shipped tree, when searched for an expansion of the user doctrine variable, then no file holds one', () => {
+test('Given the shipped tree, when searched for a shell read of the user doctrine variable, then no file holds one', () => {
   const sut = SHIPPED_DIRS.flatMap(listFiles);
 
-  const result = sut.filter((file) => EXPANSIONS.some((form) => readShipped(file).includes(form)));
+  const result = sut.filter((file) => SHELL_READS.some((form) => readShipped(file).includes(form)));
 
   assert.deepStrictEqual(result, []);
 });

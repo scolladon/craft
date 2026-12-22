@@ -396,6 +396,7 @@ describe('unqualifiedEntries, lines on one key and pick', () => {
     ['one line ruled with no recommendation', [unrecommended(901)]],
     ['an owner line and a line adopted on a precedent only', [keyed(901), onPrecedent(902)]],
     ['five lines adopted on a principle', [901, 902, 903, 904, 905].map((id) => onPrinciple(id))],
+    ['five lines adopted on an owner phrase', [901, 902, 903, 904, 905].map((id) => onOwnerPhrase(id))],
   ];
   const backed = [
     ['one line ruled against the recommendation', [against(901)]],
@@ -523,6 +524,7 @@ describe('duePromotions, lines on one key', () => {
     ['a ruled line and a line on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(YAGNI).')], due('x-pick', 901, 902)],
     ['five lines adopted on a principle', [901, 902, 903, 904, 905].map((id) => onPrinciple(id)), []],
     ['five lines adopted on an owner phrase', [901, 902, 903, 904, 905].map((id) => onOwnerPhrase(id)), []],
+    ['a ruled line and a line on an owner phrase', [keyed(901), onOwnerPhrase(902)], due('x-pick', 901, 902)],
     ['two independent lines and a live line with another pick', [...backedByTwo, onYPick(903)], []],
     ['two independent lines and a vetoed line with the same pick', [...backedByTwo, onPrinciple(903, ' Rejected: no.')], []],
     ['two independent lines and a vetoed line with another pick', [...backedByTwo, onYPick(903, `${OWNER} Rejected: no.`)], due('x-pick', 901, 902)],

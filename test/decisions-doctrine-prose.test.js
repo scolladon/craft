@@ -53,6 +53,8 @@ const TRIAGE_RULES = [
   ['an owner line ranks below the repository sources', "An `OWNER` line ranks as an owner's instruction, below a ruling, a precedent or a doctrine entry of the repository."],
   ['an owner line against a repository source is a conflict', 'A recommendation that follows an `OWNER` line against one of them is a conflict (a).'],
   ['an unprinted owner text does not count', 'An `OWNER` text the bin did not print in this session does not count.'],
+  ['a recommendation that follows the repository is adopted', 'A recommendation that follows the repository is adopted, and cites the repository source.'],
+  ['an owner basis is copied and never composed', 'a line `owner-hint` printed, copied as it stands, never composed'],
 ];
 for (const [name, sentence] of TRIAGE_RULES) {
   test(`Given the decisions skill step 1, when read, then ${name}`, () => {
@@ -127,7 +129,7 @@ test('Given the decisions skill Preamble, when read, then it prints the owner pu
   const result = sliceProse(sut, PREAMBLE, PROCEDURE);
 
   assert.ok(result.includes('node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"'));
-  assert.ok(result.includes('never open the file it names'));
+  assert.ok(result.includes('Never print `CRAFT_USER_DOCTRINE` and never open the file it names'));
 });
 
 test('Given the decisions skill, when read, then the harvest token and its step are gone', () => {

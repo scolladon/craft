@@ -98,6 +98,7 @@ test('Given the run skill assembly step, When read, Then the owner hint is bound
 
 const OWNER_HINT_RULES = [
   ['the bin lines lead the owner hint', 'The lines the bin prints come first, unchanged.'],
+  ['an owner line is never composed', 'Never compose or rephrase an `OWNER` line.'],
   ['a repeated rule is left out of the owner hint', 'leaves out an instruction or a note that an `OWNER` line already states'],
   ['the user doctrine file is neither printed nor opened', 'Never print `CRAFT_USER_DOCTRINE` and never open the file it names'],
   ['empty bin output leaves the session lines', 'With empty output, write the hint from the instructions and the notes alone.'],

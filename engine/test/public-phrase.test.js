@@ -8,7 +8,9 @@ const ACCEPTED = [
   ['a hyphen before a letter', 'no-any'],
   ['an apostrophe before a letter', "the owner's rule"],
   ['one-character accented letters', '\u00e9tat partag\u00e9'],
+  ['a word in another script', '\u043f\u0440\u0430\u0432\u0438\u043b\u043e'],
   ['letters then digits', 'v2'],
+  ['a digit of another script', 'v\u0662'],
   ['digits as words', '2 of 3'],
   ['a single letter', 'x'],
   ['80 letters', 'a'.repeat(80)],
@@ -46,6 +48,7 @@ const REFUSED = [
   ['a right-to-left override', 'a\u202eb'],
   ['a Hangul filler', 'a\u3164b'],
   ['a Hangul choseong filler', 'a\u115fb'],
+  ['a Hangul jungseong filler', 'a\u1160b'],
   ['a halfwidth Hangul filler', 'a\uffa0b'],
   ['a combining accent', 'e\u0301tat'],
   ['a vulgar fraction', '\u00bd'],
@@ -84,15 +87,19 @@ describe('isPublicPhrase', () => {
 
 const LONG_LENGTH = 100000;
 const BUDGET_MICROSECONDS = 1000000;
-const LONG_SHAPES = [
-  ['one long word', `${'a'.repeat(LONG_LENGTH)}!`],
-  ['a long run of hyphenated letters', `${'a-'.repeat(LONG_LENGTH / 2)}!`],
-  ['a long run of one-letter words', `${'a '.repeat(LONG_LENGTH / 2)}!`],
+// A pattern that backtracks is slow on a short text too: the length cap stops only the long ones.
+const UNDER_THE_CAP = 28;
+const TIMED_SHAPES = [
+  ['one word of 100000 letters and a mark', `${'a'.repeat(LONG_LENGTH)}!`],
+  ['100000 characters of hyphenated letters and a mark', `${'a-'.repeat(LONG_LENGTH / 2)}!`],
+  ['100000 characters of one-letter words and a mark', `${'a '.repeat(LONG_LENGTH / 2)}!`],
+  ['one word of 28 letters and a mark', `${'a'.repeat(UNDER_THE_CAP)}!`],
+  ['28 characters of hyphenated letters and a mark', `${'a-'.repeat(UNDER_THE_CAP / 2)}!`],
 ];
 
-describe('isPublicPhrase, on very long texts', () => {
-  for (const [name, text] of LONG_SHAPES) {
-    it(`Given ${name} of 100000 characters, when the text is judged, then it is refused within a second of processor time`, () => {
+describe('isPublicPhrase, on the shapes that make a pattern backtrack', () => {
+  for (const [name, text] of TIMED_SHAPES) {
+    it(`Given ${name}, when the text is judged, then it is refused within a second of processor time`, () => {
       const sut = isPublicPhrase;
       const before = process.cpuUsage();
 
