@@ -12,11 +12,11 @@ const BYTE_ORDER_MARK = /^\uFEFF/;
 
 /*
  * The fence scanner is exact only while every fence starts at column 0 of the
- * document. An indented fence, a fence behind a list or quote marker and a fence
- * after a line that may open an HTML block need a full markdown parser, and one
- * misread fence flips every later one. A lone carriage return is a line break to
- * some readers and no character to others. From the first such line on, nothing
- * is published.
+ * document. An indented fence and a fence behind a list or quote marker need a
+ * full markdown parser, and one misread fence flips every later one. A line that
+ * may open an HTML block can hide what follows from a reader, a rule the owner
+ * commented out included. A lone carriage return is a line break to some readers
+ * and no character to others. From the first such line on, nothing is published.
  */
 const INDENT = /^[ \t]/;
 const MARKER_FENCE = /^[ \t]*(?:(?:[-+*>]|\d{1,9}[.)])[ \t]*)+(?:`{3,}|~{3,})/;
@@ -28,17 +28,14 @@ const isNestedFence = ({ text, role }) =>
 
 const mayOpenHtmlBlock = ({ text, role }) => role === 'outside' && HTML_BLOCK_START.test(text);
 
+const isUnplaceable = (row) => row.text.includes(CARRIAGE_RETURN) || isNestedFence(row) || mayOpenHtmlBlock(row);
+
 /**
  * @param {{ text: string, line: number, role: string }[]} rows
- * @returns {number} the 1-based line from which fences cannot be placed; Infinity when all can
+ * @returns {number} the 1-based line from which the file cannot be placed; Infinity when all of it can
  */
 function firstUnplaceableLine(rows) {
-  const htmlLine = rows.find(mayOpenHtmlBlock)?.line ?? Infinity;
-  const unplaceable = rows.find(
-    (row) =>
-      row.text.includes(CARRIAGE_RETURN) || isNestedFence(row) || (row.role === 'opener' && row.line > htmlLine),
-  );
-  return unplaceable?.line ?? Infinity;
+  return rows.find(isUnplaceable)?.line ?? Infinity;
 }
 
 function judged({ text, line }) {
@@ -50,7 +47,7 @@ function judged({ text, line }) {
  * @param {string} content
  * @returns {{ rules: string[], refused: number[], unplaced: { from: number, count: number }|null }}
  *   `refused` holds the 1-based numbers of the marked lines outside the publishable form;
- *   `unplaced` holds the line from which fences cannot be placed and the count of marked
+ *   `unplaced` holds the line from which the file cannot be placed and the count of marked
  *   lines left out for it
  */
 export function parsePublicRules(content) {

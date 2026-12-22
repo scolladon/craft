@@ -47,7 +47,7 @@ function formatRules(rules) {
 
 function unplacedNotes(unplaced) {
   if (unplaced === null) return [];
-  return [`line ${unplaced.from}: fences cannot be placed from here; PUBLIC lines left out: ${unplaced.count}`];
+  return [`line ${unplaced.from}: a markdown reader may hide or fence what follows; PUBLIC lines left out: ${unplaced.count}`];
 }
 
 function ruleNotes({ rules, refused, unplaced }) {

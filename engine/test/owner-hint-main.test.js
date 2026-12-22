@@ -89,7 +89,7 @@ const marked = (rule) => `PUBLIC: ${rule}`;
 const numberedRules = (count) => Array.from({ length: count }, (_, i) => `invented rule ${i + 1}`);
 const printed = (rules) => [HEADER, ...rules.map((rule) => `- OWNER(${rule})`)].map((line) => `${line}\n`).join('');
 const refusedNote = (line) => `${NOTE}line ${line}: not a publishable rule; left out\n`;
-const unplacedNote = (line, count) => `${NOTE}line ${line}: fences cannot be placed from here; PUBLIC lines left out: ${count}\n`;
+const unplacedNote = (line, count) => `${NOTE}line ${line}: a markdown reader may hide or fence what follows; PUBLIC lines left out: ${count}\n`;
 const ACCENTED_RULE = '\u00e9tat partag\u00e9';
 
 const readLines = (lines) =>
@@ -271,7 +271,7 @@ test('Given random files and outcomes, When main runs, Then no private, refused 
   assert.deepEqual(leaks, []);
   assert.ok(result.some(({ stdout }) => stdout.includes('- OWNER(')), 'no run printed a rule');
   assert.ok(result.some(({ stderr }) => stderr.includes('not a publishable rule')), 'no run refused a line');
-  assert.ok(result.some(({ stderr }) => stderr.includes('fences cannot be placed')), 'no run left an unplaced line out');
+  assert.ok(result.some(({ stderr }) => stderr.includes('PUBLIC lines left out')), 'no run left an unplaced line out');
 });
 
 test('Given random files, When the printed rule lines are parsed as bases, Then each one is a single owner basis', () => {
