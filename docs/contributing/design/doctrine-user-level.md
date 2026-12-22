@@ -89,6 +89,24 @@ PUBLIC: types over runtime checks                 ──▶ - OWNER(types over r
 The mark is the owner's consent, given once per rule and in the owner's words. Everything else is private
 by default: a mistyped mark is a private line, not a leak.
 
+**Fences craft cannot place.** The scanner reads lines, not markdown. It is exact only while every fence
+starts at column 0. Four things need a full markdown parser: an indented fence, a fence behind a list or
+quote marker, a fence below a line that may open an HTML block, and a lone carriage return. One misread
+fence flips every later one, and a mark the owner sees inside a fenced example would be published. So from
+the first such line on, no marked line is published, and one note gives that line and the count of marked
+lines left out. A leading byte-order mark is dropped before the scan.
+
+| File | A markdown reader | craft |
+|---|---|---|
+| a fence at column 0, then a marked line | outside the fence | published |
+| `- ` and a fence on one line, then a fenced marked line | inside a fence | left out, with a note |
+| an HTML comment that holds a fence line, then a fenced marked line | inside a fence | left out, with a note |
+| a marked line above any of these | outside | published |
+
+The rule was checked once, by hand, against `pandoc -f commonmark` on 5 000 random files: the scanner
+before this rule published a fenced mark in 6 of 600 files, the rule in none. No committed test runs a
+markdown parser (R-484 refused the dependency); a property on files built block by block pins the rule.
+
 **The publishable form.** At most 80 characters. Words of letters and digits, one blank between two
 words. Inside a word, an apostrophe or a hyphen, only before a letter. Nothing else.
 
@@ -114,8 +132,8 @@ what covers it: the owner wrote that line to be published.
 
 - New `engine/src/public-phrase.js`, pure: `isPublicPhrase(text) → boolean`, `MAX_PUBLIC_PHRASE_LENGTH`.
   Imported by the parser below and by `engine/src/precedents.js`, so the bin and the lint share one verdict.
-- New `engine/src/user-doctrine.js`, pure: `parsePublicRules(content) → { rules: string[], refused: number[] }`,
-  where `refused` holds 1-based line numbers, never text.
+- New `engine/src/user-doctrine.js`, pure: `parsePublicRules(content) → { rules: string[], refused: number[], unplaced: { from, count } | null }`,
+  where `refused` and `unplaced.from` hold 1-based line numbers, never text.
 - The fence scanner exists as the private `unfencedLines(content) → string[]` in
   `engine/src/hygiene-lint-core.js`, with `openedFence`, `closesFence`, `indentWidth` and their constants.
   Move them to a new `engine/src/unfenced-lines.js` as
@@ -164,6 +182,7 @@ Each line is the citation itself. The author copies it, so neither the agent fil
 | the read fails | 0 bytes | the same, with the error code: `(EACCES)` | 0 |
 | no `PUBLIC:` line | 0 bytes | `the user doctrine holds no PUBLIC line` | 0 |
 | a marked line outside the form | the other lines | `line <n>: not a publishable rule; left out` | 0 |
+| marked lines below a fence craft cannot place | the rules above it | `line <n>: fences cannot be placed from here; PUBLIC lines left out: <k>` | 0 |
 | more than 20 rules | the first 20, in file order | `<n> rules over the cap of 20; left out` | 0 |
 | any argument | 0 bytes | usage | 2 |
 
@@ -420,7 +439,8 @@ Unit and bin:
 
 - `public-phrase`: the matrix above, 80 and 81 characters, linear time on the long inputs.
 - `user-doctrine`: a marked line; an indented, lower-case or fenced mark is not public; an unclosed fence hides
-  what follows; CRLF; refused line numbers.
+  what follows; CRLF; refused line numbers; each line that makes fences unplaceable; the files a markdown
+  reader shows with the mark inside a fence.
 - `owner-hint-main`: one case per row of the state table; 20 and 21 rules.
 - `owner-hint.bin`: variable unset gives 0 bytes on both streams; a set variable prints the hint; an unreadable
   path appears on neither stream.

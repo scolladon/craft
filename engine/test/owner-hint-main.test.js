@@ -70,6 +70,17 @@ test('Given a read that throws, When main runs, Then the note holds the error co
   assert.deepEqual(result, { status: 0, stdout: '', stderr: `${NOTE}CRAFT_USER_DOCTRINE names no readable file (EACCES); ignored\n` });
 });
 
+test('Given a read that throws an error with no code, When main runs, Then the note holds no part of its message', () => {
+  const sut = run;
+  const readFile = (path) => {
+    throw new Error(`cannot open '${path}'`);
+  };
+
+  const result = sut([], { env: named(PATH), isFile: () => true, readFile });
+
+  assert.deepEqual(result, { status: 0, stdout: '', stderr: `${NOTE}CRAFT_USER_DOCTRINE names no readable file; ignored\n` });
+});
+
 const HEADER = 'Owner principles (rank options with these):';
 const NO_PUBLIC_LINE = `${NOTE}the user doctrine holds no PUBLIC line\n`;
 const REFUSED_PHRASE = 'see the file, please';
@@ -78,6 +89,8 @@ const marked = (rule) => `PUBLIC: ${rule}`;
 const numberedRules = (count) => Array.from({ length: count }, (_, i) => `invented rule ${i + 1}`);
 const printed = (rules) => [HEADER, ...rules.map((rule) => `- OWNER(${rule})`)].map((line) => `${line}\n`).join('');
 const refusedNote = (line) => `${NOTE}line ${line}: not a publishable rule; left out\n`;
+const unplacedNote = (line, count) => `${NOTE}line ${line}: fences cannot be placed from here; PUBLIC lines left out: ${count}\n`;
+const ACCENTED_RULE = '\u00e9tat partag\u00e9';
 
 const readLines = (lines) =>
   run([], { env: named(PATH), isFile: () => true, readFile: () => `${lines.join('\n')}\n` });
@@ -116,6 +129,22 @@ test('Given refused lines alone, When main runs, Then it prints the notes only',
   const result = sut([marked(REFUSED_PHRASE)]);
 
   assert.deepEqual(result, { status: 0, stdout: '', stderr: refusedNote(1) });
+});
+
+test('Given marked lines below a fence that cannot be placed, When main runs, Then it prints the rules above it and notes the line and the count', () => {
+  const sut = readLines;
+
+  const result = sut([marked('small functions'), '- ```', '  ```', '```', marked('early returns'), '```', marked('no dead code')]);
+
+  assert.deepEqual(result, { status: 0, stdout: printed(['small functions']), stderr: unplacedNote(2, 2) });
+});
+
+test('Given only marked lines below a fence that cannot be placed, When main runs, Then one note names them and no rule is printed', () => {
+  const sut = readLines;
+
+  const result = sut(['  ```', marked('small functions')]);
+
+  assert.deepEqual(result, { status: 0, stdout: '', stderr: unplacedNote(1, 1) });
 });
 
 test('Given 20 rules, When main runs, Then it prints them all with no note', () => {
@@ -157,14 +186,22 @@ function temporaryDir() {
   return dir;
 }
 
-test('Given a real file and only the environment injected, When main runs, Then it prints the hint', () => {
+test('Given 21 rules, a refused line and an unplaced one, When main runs, Then the notes follow the file and the cap note comes last', () => {
+  const sut = readLines;
+
+  const result = sut([...numberedRules(21).map(marked), marked(REFUSED_PHRASE), '- ```', marked('small functions')]);
+
+  assert.equal(result.stderr, `${refusedNote(22)}${unplacedNote(23, 1)}${NOTE}1 rules over the cap of 20; left out\n`);
+});
+
+test('Given a real file with an accented rule and only the environment injected, When main runs, Then it prints the hint', () => {
   const sut = run;
   const file = join(temporaryDir(), 'doctrine.md');
-  writeFileSync(file, `${marked('small functions')}\n`);
+  writeFileSync(file, `${marked(ACCENTED_RULE)}\n`);
 
   const result = sut([], { env: named(file) });
 
-  assert.deepEqual(result, { status: 0, stdout: printed(['small functions']), stderr: '' });
+  assert.deepEqual(result, { status: 0, stdout: printed([ACCENTED_RULE]), stderr: '' });
 });
 
 test('Given a directory and only the environment injected, When main runs, Then it notes no readable file', () => {
@@ -190,6 +227,8 @@ const CHUNKS = [
   (secret) => [marked(`${secret()}.`)],
   (secret) => [marked(`see ${secret()}/notes`)],
   (secret) => ['```', marked(secret()), secret(), '```'],
+  // a markdown reader shows this mark inside a fenced block, below a list item's own fence
+  (secret) => ['- ```', '  ```', '```', marked(secret()), '```'],
   (secret) => [`  ${marked(secret())}`],
   (secret) => [`a private line about ${secret()}`],
 ];
@@ -232,6 +271,7 @@ test('Given random files and outcomes, When main runs, Then no private, refused 
   assert.deepEqual(leaks, []);
   assert.ok(result.some(({ stdout }) => stdout.includes('- OWNER(')), 'no run printed a rule');
   assert.ok(result.some(({ stderr }) => stderr.includes('not a publishable rule')), 'no run refused a line');
+  assert.ok(result.some(({ stderr }) => stderr.includes('fences cannot be placed')), 'no run left an unplaced line out');
 });
 
 test('Given random files, When the printed rule lines are parsed as bases, Then each one is a single owner basis', () => {

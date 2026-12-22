@@ -33,7 +33,8 @@ function loadDoctrine(path, { isFile, readFile }) {
     return { content: readFile(path) };
   } catch (error) {
     // the message holds the private path, so the code alone is reported
-    return { note: `${NO_FILE} (${error.code}); ignored` };
+    const code = error.code === undefined ? '' : ` (${error.code})`;
+    return { note: `${NO_FILE}${code}; ignored` };
   }
 }
 
@@ -44,11 +45,20 @@ function formatRules(rules) {
   return [HEADER, ...rules.map((rule) => `- OWNER(${rule})`)].map((line) => `${line}\n`).join('');
 }
 
-function ruleNotes({ rules, refused }) {
-  if (rules.length === 0 && refused.length === 0) return [NO_PUBLIC_LINE];
+function unplacedNotes(unplaced) {
+  if (unplaced === null) return [];
+  return [`line ${unplaced.from}: fences cannot be placed from here; PUBLIC lines left out: ${unplaced.count}`];
+}
+
+function ruleNotes({ rules, refused, unplaced }) {
+  if (rules.length === 0 && refused.length === 0 && unplaced === null) return [NO_PUBLIC_LINE];
   const excess = rules.length - MAX_RULES;
   const overCap = excess > 0 ? [`${excess} rules over the cap of ${MAX_RULES}; left out`] : [];
-  return [...refused.map((line) => `line ${line}: not a publishable rule; left out`), ...overCap];
+  return [
+    ...refused.map((line) => `line ${line}: not a publishable rule; left out`),
+    ...unplacedNotes(unplaced),
+    ...overCap,
+  ];
 }
 
 function printHint(content, io) {

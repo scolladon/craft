@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unfencedLines } from '../src/unfenced-lines.js';
+import { fenceRoles, unfencedLines } from '../src/unfenced-lines.js';
 
 const texts = (content) => unfencedLines(content).map(({ text }) => text);
 
@@ -156,4 +156,71 @@ test('Given a tilde opener whose info string holds a backtick, When scanned, The
 
   // Assert
   assert.deepEqual(result, []);
+});
+
+for (const run of ['``', '~~']) {
+  test(`Given a ${run} run, When scanned, Then it opens nothing`, () => {
+    // Act
+    const result = texts(`${run}\nafter`);
+
+    // Assert
+    assert.deepEqual(result, [run, 'after']);
+  });
+}
+
+test('Given a closer followed by a tab, When scanned, Then the fence closes', () => {
+  // Act
+  const result = texts('```\nbody\n```\t\nafter');
+
+  // Assert
+  assert.deepEqual(result, ['after']);
+});
+
+test('Given a lone carriage return, When scanned, Then it does not split the line', () => {
+  // Act
+  const result = unfencedLines('first\rsecond\nthird');
+
+  // Assert
+  assert.deepEqual(result, [
+    { text: 'first\rsecond', line: 1 },
+    { text: 'third', line: 2 },
+  ]);
+});
+
+const SEPARATORS = [
+  ['a line separator', '\u2028'],
+  ['a paragraph separator', '\u2029'],
+  ['a carriage return', '\r'],
+];
+
+for (const [name, separator] of SEPARATORS) {
+  test(`Given a tilde opener whose info string holds ${name}, When scanned, Then it opens a fence`, () => {
+    // Act
+    const result = texts(`~~~ a${separator}b\nbody`);
+
+    // Assert
+    assert.deepEqual(result, []);
+  });
+}
+
+test('Given a fenced block between two lines, When the roles are read, Then the opener and the block are told from the lines outside', () => {
+  // Act
+  const result = fenceRoles('before\n```js\nbody\n```\nafter');
+
+  // Assert
+  assert.deepEqual(result, [
+    { text: 'before', line: 1, role: 'outside' },
+    { text: '```js', line: 2, role: 'opener' },
+    { text: 'body', line: 3, role: 'inside' },
+    { text: '```', line: 4, role: 'inside' },
+    { text: 'after', line: 5, role: 'outside' },
+  ]);
+});
+
+test('Given an unclosed fence, When the roles are read, Then every line below the opener is inside', () => {
+  // Act
+  const result = fenceRoles('~~~\nbody\nmore').map(({ role }) => role);
+
+  // Assert
+  assert.deepEqual(result, ['opener', 'inside', 'inside']);
 });

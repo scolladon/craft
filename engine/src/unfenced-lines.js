@@ -1,15 +1,16 @@
 /**
- * `unfenced-lines` — the lines of a markdown text that sit outside fenced code
- * blocks, each with its number in the whole text.
+ * `unfenced-lines` — the lines of a markdown text, each with its number in the
+ * whole text and its place relative to fenced code blocks.
  */
 
 /**
  * A fenced code block opens on 3+ backticks (no backtick in the info string) or
  * 3+ tildes, at any indentation; the run is captured to match its closer. A
  * closer may sit up to three columns in, as in CommonMark, or as deep as its
- * opener so a list item's fence closes at the item's own indent.
+ * opener so a list item's fence closes at the item's own indent. The `s` flag
+ * lets a tilde fence's info string hold any character, a line separator included.
  */
-const FENCE_OPENER = /^([ \t]*)(?:(`{3,})[^`]*|(~{3,}).*)$/;
+const FENCE_OPENER = /^([ \t]*)(?:(`{3,})[^`]*|(~{3,}).*)$/s;
 const FENCE_CLOSER = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/;
 const MAX_CLOSER_MARGIN_INDENT = 3;
 const TAB_WIDTH = 4;
@@ -50,21 +51,50 @@ function closesFence(line, fence) {
 }
 
 /**
- * The lines of `content` outside fenced code blocks. An unclosed fence runs to
- * the end of the content.
+ * @param {{ indent: number, run: string }|undefined} fence the fence open before `line`
+ * @param {string} line
+ * @returns {{ indent: number, run: string }|undefined} the fence open after `line`
+ */
+function fenceAfter(fence, line) {
+  if (fence === undefined) return openedFence(line);
+  return closesFence(line, fence) ? undefined : fence;
+}
+
+/**
+ * @param {object|undefined} before the fence open before the line
+ * @param {object|undefined} after the fence open after it
+ * @returns {'outside'|'opener'|'inside'} a closer counts as inside its block
+ */
+function roleOf(before, after) {
+  if (before !== undefined) return 'inside';
+  return after === undefined ? 'outside' : 'opener';
+}
+
+/**
+ * Every line of `content` with its place: outside any fenced code block, the
+ * opener of one, or inside one. An unclosed fence runs to the end of the content.
+ * @param {string} content
+ * @returns {{ text: string, line: number, role: 'outside'|'opener'|'inside' }[]}
+ *   `line` is 1-based in the whole content
+ */
+export function fenceRoles(content) {
+  const rows = [];
+  let fence; // the open fence; undefined outside a fence
+  for (const [index, text] of content.split(LINE_BREAK).entries()) {
+    const before = fence;
+    fence = fenceAfter(before, text);
+    rows.push({ text, line: index + 1, role: roleOf(before, fence) });
+  }
+  return rows;
+}
+
+/**
+ * The lines of `content` outside fenced code blocks.
  * @param {string} content
  * @returns {{ text: string, line: number }[]} `line` is 1-based in the whole content
  */
 export function unfencedLines(content) {
-  const lines = [];
-  let fence; // the open fence; undefined outside a fence
-  for (const [index, text] of content.split(LINE_BREAK).entries()) {
-    if (fence !== undefined) {
-      fence = closesFence(text, fence) ? undefined : fence;
-      continue;
-    }
-    fence = openedFence(text);
-    if (fence === undefined) lines.push({ text, line: index + 1 });
-  }
-  return lines;
+  return fenceRoles(content)
+    .filter(({ role }) => role === 'outside')
+    .map(({ text, line }) => ({ text, line }));
 }
