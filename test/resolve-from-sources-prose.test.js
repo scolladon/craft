@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { normaliseWhitespace } = require('./helpers/region-slice.js');
+const { TO_END, sliceRegion, sliceProse, normaliseWhitespace } = require('./helpers/region-slice.js');
 
 const ROOT = path.join(__dirname, '..');
 const PRODUCER_CONTRACT = 'contracts/producer.md';
@@ -12,6 +12,11 @@ const TEMPLATES = ['templates/design.md', 'templates/requirements.md'];
 const AUTHOR_AGENTS = ['agents/designer.md', 'agents/requirements-writer.md'];
 const VERDICT_FORMS = ['Basis: <basis>', 'ASK(<a|b|c>): <reason>'];
 const PRODUCER_LINE_COUNT = 5;
+const RUN_SKILL = 'skills/run/SKILL.md';
+const AUTHOR_SKILLS = [
+  { file: 'skills/design/SKILL.md', descriptorId: 'design', hintsItem: 5 },
+  { file: 'skills/requirements/SKILL.md', descriptorId: 'requirements', hintsItem: 3 },
+];
 
 function readRaw(file) {
   return fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -65,4 +70,87 @@ for (const file of AUTHOR_AGENTS) {
 test('Given the designer, When read, Then its sources include the precedent index and the owner principles', () => {
   assertContains('agents/designer.md', 'the rulings hint with its precedent index');
   assertContains('agents/designer.md', 'the owner principles you were given');
+});
+
+function runSkillRegion(start, end) {
+  return sliceProse(readRaw(RUN_SKILL), start, end);
+}
+
+function assembleStep() {
+  return runSkillRegion(/^4\. \*\*Assemble the injected block\*\*/, /^5\. \*\*Execute\*\*/);
+}
+
+test('Given the run skill assembly step, When read, Then a phase with no role is assembled inline and loaded into the session', () => {
+  const sut = assembleStep();
+
+  assert.ok(sut.includes(
+    'A phase with no `role` is assembled with `--inline` too, and its block is loaded into the session, whatever `phase.execution` says.',
+  ));
+});
+
+test('Given the run skill assembly step, When read, Then the owner hint is bounded and never committed', () => {
+  const sut = assembleStep();
+
+  assert.ok(sut.includes('**Owner hint (advisory).** For the `requirements` and `design` phases only'));
+  assert.ok(sut.includes('at most 20'));
+  assert.ok(sut.includes('never committed'));
+});
+
+test('Given the run skill assembly step, When read, Then the rulings hint also reaches the requirements phase', () => {
+  const sut = assembleStep();
+
+  assert.ok(sut.includes('**Rulings hint (advisory).** For the `requirements`, `design`, `decisions` and `planning` phases only'));
+});
+
+test('Given the run skill spawn invariant, When read, Then the injected block carries the owner hint', () => {
+  const sut = runSkillRegion(/^- \*\*Agent spawns\*\*/, /^ +2\. \*\*Working directory\*\*/);
+
+  assert.ok(sut.includes('**plus the owner hint**'));
+});
+
+test('Given the decisions auto-skip row, When read, Then a pending doctrine note keeps the phase', () => {
+  const sut = runSkillRegion(/^ +\| `decisions` \|/, /^ +\| `review` \|/);
+
+  assert.ok(sut.includes('and `doctrine-lint` prints no note'));
+});
+
+function preambleOf(file) {
+  return sliceProse(readRaw(file), /^## Preamble/, /^## Procedure/);
+}
+
+function procedureStep(file, start, end) {
+  const procedure = sliceRegion(readRaw(file), /^## Procedure/, TO_END);
+  return sliceProse(procedure, start, end);
+}
+
+for (const { file, descriptorId, hintsItem } of AUTHOR_SKILLS) {
+  test(`Given the preamble of ${file}, When read, Then it surfaces the owner sources and assembles its own contract block`, () => {
+    const sut = preambleOf(file);
+
+    assert.ok(sut.includes('Owner sources surface'));
+    assert.ok(sut.includes('Contract block'));
+    assert.ok(sut.includes('contract-assemble.js'));
+    assert.ok(sut.includes(`--descriptor-id ${descriptorId}`));
+    assert.ok(sut.includes('a non-zero exit stops the phase'));
+  });
+
+  test(`Given the spawn step of ${file}, When read, Then the author receives the doctrine path and both hints`, () => {
+    const sut = procedureStep(file, /^1\. Spawn/, /^2\. When/);
+
+    assert.ok(sut.includes('the resolved doctrine path'));
+    assert.ok(sut.includes(`the two hints of Preamble ${hintsItem}`));
+  });
+
+  test(`Given the return step of ${file}, When read, Then each candidate row is checked for its verdict`, () => {
+    const sut = procedureStep(file, /^2\. When/, /^3\. /);
+
+    assert.ok(sut.includes('`Basis:`'));
+    assert.ok(sut.includes('`ASK(`'));
+  });
+}
+
+test('Given the design skill carry-forward step, When read, Then the candidates are proposals that nothing asks about', () => {
+  const sut = procedureStep('skills/design/SKILL.md', /^3\. /, /^4\. /);
+
+  assert.ok(sut.includes('nothing is asked in this phase'));
 });
