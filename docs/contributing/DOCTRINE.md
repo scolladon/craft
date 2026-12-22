@@ -120,5 +120,5 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 ## D-20 — A new default waits for one real run on its path
 - **Trigger:** A new behaviour is ready, but no real run has exercised its path end to end.
 - **Rule:** Ship it opt-in, and flip the default after one real run passes.
-- **Evidence:** R-767
+- **Evidence:** R-775
 - **Counter-cases:** none
