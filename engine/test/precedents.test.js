@@ -6,6 +6,7 @@ import {
   duePromotions, missingCounterCases, parseBasis, precedentFindings, precedentIndex, unqualifiedEntries,
 } from '../src/precedents.js';
 import { parseRegister } from '../src/rulings.js';
+import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 
 const parse = (...lines) => parseRegister('# Rulings\n\n' + lines.join('\n') + '\n').rulings;
 
@@ -737,16 +738,6 @@ const SUPERSEDED_SHARE = 0.35;
 const VETOED_SHARE = 0.1;
 const RANDOM_DECIDERS = [OWNER, 'Ruled: against the recommendation.', 'Ruled: no recommendation.', 'Adopted: PRINCIPLE(YAGNI).', 'Adopted: PRINCIPLE(YAGNI).'];
 const RANDOM_TRADE_OFFS = ['a-key -> x-pick', 'a-key -> x-pick', 'a-key -> y-pick', 'a-key -> y-pick', 'b-key -> z-pick'];
-
-function seeded(seed) {
-  let state = seed;
-  return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return state / 2147483648;
-  };
-}
-
-const oneOf = (items, random) => items[Math.floor(random() * items.length)];
 
 function randomStatus(id, last, random) {
   const roll = random();
