@@ -7,6 +7,15 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Added
+- Rulings record their trade-off (`Trade-off: <key> -> <pick>.`) and how they were settled (`Ruled:` or `Adopted:`). `rulings-hint` lists them by trade-off, and `doctrine-lint` notes the doctrine entries that are due. A register without these segments lints as before.
+- The `escalation` contract bundle, usable in `extends.phases`.
+
+### Changed
+- The design and requirements authors settle each choice from your rulings, doctrine, instructions and code, and state the basis. The decisions phase asks only on a conflict, an irreversible or outward-facing choice, or two of your values that collide; a choice nothing covers is no longer asked.
+- Doctrine entries are written with no dialog; you veto one in the PR diff, as the PR body's Veto line says. `DOCTRINE-HARVEST` is gone from the run record.
+- `doctrine-lint` refuses an entry with no ruling the owner made behind it.
+
 ## [3.0.1] - 2026-12-22
 
 ### Fixed

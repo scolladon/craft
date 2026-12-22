@@ -44,8 +44,10 @@ craft externalizes the delivery loop so it survives the transcript:
   Kill the session mid-run; the next agent resumes from the last committed artifact.
 - **Never commit on red.** The engine runs your repo's gate at every cadence boundary.
   Non-negotiable.
-- **Decisions are yours, captured as rulings.** The design phase surfaces decision
-  candidates; you ratify them; the *why* outlives the run.
+- **Decisions are yours, captured as rulings.** craft settles a design choice from your rulings,
+  doctrine, instructions and code. It asks you when its pick conflicts with a ruling or a doctrine
+  entry, when the choice is irreversible or outward-facing, or when two values you hold collide.
+  Every pick is recorded, and you can veto it in the PR.
 - **Review and validation are real phases**, not vibes — configurable dimensions,
   convergence rounds, and triage, each gating the PR.
 - **Big work stays bounded** — git-worktree isolation, a parted TDD plan where each
@@ -110,7 +112,7 @@ try `/craft:review` on a branch, or `/craft:run` on a brief.
 
 workspace       → feature branch + isolated git worktree, deps installed
 design          → designer agent writes the design doc, self-reviews to convergence
-decisions   🧑  → you rule on the real forks; the rest are adopted from your rulings and doctrine and listed in the PR
+decisions   🧑  → you rule on conflicts, irreversible choices and colliding values; the rest are adopted with their basis and listed in the PR
 planning        → TDD plan split into parts, each with its own pre-chewed context block
 implementation  → one implementer agent per part; RED → GREEN → REFACTOR; one commit per part
 review          → parallel reviewers, one dimension each; fixes applied until convergence
