@@ -188,6 +188,59 @@ test('Given a value holding C0 and DEL characters, when labelled, then each is h
   assert.equal(result, 'a\\x1bb\\x7fc\\x00');
 });
 
+const ESCAPED_BEYOND_ASCII = [
+  ['the first C1 control (U+0080)', 'a\u0080b', 'a\\x80b'],
+  ['the one-character CSI (U+009B)', 'a\u009bb', 'a\\x9bb'],
+  ['the last C1 control (U+009F)', 'a\u009fb', 'a\\x9fb'],
+  ['a soft hyphen (U+00AD)', 'a\u00adb', 'a\\xadb'],
+  ['an Arabic letter mark (U+061C)', 'a\u061cb', 'a\\u{61c}b'],
+  ['a zero-width joiner (U+200D)', 'a\u200db', 'a\\u{200d}b'],
+  ['a right-to-left mark (U+200F)', 'a\u200fb', 'a\\u{200f}b'],
+  ['a line separator (U+2028)', 'a\u2028b', 'a\\u{2028}b'],
+  ['a paragraph separator (U+2029)', 'a\u2029b', 'a\\u{2029}b'],
+  ['a right-to-left override (U+202E)', 'a\u202eb', 'a\\u{202e}b'],
+  ['a pop directional isolate (U+2069)', 'a\u2069b', 'a\\u{2069}b'],
+  ['a language tag (U+E0001)', 'a\u{e0001}b', 'a\\u{e0001}b'],
+];
+
+for (const [label, input, expected] of ESCAPED_BEYOND_ASCII) {
+  test(`Given a value holding ${label}, when labelled, then that character is escaped`, () => {
+    const sut = safeLabel;
+
+    const result = sut(input);
+
+    assert.equal(result, expected);
+  });
+}
+
+const PRINTED_AS_IS = [
+  ['a tilde (U+007E)', 'a~b'],
+  ['a no-break space (U+00A0)', 'a\u00a0b'],
+  ['a not sign (U+00AC)', 'a\u00acb'],
+  ['a registered sign (U+00AE)', 'a\u00aeb'],
+  ['a hair space (U+200A)', 'a\u200ab'],
+  ['a narrow no-break space (U+202F)', 'a\u202fb'],
+  ['an emoji (U+1F600)', 'a\u{1f600}b'],
+];
+
+for (const [label, input] of PRINTED_AS_IS) {
+  test(`Given a value holding ${label}, when labelled, then it is returned unchanged`, () => {
+    const sut = safeLabel;
+
+    const result = sut(input);
+
+    assert.equal(result, input);
+  });
+}
+
+test('Given a value holding two unsafe characters, when labelled, then both are escaped', () => {
+  const sut = safeLabel;
+
+  const result = sut('\u009b31m\u202e');
+
+  assert.equal(result, '\\x9b31m\\u{202e}');
+});
+
 test('Given a non-string value, when labelled, then it is stringified', () => {
   const sut = safeLabel;
 

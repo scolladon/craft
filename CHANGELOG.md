@@ -17,6 +17,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - `doctrine-lint` refuses an entry with no ruling the owner made behind it. It also reports what `rulings-lint` finds in the register, and computes no note from a register that lint refuses.
 - `rulings-lint` refuses an adopted line that supersedes a keyed line without keeping its key and pick: only a `Ruled:` line overturns a ruling. A promotion to doctrine always follows your latest ruling on the key, even after a line superseded it. It also refuses a `PATTERN(<path>)` basis whose path is not repo-relative.
 
+### Fixed
+- The four register commands (`rulings-hint`, `rulings-lint`, `doctrine-lint`, `rulings-migrate`) escape C1 controls, format characters such as bidi overrides and zero-width characters, and line separators in what they print, as `\xNN` or `\u{…}`. They escaped only C0 controls and DEL, so a ruling line could carry a terminal sequence into the output.
+
 ## [3.0.1] - 2026-12-22
 
 ### Fixed

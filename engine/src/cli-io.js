@@ -11,7 +11,9 @@ import { join, dirname } from 'node:path';
 export const EXIT_OK = 0;
 export const EXIT_ERR = 1;
 
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
+// Control characters drive a terminal, format characters reorder or hide what is read, and the two separators break a line.
+const UNSAFE_CHARS = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+const BYTE_HEX_DIGITS = 2;
 const SUPPORTED_NODE_RANGE = '^22.18.0 || >=24.2.0';
 
 /**
@@ -87,12 +89,17 @@ export function isEntryPoint(meta) {
   return meta.main;
 }
 
+function escapeChar(char) {
+  const hex = char.codePointAt(0).toString(16);
+  return hex.length <= BYTE_HEX_DIGITS ? `\\x${hex.padStart(BYTE_HEX_DIGITS, '0')}` : `\\u{${hex}}`;
+}
+
 /**
- * Render a value for terminal output with every control character hex-escaped, so
- * untrusted text cannot inject escape sequences.
+ * Render a value for terminal output with every control, format and line-separator
+ * character escaped, so untrusted text cannot inject escape sequences or reorder what is read.
  * @param {unknown} value
  * @returns {string}
  */
 export function safeLabel(value) {
-  return String(value).replace(CONTROL_CHARS, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
+  return String(value).replace(UNSAFE_CHARS, (char) => escapeChar(char));
 }
