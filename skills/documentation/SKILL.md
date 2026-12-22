@@ -70,8 +70,13 @@ Runs in parallel with the validation phase's background run.
    pinned behaviours, test plan, the run record. The Decisions line splits ratified from
    adopted rulings, read from the register lines this run appended
    (`git diff <base>...HEAD -- <rulings-file>`): a line with an `Adopted: <basis>.` segment is adopted,
-   listed `R-NNN (<basis>)` where `<basis>` is the segment's basis (`R-NNN`, `DOCTRINE(D-<n>)` or
-   `no trade-off`); the others are ratified. The trailer carries R-ids, not ADR numbers. No run-record token is read for it.
+   listed `R-NNN <key> -> <pick> (<basis>)`, or `R-NNN (<basis>)` when it has no `Trade-off:` segment;
+   a line with a `Ruled: <how>.` segment is ratified, listed `R-NNN <key> -> <pick> (<how>)`; a line
+   with neither is ratified, listed by its id.
+   The Doctrine line comes from the same diff over the doctrine file: each entry added, given a
+   counter-case or withdrawn, with the ruling behind it, else `none`. Keep the Veto line as it stands
+   when a ruling was adopted or an entry was written, else drop it.
+   The trailer carries R-ids, not ADR numbers. No run-record token is read for it.
    The trailer's `- **Discovered impacts:**` line reads `<n> deferred, triage pending`,
    counted from this run's `DEFERRED(` lines, or `none`; the `impact-triage` phase
    rewrites it with the verdicts.

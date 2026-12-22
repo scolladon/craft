@@ -25,6 +25,10 @@ description: Craft phase 11 - monitor CI to green, merge on user confirmation, c
    Then invoke the VCS port `integrate(prUrl)` (see `docs/contributing/specs/vcs.md`); the adapter
    owns the host CLI. `--squash` / `--delete-branch` / `merge-flags` semantics live in
    the adapter binding. Always delete-branch: no merged branch lingers on the remote.
+
+   A ruling the user overturns while reviewing goes through `craft:decisions` step 5 before the
+   merge; after the merge, a standalone `craft:decisions` does it. A PR comment is not read: the
+   user tells the session.
 3. **Consult `teardown`, then tear the worktree down.** Consult the `teardown` action
    separately before worktree teardown (per-verb granularity, R-126; see
    `docs/contributing/specs/policy.md`), append its `POLICY(...)` line, and:
