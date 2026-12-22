@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-22
+
 ### Fixed
 - A manifest that still holds `paths.adr` is refused with a message that names `paths.rulings`, instead of being accepted and ignored.
 
@@ -116,7 +118,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/scolladon/craft/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/scolladon/craft/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/scolladon/craft/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/scolladon/craft/compare/v1.1.0...v2.0.0
