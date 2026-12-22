@@ -59,6 +59,21 @@ Reversed by the owner's brief, recorded with the R-734 mechanics and not asked a
 The candidates of this design are settled by R-781 to R-797. One was ruled against the first version:
 the escalation test has one home, which the engine injects (R-794). D-11 and R-251 back it.
 
+### Why standing rules, not one missing fact
+
+One stated fact would not do it. Take "the owner picks the recommended option 81 % of the time".
+The decisions skill escalated any trade-off that no entry covers, and the shared producer line told
+the author never to decide a row. Both are rules, so a fact beside them changes nothing: the phase
+still asks. The change therefore replaces those two rules, and adds as few as it can:
+
+| Rule | Why a fact does not suffice |
+|---|---|
+| The escalation test, one contract line | The measured rate says the phase asks too often. It does not say which choice to ask |
+| The author ranks each row from the sources and states the basis | The owner hint carries the facts, the owner's principles. Without the rule the old line still forbids deciding |
+| The two register segments | A fact cannot make a past choice retrievable by its trade-off. A recorded form can, and the lint checks it |
+
+The promotion rule is not prose: it lives in `doctrine-lint`, which prints a note the phase handles.
+
 ## Requirements
 
 1. The designer and the requirements-writer resolve each row from the sources and state the basis.
