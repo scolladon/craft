@@ -1,12 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { main as doctrineLint } from '../src/doctrine-lint-main.js';
 import { parseDoctrine } from '../src/doctrine.js';
 import {
   duePromotions, missingCounterCases, parseBasis, precedentFindings, precedentIndex, unqualifiedEntries,
 } from '../src/precedents.js';
 import { MAX_PUBLIC_PHRASE_LENGTH } from '../src/public-phrase.js';
 import { formatRulingLine, parseRegister } from '../src/rulings.js';
+import { makeCaptureIo } from '../test-helpers/capture-io.js';
 import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 
 const parse = (...lines) => parseRegister('# Rulings\n\n' + lines.join('\n') + '\n').rulings;
@@ -881,5 +883,100 @@ describe('parseBasis, on random lists of the older bases', () => {
 
     assert.equal(result.length, RANDOM_SAMPLES);
     assert.deepEqual(result, lists.map((list) => list.map(({ expected }) => expected)));
+  });
+});
+
+const REWRITTEN_SHARE = 0.6;
+const WITHDRAWN_SHARE = 0.5;
+const CITED_ENTRY_IDS = ['D-1', 'D-2', 'D-3'];
+const WRITTEN_ENTRY_IDS = ['D-1', 'D-2'];
+const MAX_EVIDENCE = 3;
+const MAX_COUNTER_CASES = 2;
+const EXIT_WITH_FINDINGS = 2;
+
+const rewriteBasis = (line, random) => (random() < REWRITTEN_SHARE
+  ? line.replace('PRINCIPLE(YAGNI)', `DOCTRINE(${oneOf(CITED_ENTRY_IDS, random)})`)
+  : line);
+
+const drawnIds = (rulings, length, random) =>
+  [...new Set(Array.from({ length }, () => `R-${oneOf(rulings, random).id}`))];
+
+function randomEntry(id, rulings, random) {
+  const evidence = drawnIds(rulings, 1 + upTo(MAX_EVIDENCE - 1, random), random);
+  const counters = drawnIds(rulings, upTo(MAX_COUNTER_CASES, random), random).map((ref) => `${ref} — why`);
+  return {
+    id,
+    evidence: evidence.join(', '),
+    counters: counters.join('; ') || 'none',
+    withdrawn: random() < WITHDRAWN_SHARE,
+  };
+}
+
+const entryText = ({ id, evidence, counters }, rule) => [
+  `## ${id} — Fixture`,
+  '- **Trigger:** a trigger',
+  `- **Rule:** ${rule}`,
+  `- **Evidence:** ${evidence}`,
+  `- **Counter-cases:** ${counters}`,
+].join('\n');
+
+const doctrineText = (entries, ruleOf) => entries.map((entry) => entryText(entry, ruleOf(entry))).join('\n\n');
+
+const standingRule = () => 'a rule';
+const maybeWithdrawnRule = ({ withdrawn }) => (withdrawn ? 'withdrawn — a reason' : 'a rule');
+
+function findingLines(doctrine, register) {
+  const io = makeCaptureIo();
+  const deps = {
+    cwd: () => '/work',
+    isFile: () => true,
+    readFile: (path) => (path.endsWith('doctrine.md') ? doctrine : register),
+  };
+  const code = doctrineLint(['doctrine.md', 'register.md'], io, deps);
+  return code === EXIT_WITH_FINDINGS ? io.stdout.writes : [];
+}
+
+function lintOf(rulings, doctrine) {
+  const register = `# Rulings\n\n${rulings.map(({ raw }) => raw).join('\n')}\n`;
+  const { entries } = parseDoctrine(doctrine);
+  return {
+    findings: findingLines(doctrine, register),
+    due: duePromotions(rulings, entries),
+    counters: missingCounterCases(rulings, entries).map((note) => JSON.stringify(note)),
+  };
+}
+
+function withdrawalRuns() {
+  const random = seeded(SEED);
+  return randomRegisters().map((drawn) => {
+    const rulings = parse(...drawn.map(({ raw }) => rewriteBasis(raw, random)));
+    const entries = WRITTEN_ENTRY_IDS.map((id) => randomEntry(id, rulings, random));
+    return {
+      before: lintOf(rulings, doctrineText(entries, standingRule)),
+      after: lintOf(rulings, doctrineText(entries, maybeWithdrawnRule)),
+    };
+  });
+}
+
+const added = (before, after) => after.filter((item) => !before.includes(item));
+const countOf = (runs, holds) => runs.filter(holds).length;
+
+describe('withdrawal, on random registers and doctrines', () => {
+  it('Given random entries, when a random set of them is withdrawn, then no finding or counter-case is added and no promotion changes', () => {
+    const sut = withdrawalRuns;
+
+    const result = sut();
+
+    assert.deepEqual(result.flatMap(({ before, after }) => added(before.findings, after.findings)), []);
+    assert.deepEqual(result.flatMap(({ before, after }) => added(before.counters, after.counters)), []);
+    assert.deepEqual(result.map(({ after }) => after.due), result.map(({ before }) => before.due));
+    const reached = {
+      due: countOf(result, ({ before }) => before.due.length > 0),
+      fewerFindings: countOf(result, ({ before, after }) => after.findings.length < before.findings.length),
+      fewerCounters: countOf(result, ({ before, after }) => after.counters.length < before.counters.length),
+    };
+    assert.ok(reached.due > 0);
+    assert.ok(reached.fewerFindings > 0);
+    assert.ok(reached.fewerCounters > 0);
   });
 });

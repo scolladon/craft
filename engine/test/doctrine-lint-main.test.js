@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseDoctrine } from '../src/doctrine.js';
 import { main } from '../src/doctrine-lint-main.js';
 import { makeCaptureIo } from '../test-helpers/capture-io.js';
 
@@ -369,6 +371,14 @@ describe('doctrine-lint main, notes', () => {
   });
 });
 
+const OWNER_RULE_WITHDRAWAL = 'withdrawn — an owner rule, not a rule of this repository; its home is the owner\'s user doctrine';
+const OWNER_RULES = [
+  'A proven defect the change exposes is fixed in the change, not filed',
+  'Code that cannot change behaviour is deleted',
+  'One verdict, one implementation, shared by every caller',
+  'Decide by measurement or probe, not assumption',
+];
+
 describe('doctrine-lint main, the committed files', () => {
   const committed = (name) => fileURLToPath(new URL(`../../docs/contributing/${name}`, import.meta.url));
 
@@ -379,5 +389,13 @@ describe('doctrine-lint main, the committed files', () => {
 
     assert.equal(code, EXIT_OK);
     assert.match(io.stdout.joined(), /(^|\n)doctrine-lint: \d+ entries, \d+ ruling citations — OK\n$/);
+  });
+
+  it('Given the committed doctrine, when the entries holding the owner-rule withdrawal are read, then they are the four owner rules and each is withdrawn', () => {
+    const content = readFileSync(committed('DOCTRINE.md'), 'utf8');
+
+    const result = parseDoctrine(content).entries.filter(({ rule }) => rule === OWNER_RULE_WITHDRAWAL);
+
+    assert.deepEqual(result.map(({ title, withdrawn }) => ({ title, withdrawn })), OWNER_RULES.map((title) => ({ title, withdrawn: true })));
   });
 });
