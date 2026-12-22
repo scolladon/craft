@@ -116,7 +116,8 @@ a reader hides. A marked line right below any other line is left out, and a note
 | Above the marked line | A markdown reader | craft |
 |---|---|---|
 | a blank line, the end of a fence, another rule | shows the line | published |
-| a prose line or a heading | shows it glued to that line | left out, with a note |
+| a prose line | shows it glued to that line | left out, with a note |
+| a `#` heading | shows the line | left out, with a note: the rule asks for the blank line |
 | `text <!--`, `[//]: # (`, a link title left open | hides it | left out, with a note |
 
 One limit stays: a line that starts with `<` and opens no HTML block, an autolink for one, still stops the
