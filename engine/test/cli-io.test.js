@@ -201,6 +201,8 @@ const ESCAPED_BEYOND_ASCII = [
   ['a right-to-left override (U+202E)', 'a\u202eb', 'a\\u{202e}b'],
   ['a pop directional isolate (U+2069)', 'a\u2069b', 'a\\u{2069}b'],
   ['a language tag (U+E0001)', 'a\u{e0001}b', 'a\\u{e0001}b'],
+  ['an Arabic number sign (U+0600)', 'a\u0600b', 'a\\u{600}b'],
+  ['an interlinear annotation anchor (U+FFF9)', 'a\ufff9b', 'a\\u{fff9}b'],
   ['a combining grapheme joiner (U+034F)', 'a\u034fb', 'a\\u{34f}b'],
   ['a Hangul filler (U+3164)', 'a\u3164b', 'a\\u{3164}b'],
   ['a variation selector (U+FE0F)', 'a\ufe0fb', 'a\\u{fe0f}b'],

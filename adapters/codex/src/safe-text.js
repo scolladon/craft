@@ -85,7 +85,8 @@ function escapeWhere(text, isEscaped) {
 /**
  * Replace every character that renders as nothing, or that rearranges what
  * renders around it, with its `\uXXXX` escape — leaving every character that
- * shows itself honestly as it stands.
+ * shows itself honestly as it stands. The C1 controls stay as written too: a TOML
+ * key is found by its spelling, and `toDisplayText` escapes them on a stream.
  *
  * @param {string} text
  * @returns {string}
