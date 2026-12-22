@@ -7,23 +7,29 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-22
+
 ### Breaking
-- Decision memory is `DOCTRINE.md` plus a rulings register (`paths.rulings`, default `docs/RULINGS.md`) that replaces the ADR directory. Removed: the `adr` manifest key (`adr.frozen`), `adr-lint`, `DECISION-CITE-WAIVE`, `templates/adr.md`; `paths.adr` becomes `paths.rulings`. `doctrine-lint` takes the register file. Consumers migrate once with `rulings-migrate register <adr-dir> [--chosen <file.json>]`, then `rulings-migrate cite <files>`.
+- Decision memory is `DOCTRINE.md` plus a rulings register (`paths.rulings`, default `docs/RULINGS.md`) that replaces the ADR directory. Removed: `adr-lint`, `DECISION-CITE-WAIVE`, `templates/adr.md`. Migrate once with `node engine/bin/rulings-migrate.js register <adr-dir> [--chosen <file.json>]`, then `node engine/bin/rulings-migrate.js cite <files>`, both from the plugin's directory or with its full path.
+- The `adr` manifest key (`adr.frozen`) is removed: a manifest that still holds it is refused. `paths.adr` becomes `paths.rulings`: a leftover `paths.adr` is ignored without an error, so rename it.
 
 ### Added
 - A doctrine file (`docs/DOCTRINE.md`, or `paths.doctrine`) that the decisions phase reads and grows from your rulings, and a `doctrine-lint` check that every doctrine citation points at a live ruling.
-- An ask relay (`scripts/relay.sh`) that puts a background Claude Code session's `AskUserQuestion` calls to a person in Slack and returns the answer to the session; see `docs/guides/ask-relay.md`.
+- An ask relay (`scripts/relay.sh`) that puts a background Claude Code session's `AskUserQuestion` calls to a person in Slack and returns the answer to the session. Only the member ids in `allowList` can answer; `mention` picks `<!here>` (the default) or those members for each post; see `docs/guides/ask-relay.md`.
 - `scripts/relay.sh session <lane> --driver-state <dir>` launches a relayed session that is also driven: the dir reaches the session through the launcher's settings file, and an exported `CRAFT_DRIVER_STATE` is never passed on, with a note on stderr when no `--driver-state` is given; see `docs/guides/ask-relay.md`.
-- `relay: slack` in a repository's committed `.claude/workflow.md` routes a background session's questions through the running relay, with no lane row and no restart. Each repository gets its own channel, and `mention` in `config.json` picks `<!here>` or the allow-listed members for each post; see `docs/guides/ask-relay.md`.
-- Phase boundaries: `--boundaries continue|compact|split`, or `pipeline.boundaries` in the manifest, cuts a run before `implementation`, `review` and `validation`. `compact` compacts the session and continues the run; `split` stops it and prints `/craft:run --join <run-id>` for a new session. `compact` is the default; `continue` keeps the 2.1.0 behaviour; see `docs/guides/customizing.md`.
+- `relay: slack` in a repository's committed `.claude/workflow.md` routes a background session's questions through the running relay, with no lane row and no restart. Each repository gets its own channel; see `docs/guides/ask-relay.md`.
+- Phase boundaries: `--boundaries continue|compact|split`, or `pipeline.boundaries` in the manifest, cuts a run before `implementation`, `review` and `validation`. `compact` compacts the session and continues the run; `split` stops it and prints `/craft:run --join <run-id>` for a new session. See `docs/guides/customizing.md`.
 - A driven `split` run ends each session with a `YIELDED` status and a `resume.prompt` for the next one; see `docs/contributing/specs/driver.md`.
 
 ### Changed
-- A run now compacts the session at each phase boundary by default, from 120000 context tokens up. `--boundaries continue`, or `pipeline: { boundaries: continue }` in `.claude/workflow.md`, keeps the old behaviour.
-- `relay.sh start` no longer needs a `lanes` file.
-- The Slack `allowList` now accepts member ids only.
-- Each question post mentions `<!here>` by default.
+- In Claude Code with mods on, a run now compacts the session at each phase boundary by default, from 120000 context tokens up. `--boundaries continue`, or `pipeline: { boundaries: continue }` in `.claude/workflow.md`, keeps the old behaviour.
 - The decisions phase escalates only on a conflict with a ruling or doctrine entry, an irreversible or outward-facing choice, or an uncovered trade-off; the rest are adopted and listed in the PR body with their basis.
+
+### Fixed
+- Two impacts deferred at the same time never get the same id.
+- The run ledger always refuses an impact entry that holds a control character; the check could miss one.
+- The run ledger refuses to close a run through a symlinked run directory, instead of deleting files behind the link.
+- A deferred impact whose text quotes `auto-skip: <phase>` no longer marks that phase as skipped in the status line or when a run resumes.
 
 ## [2.1.0] - 2026-10-30
 
@@ -107,7 +113,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/scolladon/craft/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/scolladon/craft/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/scolladon/craft/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/scolladon/craft/compare/v1.0.0...v1.1.0
