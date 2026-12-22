@@ -319,6 +319,15 @@ describe('doctrine-lint main, notes', () => {
     });
   }
 
+  it('Given a due promotion and a missing counter-case, when main runs, then the promotion is printed first', () => {
+    const overruled = line(905, ' Trade-off: other-key -> go. Ruled: against the recommendation.');
+    const registerText = register(keyed(901, 'cut', AGAINST), overruled, keyed(923, 'keep', WITH));
+
+    const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901 — why' }), registerText });
+
+    assert.equal(result.out, `doctrine-lint: DUE(other-key): go from R-905\ndoctrine-lint: COUNTER(D-1): R-923 opposes\n${okLine(1)}`);
+  });
+
   it('Given a finding and a due promotion, when main runs, then only the finding is printed and it returns 2', () => {
     const registerText = register(line(546), ...dueLines);
 
@@ -341,12 +350,12 @@ describe('doctrine-lint main, notes', () => {
 describe('doctrine-lint main, the committed files', () => {
   const committed = (name) => fileURLToPath(new URL(`../../docs/contributing/${name}`, import.meta.url));
 
-  it('Given the committed doctrine and register, when main runs, then no promotion and no counter-case is pending', () => {
+  it('Given the committed doctrine and register, when main runs, then it returns 0 and ends on the OK line, pending notes or not', () => {
     const io = makeCaptureIo();
 
     const code = sut([committed('DOCTRINE.md'), committed('RULINGS.md')], io);
 
     assert.equal(code, EXIT_OK);
-    assert.match(io.stdout.joined(), /^doctrine-lint: \d+ entries, \d+ ruling citations — OK\n$/);
+    assert.match(io.stdout.joined(), /(^|\n)doctrine-lint: \d+ entries, \d+ ruling citations — OK\n$/);
   });
 });

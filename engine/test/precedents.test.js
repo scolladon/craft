@@ -13,6 +13,8 @@ describe('parseBasis', () => {
   const single = [
     ['a bare ruling', 'R-936', 'ruling', 936],
     ['a precedent', 'PRECEDENT(R-901)', 'precedent', 901],
+    ['a bare ruling of four digits', 'R-1234', 'ruling', 1234],
+    ['a precedent of four digits', 'PRECEDENT(R-1234)', 'precedent', 1234],
     ['a doctrine entry', 'DOCTRINE(D-91)', 'doctrine', 91],
     ['a principle', 'PRINCIPLE(YAGNI and KISS)', 'principle', 'YAGNI and KISS'],
     ['a pattern', 'PATTERN(engine/src/rulings.js)', 'pattern', 'engine/src/rulings.js'],
@@ -46,6 +48,7 @@ describe('parseBasis', () => {
     'PATTERN(/abs/x.js)', 'PATTERN(~/x.js)', 'PATTERN(../x.js)', 'PATTERN(a/../x.js)', 'PATTERN(a//x.js)',
     'PATTERN(a/./x.js)', 'PATTERN(a x.js)', 'PATTERN(a[0].js)',
     'no trade-off:  ', 'so no trade-off: x', 'R-936, no trade-off: x',
+    'r-936', 'PRECEDENT(r-901)', 'precedent(R-901)', 'doctrine(D-91)', 'principle(a)',
   ];
   for (const text of refused) {
     it(`Given the text "${text}", when the basis is parsed, then it is refused`, () => {
@@ -270,6 +273,7 @@ describe('precedentIndex, the ids of a pick', () => {
     ['four live lines on one pick', [keyed(901), keyed(902), keyed(903), keyed(904)], [901, 902, 903]],
     ['three derived lines before a ruled one', [onPrecedent(901), onPrecedent(902), onPrecedent(903), keyed(904)], [904, 901, 902]],
     ['independent and derived lines mixed', [keyed(901), onPrecedent(902), keyed(903)], [901, 903, 902]],
+    ['four vetoed lines on one pick, a derived one first', [keyed(901, `${ON_PRECEDENT} Rejected: no.`), keyed(902, VETO), keyed(903, VETO), keyed(904, VETO)], [902, 903, 904]],
   ];
   for (const [name, lines, ids] of cases) {
     it(`Given ${name}, when the index is built, then three ids are listed, independent ones first`, () => {
@@ -473,6 +477,7 @@ describe('duePromotions, lines on one key', () => {
     ['two lines on a principle, one superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), onPrinciple(902), onPrinciple(903)], []],
     ['a keyed line with neither a ruling nor an adoption and a line on a principle', [undecided(901), onPrinciple(902)], []],
     ['an against ruling superseded by a same-pick line on a principle', [formerAgainst(), onPrinciple(902)], due('x-pick', 902)],
+    ['an against ruling inherited by a same-pick line, beside a live line with another pick', [formerAgainst(), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], due('x-pick', 902)],
     ['an owner line reached through its heir and a second owner line', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902), keyed(903)], due('x-pick', 902, 903)],
   ];
   for (const [name, lines, expected] of cases) {
@@ -536,6 +541,7 @@ describe('missingCounterCases, a line against an entry whose evidence is one key
     ['a reversal of a line adopted on the entry', reversal(formerOnEntry), [counter(903, 'opposes')]],
     ['a same-pick heir of a line adopted on the entry', reversal(formerOnEntry, OWNER, M_X), []],
     ['a reversal of a line adopted on another entry', reversal(adoptedOn(902, 2, supersededBy(903))), []],
+    ['a line of another key superseding a line adopted on the entry', reversal(formerOnEntry, OWNER, 'n-key -> y-pick'), []],
     ['a vetoed reversal of a line adopted on the entry', reversal(formerOnEntry, `${OWNER}${VETOED}`), []],
     ['a reversal that does not supersede the line adopted on the entry', reversal(adoptedOn(902, 1, supersededBy(904))), []],
     ['a live line with no key', [keyless(902)], []],

@@ -40,6 +40,25 @@ test('Given the decisions skill step 1, when read, then it asks on the contract 
   assert.equal(result.includes('that no ruling or doctrine entry covers'), false);
 });
 
+const TRIAGE_RULES = [
+  ['an antagonism it cannot word is adopted', 'When you cannot write that sentence, adopt.'],
+  ['a withdrawn entry covers nothing', 'A withdrawn entry covers nothing.'],
+  ['a vetoed or contested pick is a conflict', 'A recommended pick the index marks as vetoed, or as contested by a live line, is a conflict (a).'],
+  ['the sources are ranked', "the owner's instructions beat the notes, which beat a code pattern."],
+  ['two opposite instructions rank nothing', 'Two instructions that rank the options in opposite ways rank nothing: (c).'],
+  ['an unmatched principle does not count', 'A `PRINCIPLE` that matches no instruction or note in this session does not count.'],
+  ['a key is reused only for the same question', 'Reuse a key only when the question is the same: open the cited line and compare.'],
+];
+for (const [name, sentence] of TRIAGE_RULES) {
+  test(`Given the decisions skill step 1, when read, then ${name}`, () => {
+    const sut = skill();
+
+    const result = sliceProse(sut, STEP_1, STEP_2);
+
+    assert.ok(result.includes(sentence));
+  });
+}
+
 test('Given the decisions skill step 1, when read, then it names every basis token an adopted choice may cite', () => {
   const sut = skill();
 
