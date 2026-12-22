@@ -116,6 +116,12 @@ describe('rulings-lint main', () => {
     expectFinding(result, 7, PATH_MESSAGE('a b/x'));
   });
 
+  it('Given a path holding a C1 control and a bidi override, when main runs, then the reported path escapes both', () => {
+    const result = findingsOf(register('- R-001 [../a\u009bb\u202e.js] First.'));
+
+    expectFinding(result, 7, PATH_MESSAGE('../a\\x9bb\\u{202e}.js'));
+  });
+
   for (const [name, paths] of [['a trailing empty path', 'a, '], ['an inner empty path', 'a, , b']]) {
     it(`Given ${name}, when main runs, then it reports the empty path`, () => {
       const result = findingsOf(register(`- R-001 [${paths}] First.`));

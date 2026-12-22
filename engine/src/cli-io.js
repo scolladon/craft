@@ -11,8 +11,9 @@ import { join, dirname } from 'node:path';
 export const EXIT_OK = 0;
 export const EXIT_ERR = 1;
 
-// Control characters drive a terminal, format characters reorder or hide what is read, and the two separators break a line.
-const UNSAFE_CHARS = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+// Control characters drive a terminal, format and default-ignorable characters reorder or hide what is read,
+// and the two separators break a line.
+const UNSAFE_CHARS = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu;
 const BYTE_HEX_DIGITS = 2;
 const SUPPORTED_NODE_RANGE = '^22.18.0 || >=24.2.0';
 
@@ -95,8 +96,9 @@ function escapeChar(char) {
 }
 
 /**
- * Render a value for terminal output with every control, format and line-separator
- * character escaped, so untrusted text cannot inject escape sequences or reorder what is read.
+ * Render a value for terminal output with every control, format, default-ignorable and
+ * line-separator character escaped, so untrusted text cannot inject escape sequences, reorder
+ * what is read or carry text that renders as nothing.
  * @param {unknown} value
  * @returns {string}
  */

@@ -49,7 +49,7 @@ function lintFindings(doctrineArg, registerArg, deps) {
 }
 
 function formatFinding(label, message) {
-  return `${PREFIX}: ${label}: ${message}\n`;
+  return `${PREFIX}: ${label}: ${safeLabel(message)}\n`;
 }
 
 function pendingNotes(rulings, entries) {

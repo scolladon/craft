@@ -272,6 +272,18 @@ describe('doctrine-lint main', () => {
     assert.ok(!io.stdout.joined().includes('\u001b'));
   });
 
+  it('Given a ruling path holding a C1 control and a bidi override, when its finding is reported, then the message escapes both', () => {
+    const io = makeCaptureIo();
+    const argv = [DOCTRINE, REGISTER];
+    const registerText = register(line(546), '- R-547 [../a\u009bb\u202e.js] A statement.');
+    const deps = { cwd: () => WORK, isFile: () => true, readFile: (p) => (p.endsWith(DOCTRINE) ? `${entry(1)}\n` : registerText) };
+
+    const code = sut(argv, io, deps);
+
+    assert.equal(code, EXIT_INVALID);
+    assert.equal(io.stdout.joined(), `doctrine-lint: ${REGISTER}:4: path "../a\\x9bb\\u{202e}.js" must be repo-relative, canonical, without whitespace, "..", "~", "," or brackets\n`);
+  });
+
   it('Given a doctrine path holding a control character, when a citation does not resolve, then the citation label escapes it', () => {
     const io = makeCaptureIo();
     const argv = ['a\u001bb.md', REGISTER];

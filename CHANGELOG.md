@@ -18,8 +18,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - `rulings-lint` refuses an adopted line that supersedes a keyed line without keeping its key and pick: only a `Ruled:` line overturns a ruling. A promotion to doctrine always follows your latest ruling on the key, even after a line superseded it. It also refuses a `PATTERN(<path>)` basis whose path is not repo-relative.
 
 ### Fixed
-- The four register commands (`rulings-hint`, `rulings-lint`, `doctrine-lint`, `rulings-migrate`) escape C1 controls, format characters such as bidi overrides and zero-width characters, and line separators in what they print, as `\xNN` or `\u{…}`. They escaped only C0 controls and DEL, so a ruling line could carry a terminal sequence into the output.
-- The Codex adapter escapes C1 controls (U+0080 to U+009F) in the trust hook's messages and in the TOML key. U+009B alone opens a terminal control sequence.
+- `rulings-hint`, `rulings-lint` and `doctrine-lint` escape C1 controls, format and default-ignorable characters (bidi overrides, zero-width characters, variation selectors) and line separators in what they print, as `\xNN` or `\u{…}`. `rulings-migrate` does so in its messages, not in the register text it writes. They escaped only C0 controls and DEL, so a ruling line could carry a terminal sequence or hidden text into the output.
+- The Codex adapter escapes C1 controls (U+0080 to U+009F) in the trust hook's messages. U+009B alone opens a terminal control sequence. A TOML key keeps them as written, so a table written before is still found.
 
 ## [3.0.1] - 2026-12-22
 

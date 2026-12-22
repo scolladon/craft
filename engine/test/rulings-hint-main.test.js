@@ -214,3 +214,11 @@ test('Given a read failure naming a control character, When main runs, Then the 
   assert.equal(code, 0);
   assert.equal(io.stderr.joined(), 'craft-rulings-hint: a\\x1bb\n');
 });
+
+test('Given a matching ruling whose statement holds a C1 control and a bidi override, When the hint is printed, Then both are escaped', () => {
+  const register = registerOf('- R-900 [src/a.js] Keep a\u009bb\u202e settled.');
+
+  const result = run({ register, stdin: 'src/a.js\n' });
+
+  assert.equal(result.out, `${HEADER}\n- R-900 [src/a.js] Keep a\\x9bb\\u{202e} settled.\n`);
+});

@@ -201,6 +201,10 @@ const ESCAPED_BEYOND_ASCII = [
   ['a right-to-left override (U+202E)', 'a\u202eb', 'a\\u{202e}b'],
   ['a pop directional isolate (U+2069)', 'a\u2069b', 'a\\u{2069}b'],
   ['a language tag (U+E0001)', 'a\u{e0001}b', 'a\\u{e0001}b'],
+  ['a combining grapheme joiner (U+034F)', 'a\u034fb', 'a\\u{34f}b'],
+  ['a Hangul filler (U+3164)', 'a\u3164b', 'a\\u{3164}b'],
+  ['a variation selector (U+FE0F)', 'a\ufe0fb', 'a\\u{fe0f}b'],
+  ['a supplementary variation selector (U+E0101)', 'a\u{e0101}b', 'a\\u{e0101}b'],
 ];
 
 for (const [label, input, expected] of ESCAPED_BEYOND_ASCII) {
@@ -221,6 +225,8 @@ const PRINTED_AS_IS = [
   ['a hair space (U+200A)', 'a\u200ab'],
   ['a narrow no-break space (U+202F)', 'a\u202fb'],
   ['an emoji (U+1F600)', 'a\u{1f600}b'],
+  ['a combining acute accent (U+0301)', 'a\u0301b'],
+  ['a braille blank (U+2800)', 'a\u2800b'],
 ];
 
 for (const [label, input] of PRINTED_AS_IS) {

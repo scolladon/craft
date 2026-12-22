@@ -114,6 +114,18 @@ describe('upsertTrustedHash()', () => {
     assert.equal(result.split(tableHeader()).length - 1, 1);
   });
 
+  // The table is found by the spelling of its key. A key holding a C1 control is
+  // written as it stands, so a table written before is still the one updated.
+  it('Given a table whose key holds a C1 control, when the hash changes, then that table is updated and no second table is added', () => {
+    const sut = upsertTrustedHash;
+    const key = '/fixture/a\u0085b/hooks.json:pre_tool_use:0:0';
+    const written = `[hooks.state."${key}"]\n${assignmentLine(HASH)}\n`;
+
+    const result = sut(written, { key, hash: NEW_HASH });
+
+    assert.equal(result, `[hooks.state."${key}"]\n${assignmentLine(NEW_HASH)}\n`);
+  });
+
   it('Given a file carrying the table with no trusted_hash key, when upsertTrustedHash runs, then the assignment is inserted immediately after the header', () => {
     const sut = upsertTrustedHash;
     const input = `${tableHeader()}\nenabled = true\n`;
