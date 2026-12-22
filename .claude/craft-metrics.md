@@ -766,3 +766,9 @@ default-compact-boundaries design turns=17 tool_calls=41 tokens=2328012 duration
 default-compact-boundaries implementation turns=32 tool_calls=32 tokens=1136169 duration_ms=136602 cache_read=1004149 cache_creation=115705 output=16251 avg_ctx=34997 equiv=326365
 default-compact-boundaries planning turns=15 tool_calls=23 tokens=1481122 duration_ms=429282 cache_read=1334827 cache_creation=124507 output=21758 avg_ctx=97291 equiv=397936
 default-compact-boundaries review turns=18 tool_calls=38 tokens=997985 duration_ms=181953 cache_read=707897 cache_creation=271930 output=18122 avg_ctx=54437 equiv=501348
+doctrine-learning design turns=31 tool_calls=118 tokens=4452789 duration_ms=1165148 cache_read=3933797 cache_creation=399616 output=119308 avg_ctx=139790 equiv=1489508
+doctrine-learning impact-triage turns=11 tool_calls=16 tokens=659724 duration_ms=150193 cache_read=574645 cache_creation=73888 output=11167 avg_ctx=58960 equiv=205684
+doctrine-learning implementation turns=200 tool_calls=465 tokens=10772853 duration_ms=2179641 cache_read=9772772 cache_creation=832796 output=166885 avg_ctx=53030 equiv=2853097
+doctrine-learning planning turns=17 tool_calls=44 tokens=3275507 duration_ms=725508 cache_read=2909021 cache_creation=287065 output=79387 avg_ctx=188007 equiv=1046702
+doctrine-learning review turns=109 tool_calls=189 tokens=6748721 duration_ms=3464098 cache_read=5155446 cache_creation=1400720 output=192337 avg_ctx=60150 equiv=3228348
+doctrine-learning validation turns=12 tool_calls=14 tokens=758027 duration_ms=169309 cache_read=672453 cache_creation=71764 output=13786 avg_ctx=62020 equiv=225904
