@@ -252,6 +252,7 @@ test('Given the decisions skill step 6, when read, then a ruling against a row r
   const result = sliceProse(sut, STEP_6, TO_END);
 
   assert.ok(result.includes("deviates from a candidate row's recommendation"));
-  assert.ok(result.includes('**craft:requirements-writer**, committing `docs(requirements): revise <slug> against rulings <range>`'));
-  assert.ok(result.includes('committing `docs(design): revise <slug> against rulings <range>`'));
+  assert.ok(result.includes('is revised BEFORE the planning phase, by a FRESH author fed the R-ids + the doc PATH'));
+  assert.ok(result.includes('A design row: spawn a FRESH **craft:designer** to revise, committing `docs(design): revise <slug> against rulings <range>`'));
+  assert.ok(result.includes('A requirements row: first spawn a FRESH **craft:requirements-writer**, committing `docs(requirements): revise <slug> against rulings <range>`, then the designer as for a design row'));
 });
