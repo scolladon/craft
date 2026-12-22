@@ -495,6 +495,10 @@ describe('duePromotions, lines on one key', () => {
     ['an owner ruling retired by an adopted line of another key, beside two agreeing lines with another pick', [unrecommended(901), onPrinciple(902), onYPick(903, `Ruled: no recommendation.${supersededBy(904)}`), keyed(904, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick')], []],
     ['an older against ruling, after the latest owner ruling was retired by an adopted line of another key', [keyed(901, `Ruled: against the recommendation.${supersededBy(904)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick'), onPrinciple(904)], []],
     ['an older against ruling, after the latest owner ruling was retired by a line adopted with no trade-off', [keyed(901, `Ruled: against the recommendation.${supersededBy(904)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), '- R-903 [] Line. Adopted: no trade-off: mechanics only.', onPrinciple(904)], []],
+    ['an against ruling, a later with ruling for its pick, and a live line with another pick', [against(901), keyed(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], due('x-pick', 901, 902)],
+    ['an against ruling whose adopted heir was vetoed, beside a fresh adopted line of its pick', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), onPrinciple(902, ' Rejected: no.'), onPrinciple(903)], []],
+    ['an against ruling the owner replaced by a ruling on another key, beside a fresh adopted line of its pick', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), keyed(902, OWNER, 'b-key -> z-pick'), onPrinciple(903)], []],
+    ['a live against ruling, older than an against ruling the owner replaced by a ruling on another key', [against(901), keyed(902, `Ruled: against the recommendation.${supersededBy(903)}`), keyed(903, OWNER, 'b-key -> z-pick')], due('x-pick', 901)],
     ['an against ruling retired by an adopted line of another key, its pick held by no live line', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), keyed(902, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick')], []],
     ['an against ruling inherited by a same-pick line, beside a live line with another pick', [formerAgainst(), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], due('x-pick', 902)],
     ['an owner line reached through its heir and a second owner line', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902), keyed(903)], due('x-pick', 902, 903)],
@@ -681,5 +685,70 @@ describe('precedentFindings, a superseder that names no decider', () => {
     const result = sut(rulings);
 
     assert.deepEqual(result, [{ line: 4, message: NEEDS_DECIDER }]);
+  });
+});
+
+const SEED = 20261222;
+const RANDOM_REGISTERS = 3000;
+const MIN_LINES = 3;
+const EXTRA_LINES = 4;
+const KEYLESS_SHARE = 0.15;
+const SUPERSEDED_SHARE = 0.35;
+const VETOED_SHARE = 0.1;
+const RANDOM_DECIDERS = [OWNER, 'Ruled: against the recommendation.', 'Ruled: no recommendation.', 'Adopted: PRINCIPLE(YAGNI).', 'Adopted: PRINCIPLE(YAGNI).'];
+const RANDOM_TRADE_OFFS = ['a-key -> x-pick', 'a-key -> x-pick', 'a-key -> y-pick', 'a-key -> y-pick', 'b-key -> z-pick'];
+
+function seeded(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+}
+
+const oneOf = (items, random) => items[Math.floor(random() * items.length)];
+
+function randomStatus(id, last, random) {
+  const roll = random();
+  if (roll < SUPERSEDED_SHARE && id < last) return supersededBy(id + 1 + Math.floor(random() * (last - id)));
+  return roll > 1 - VETOED_SHARE ? ' Rejected: no.' : '';
+}
+
+function randomLine(id, last, random) {
+  const status = randomStatus(id, last, random);
+  if (random() < KEYLESS_SHARE) return `- R-${id} [] Line. Adopted: no trade-off: mechanics only.${status}`;
+  return keyed(id, `${oneOf(RANDOM_DECIDERS, random)}${status}`, oneOf(RANDOM_TRADE_OFFS, random));
+}
+
+function randomRegisters() {
+  const random = seeded(SEED);
+  return Array.from({ length: RANDOM_REGISTERS }, () => {
+    const size = MIN_LINES + Math.floor(random() * EXTRA_LINES);
+    return parse(...Array.from({ length: size }, (_, index) => randomLine(901 + index, 900 + size, random)));
+  });
+}
+
+const latestOwnerPick = (rulings, key) => rulings
+  .filter((line) => line.tradeOff?.key === key && line.ruled !== null && line.status?.kind !== 'rejected')
+  .sort((a, b) => b.id - a.id)[0]?.tradeOff.pick;
+
+describe('duePromotions, on random registers', () => {
+  it('Given random registers, when promotions are read, then each one names the pick of the latest ruling the owner made on its key', () => {
+    const registers = randomRegisters();
+    const sut = duePromotions;
+
+    const result = registers.flatMap((rulings) => sut(rulings, []).filter(({ key, pick }) => latestOwnerPick(rulings, key) !== pick));
+
+    assert.deepEqual(result, []);
+  });
+
+  it('Given random registers, when promotions are read, then the lines of each one qualify as the evidence of an entry', () => {
+    const registers = randomRegisters();
+    const sut = duePromotions;
+
+    const result = registers.flatMap((rulings) => sut(rulings, [])
+      .filter(({ ids }) => unqualifiedEntries(rulings, [entryOn(ids.map(String))]).length > 0));
+
+    assert.deepEqual(result, []);
   });
 });

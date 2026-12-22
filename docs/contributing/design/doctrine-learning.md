@@ -375,13 +375,16 @@ resting only on `PRECEDENT` or `DOCTRINE` adds nothing:
 
 An entry is due in two cases:
 
-- the owner's latest ruling on the key is `Ruled: against`, contested or not. Opposing lines become its
-  counter-cases;
+- a `Ruled: against` holds the pick of the owner's latest ruling on the key and reaches a live line,
+  directly or through the lines that superseded it with the same pick. Contested or not: opposing
+  lines become its counter-cases. A later ruling for the same pick does not undo it;
 - the pick is uncontested and holds at least two independent lines, one of them `Ruled:`.
 
 In both cases the pick is the pick of the owner's latest ruling on the key, when the owner ruled on
 it, and a live line still holds it. That ruling counts even after a line superseded it, so retiring
-it never revives an older pick. A vetoed ruling does not count. The lint refuses the retirements it
+it never revives an older pick. A vetoed ruling does not count. A fresh adopted line does not speak
+for an `against` ruling it does not descend from, so the lines of a due promotion always qualify as
+the evidence of an entry. The lint refuses the retirements it
 can see; this rule makes harmless the ones it cannot tell from a legitimate history, because a
 re-pointed pointer no longer says which line retired which.
 

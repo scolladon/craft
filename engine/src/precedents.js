@@ -211,11 +211,19 @@ function uncontestedPick(lines, live, formers) {
   return !vetoed && isBacked(lineagesOf(holders, formers), independent) ? pick : null;
 }
 
-// The owner's latest ruling when it went against the recommendation, else the uncontested pick,
-// and never a pick other than the one of the owner's latest ruling.
+// An `against` ruling promotes at once, and a later ruling for the same pick does not undo that.
+// It speaks only through a live line that descends from it: a fresh adopted line does not speak
+// for a ruling the owner retired or whose heir the owner vetoed.
+function overrulingPick(owner, live, formers) {
+  if (owner === null) return null;
+  const heirs = lineagesOf(live.filter((line) => samePick(line, owner)), formers);
+  return heirs.some(isAgainst) ? owner.tradeOff.pick : null;
+}
+
+// Never a pick other than the one of the owner's latest ruling on the key.
 function duePick(lines, live, formers) {
   const owner = latestOwnerRuling(lines);
-  const pick = owner !== null && isAgainst(owner) ? owner.tradeOff.pick : uncontestedPick(lines, live, formers);
+  const pick = overrulingPick(owner, live, formers) ?? uncontestedPick(lines, live, formers);
   return owner === null || owner.tradeOff.pick === pick ? pick : null;
 }
 
