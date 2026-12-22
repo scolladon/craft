@@ -4,7 +4,8 @@
  */
 
 export const BOUNDARY_MODES = Object.freeze(['continue', 'compact', 'split']);
-export const DEFAULT_BOUNDARY_MODE = 'continue';
+export const DEFAULT_BOUNDARY_MODE = 'compact';
+const SILENT_BOUNDARY_MODE = 'continue';
 export const END_SLOT = 'end';
 const SLOT_COUNT = 3;
 const FIRST_BLOCK = 1;
@@ -82,7 +83,7 @@ export function resolveBoundaryMode(flagMode, manifestMode) {
 export function applyBoundaries(resolution, mode) {
   const before = boundaryCuts(resolution.effective.map((entry) => entry.id));
   const boundaries = { mode, before };
-  if (mode === DEFAULT_BOUNDARY_MODE) return { ...resolution, boundaries };
+  if (mode === SILENT_BOUNDARY_MODE) return { ...resolution, boundaries };
   const line = `${RECORD_TOKEN} ${mode} before=${before.join(',')}`;
   return { ...resolution, record: [...resolution.record, line], boundaries };
 }

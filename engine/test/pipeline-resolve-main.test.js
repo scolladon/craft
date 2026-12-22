@@ -1315,11 +1315,36 @@ test('Given --boundaries with no following value, when main runs, then it return
   assert.equal(io.stderr.joined(), 'pipeline-resolve: option --boundaries requires a non-flag value\n');
 });
 
-test('Given no --boundaries flag and no manifest value, when main runs, then the mode is continue and no BOUNDARIES record is output', () => {
+test('Given no --boundaries flag and no manifest value, when main runs, then the mode is compact and one BOUNDARIES record is output', () => {
   const sut = main;
   const io = makeCaptureIo();
 
   const result = sut([pipelinePath], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  const output = JSON.parse(io.stdout.joined());
+  assert.equal(output.boundaries.mode, 'compact');
+  assert.deepEqual(output.record.filter(line => line.startsWith('BOUNDARIES:')), ['BOUNDARIES: compact before=implementation,review,validation']);
+});
+
+test('Given --boundaries continue and no manifest, when main runs, then the mode is continue and no BOUNDARIES record is output', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+
+  const result = sut(['--boundaries', 'continue', pipelinePath], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  const output = JSON.parse(io.stdout.joined());
+  assert.equal(output.boundaries.mode, 'continue');
+  assert.equal(output.record.some(line => line.startsWith('BOUNDARIES:')), false);
+});
+
+test('Given manifest pipeline.boundaries continue and no flag, when main runs, then the mode is continue and no BOUNDARIES record is output', () => {
+  const sut = main;
+  const io = makeCaptureIo();
+  const manifestPath = writeTmp('continue.md', '---\npipeline: { boundaries: continue }\n---\nbody\n');
+
+  const result = sut([pipelinePath, manifestPath], io);
 
   assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
   const output = JSON.parse(io.stdout.joined());
