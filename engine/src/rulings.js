@@ -3,6 +3,7 @@
  */
 
 import { matchGlob } from './glob.js';
+import { precedentFindings } from './precedents.js';
 import { formatId } from './ruling-id.js';
 
 const LINE_PATTERN = /^- R-(\d{3,}) \[([^\]]*)\] (.+)$/;
@@ -290,6 +291,7 @@ export function registerFindings(content) {
     ...rulings.flatMap(pathFindings),
     ...rulings.flatMap((ruling) => supersessionFindings(ruling, byId)),
     ...rulings.flatMap((ruling) => basisFindings(ruling, byId)),
+    ...precedentFindings(rulings),
   ];
   return [...errors, ...semantic].sort((a, b) => a.line - b.line);
 }
