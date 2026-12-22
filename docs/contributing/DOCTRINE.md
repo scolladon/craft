@@ -66,7 +66,7 @@ Principles distilled from user-ratified decisions. The decisions phase cites an 
 ## D-11 — One verdict, one implementation, shared by every caller
 - **Trigger:** The same verdict, predicate or procedure is composed in more than one place.
 - **Rule:** Give it one home that every caller uses, and delete the local copies.
-- **Evidence:** R-640, R-487, R-556, R-216, R-251
+- **Evidence:** R-640, R-487, R-556, R-216, R-251, R-794
 - **Counter-cases:** none
 
 ## D-12 — Shipped artifacts carry no provenance refs and no home-rooted paths
