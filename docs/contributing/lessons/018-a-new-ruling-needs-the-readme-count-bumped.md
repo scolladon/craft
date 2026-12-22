@@ -6,7 +6,7 @@ phases: [decisions, implementation]
 kind: trap
 trigger: appending a line to the rulings register
 evidence:
-  - README.md:228
+  - README.md:230
   - engine/src/readme-drift-main.js:141
   - engine/test/readme-drift-main.test.js:304
 source: { run: relay-driven-session, phase: implementation, date: 2026-12-11 }
@@ -32,4 +32,4 @@ The README count is a second copy of the register's length. The register lint pa
 
 ## Evidence
 
-`README.md:228` holds the count. `engine/src/readme-drift-main.js:141` builds the finding `rulings-counts: … claims N, register holds M`. `engine/test/readme-drift-main.test.js:304` is the test that fails. Append a line to the register without touching the README, then run `node engine/bin/readme-drift.js`: it exits 1 with that finding.
+`README.md:230` holds the count. `engine/src/readme-drift-main.js:141` builds the finding `rulings-counts: … claims N, register holds M`. `engine/test/readme-drift-main.test.js:304` is the test that fails. Append a line to the register without touching the README, then run `node engine/bin/readme-drift.js`: it exits 1 with that finding.
