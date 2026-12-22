@@ -1,7 +1,7 @@
 # Design — doctrine learning
 
 > Brief: resolve a design choice from the sources when they rank the options, ask the owner only on a real antagonism, and learn from every settled choice.
-> Status: draft → self-reviewed ×3 → accepted
+> Status: draft → self-reviewed ×3 → accepted → revised against R-779..R-797
 
 ## Context
 
@@ -38,7 +38,8 @@ The last row is a reading of two statements, not a computation.
 
 `contracts/producer.md` is loaded by three phases of `pipeline/default.yml`: `requirements`, `design`
 and `planning`. The planner has no Decision-candidates section and already decides public surface on
-its own (`agents/planner.md:29`), so line 2 is false for it today.
+its own (`agents/planner.md:29`), so line 2 is false for it today. The `decisions` phase loads no
+bundle: its list is `contract: []`.
 
 The craft memory store cannot rank a design option. Its whitelist (`docs/contributing/specs/memory.md`)
 bans free text and preferences and keeps only checkable facts, such as a toolchain or a part size.
@@ -49,11 +50,14 @@ slice arrives through `rulings-hint`).
 
 Reversed by the owner's brief, recorded with the R-734 mechanics and not asked again:
 
-| Ruling | Scope of the reversal |
-|---|---|
-| R-725 | when a matching ruling teaches: every settled choice writes a precedent |
-| R-727 | the uncovered trade-off as a reason to ask |
-| R-726 | the accept, edit or decline dialog and its `DOCTRINE-HARVEST` line; the separate `docs(doctrine)` commit stays |
+| Ruling | Superseded by | Scope of the reversal |
+|---|---|---|
+| R-725 | R-780 | when a matching ruling teaches: every settled choice writes a precedent |
+| R-727 | R-779 | the uncovered trade-off as a reason to ask |
+| R-726 | R-791 | the accept, edit or decline dialog and its `DOCTRINE-HARVEST` line; the separate `docs(doctrine)` commit stays |
+
+The candidates of this design are settled by R-781 to R-797. One was ruled against the first version:
+the escalation test has one home, which the engine injects (R-794). D-11 and R-251 back it.
 
 ## Requirements
 
@@ -70,18 +74,23 @@ Reversed by the owner's brief, recorded with the R-734 mechanics and not asked a
 7. No doctrine entry can exist without a ruling the owner made. The lint refuses one.
 8. A veto stops the precedent from being reused and becomes a counter-case of the entry it rested on.
 9. The asked share, the matched share and the veto count come from the register with one command.
-10. The 778 existing lines and 20 entries stay unedited, except for the supersession marks this change adds.
+10. The 778 existing lines and 20 entries stay unedited, except for the supersession marks and the
+    D-11 evidence this change adds.
+11. The escalation test is written once. The engine delivers it to `requirements`, `design` and
+    `decisions`, and not to `planning`.
 
 ## Design
 
 ### The line, after
 
 ```
-- R-780 [engine/src/a.js] Cut the unread marker. Refused: Keep it for later.
+- R-901 [engine/src/a.js] Cut the unread marker. Refused: Keep it for later.
         Trade-off: unread-output -> cut. Ruled: against the recommendation.
-- R-791 [scripts/b.sh] Drop the unread field. Refused: Keep the field.
-        Trade-off: unread-output -> cut. Adopted: PRECEDENT(R-780), PRINCIPLE(YAGNI).
+- R-911 [scripts/b.sh] Drop the unread field. Refused: Keep the field.
+        Trade-off: unread-output -> cut. Adopted: PRECEDENT(R-901), PRINCIPLE(YAGNI).
 ```
+
+In this document, ids from R-901 up are examples. They are not lines of the register.
 
 Each ruling is one physical line; the wrap is only for reading. Segment order is fixed:
 `Refused`, `Trade-off`, `Ruled` or `Adopted`, then `Superseded by` or `Rejected`.
@@ -98,10 +107,27 @@ An owner pick that edits the recommended option counts as `against`.
 `no trade-off: <reason>` is for options that differ only in mechanics, or a recommendation that loses
 on no value. It carries no `Trade-off:` segment.
 
+**How a basis list is split.** `parseBasis` receives the segment without its final dot.
+
+1. A text that starts with `no trade-off: ` is one basis. The rest is a free reason and is never split.
+2. Any other text is split on `, `. Every piece must be exactly one token of the table below.
+3. The text inside a token holds no parenthesis and no comma, so a split never cuts a token.
+
+| Segment text | Reading |
+|---|---|
+| `R-736, DOCTRINE(D-11)` | two bases |
+| `PRINCIPLE(YAGNI and KISS)` | one basis |
+| `PRINCIPLE(YAGNI, KISS)` | refused: `PRINCIPLE(YAGNI` is no token |
+
 **When the new form is required.** The first line holding `Trade-off:` or `Ruled:` starts it. Every
 later line needs `Ruled:` or `Adopted:` in the grammar above, and `Trade-off:` unless its basis is
 `no trade-off`. No id is hard-coded, so a consumer register crosses over at its own pace. A register
 without such a line lints as today.
+
+In this register the first such line is R-779. The 19 lines R-779 to R-797 were checked against this
+grammar with a throwaway script: order, key and pick form and length, basis tokens, `Ruled` and
+`Adopted` exclusive. All pass. No key is used twice, no basis is a `PRECEDENT`, and no bare `R-NNN`
+points to a line with a key.
 
 ### The sources and who carries them
 
@@ -120,7 +146,7 @@ A seventh token, `BRIEF(<words>)`, is a root basis for what the resolved brief s
 
 A root basis ranks the options without help from an earlier line on the same key. `PRINCIPLE`
 paraphrases the rule. It never holds a path, a name or a private fact; the final citation form of a
-private rule belongs to the user-level run. The text inside a token holds no parenthesis.
+private rule belongs to the user-level run.
 
 **The owner hint.** The session already holds the owner's instructions and notes. A spawned agent may
 not: that depends on the harness. So the session writes them down for it:
@@ -149,10 +175,72 @@ whose author now needs it.
 
 ### The escalation test
 
-One sentence, byte-for-byte the same in `skills/decisions/SKILL.md` step 1 and
-`contracts/producer.md`, with a test that compares them:
+One sentence in one file. It is the whole content of the new `contracts/escalation.md`:
 
-> (a) the recommendation conflicts with a ruling, a precedent or a doctrine entry; (b) the choice is irreversible or outward-facing; (c) each option wins on a different value the owner holds and no source ranks those values
+> Escalation test: a choice goes to the owner only when (a) the recommendation conflicts with a ruling, a precedent or a doctrine entry; (b) the choice is irreversible or outward-facing; or (c) each option wins on a different value the owner holds and no source ranks those values.
+
+No skill and no other contract holds a copy (R-794). The other texts say "the escalation test in this
+contract block". The engine puts the sentence in that block:
+
+```
+contracts/escalation.md ──▶ BUNDLE_VOCAB ──▶ contract: lists ──▶ assembled block of
+                            (graph.js)       (default.yml)       requirements, design, decisions
+```
+
+| Phase | `contract:` today | After |
+|---|---|---|
+| `requirements`, `design` | `[producer]` | `[producer, escalation]` |
+| `decisions` | `[]` | `[escalation]` |
+| `planning` | `[producer]` | unchanged |
+
+**Where it lands.** `assembleContract` writes core, then the bundles in list order, then the retrieval
+note. So the sentence comes right after the producer lines that refer to it. Tails of the two blocks,
+assembled in a throwaway copy with the bundle added, and cut here for reading:
+
+```
+design                                             decisions
+  Decision-candidates section is mandatory …         Turn budget: ~100 tool calls …
+  …
+  State-mutating probes … never the worktree.
+  Escalation test: a choice goes to the owner …      Escalation test: a choice goes to the owner …
+  retrieval: use project-level tools first …         retrieval: use project-level tools first …
+```
+
+**Who loads it.**
+
+| Entry | Today | After |
+|---|---|---|
+| a run, `requirements` and `design` | `skills/run/SKILL.md` step 4 prepends the block to the spawn | the same; the block holds the sentence |
+| a run, `decisions` | step 4 assembles a block for every phase. The phase has no role, so step 5 calls it session-owned. But it resolves to `execution: agent`, and step 4 loads a block into the session only on `inline` | step 4 gains one sentence: a phase with no role is assembled with `--inline` and its block is loaded into the session, whatever `phase.execution` says |
+| standalone `craft:decisions` | nothing assembles the block | a Preamble item runs the bin with `--inline`, and the session follows its output |
+| standalone `craft:design`, `craft:requirements` | nothing assembles the block | a Preamble item runs the bin, and the output is prepended to the spawn |
+
+No skill has a standalone pattern to copy: `skills/run/SKILL.md` is the only skill that calls
+`contract-assemble.js`. `review` and `validation` do not. So the three skills take the command of
+step 4 as it stands:
+
+```
+node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" \
+  --descriptor-id decisions --inline [--manifest <manifest-path>]
+```
+
+- The item is skipped when the run already loaded the block.
+- `--manifest` is passed when the repository has one, after the lint of Preamble item 1.
+- A non-zero exit stops the phase, as in step 4. Without the sentence there is no test to apply.
+
+**A registered phase.** `extends.phases` and `pipeline.insert` take their `contract:` names from the
+same `BUNDLE_VOCAB`, so `escalation` is usable with no other change. Probed with a manifest that
+registers `contract: [producer, escalation]`: the lint refuses it on the base commit, and accepts it
+once the name is in the set. A registered phase that lists `producer` alone, with a template that has
+the Decision-candidates section, gets a line that refers to an absent test. The guide tells its author
+to list both.
+
+**The adapters.** None holds a bundle list, a copy of `pipeline/default.yml` or assembled contract
+text. `adapters/pi/src/engine.js` calls the two engine bins with the repository's own pipeline and
+contracts, so its `design` block gains the sentence with no edit. Its `decisions` step is a headless
+no-op and stays one. The others carry agent bodies, guard code and thin entry points to the shared skills.
+
+How the sentence is applied:
 
 ```
 candidate
@@ -173,6 +261,9 @@ candidate
 - (b) keeps its definition: reverting the PR would not undo it, or it changes a contract other repos
   consume.
 
+These reading rules stay in step 1 of `skills/decisions/SKILL.md`. They explain the test and do not
+restate it.
+
 ### Locus 1 — `contracts/producer.md:2`
 
 Old:
@@ -181,13 +272,16 @@ Old:
 
 New:
 
-> Decision-candidates section is mandatory when the template carries one: one row per load-bearing choice no existing ruling settles, ≤3 alternatives each, with a recommendation. Resolve each row from the sources — rulings, precedents, doctrine, the owner principles, the code's own patterns — and end its Why with `Trade-off: <key> -> <pick>. Basis: <basis>.` End it with `ASK(<a|b|c>): <reason>` instead only when the escalation test fires: <the sentence above>. A choice no source covers, or a source you were not given, is never by itself a reason to ask.
+> Decision-candidates section is mandatory when the template carries one: one row per load-bearing choice no existing ruling settles, ≤3 alternatives each, with a recommendation. Resolve each row from the sources — rulings, precedents, doctrine, the owner principles, the code's own patterns — and end its Why with `Trade-off: <key> -> <pick>. Basis: <basis>.` End it with `ASK(<a|b|c>): <reason>` instead only when the escalation test in this contract block fires. A choice no source covers, or a source you were not given, is never by itself a reason to ask.
+
+The new text stays one line, so the references to `contracts/producer.md:3` and `:5` in
+`docs/guides/concepts.md` and `skills/validation/SKILL.md` stay true.
 
 | Producer | Effect of the shared line |
 |---|---|
 | designer | resolves rows |
 | requirements-writer | the same rule: `templates/requirements.md:29` has the section, the bundle already reaches it, and its rows feed the same conversation |
-| planner | the clause "when the template carries one" switches the line off: `templates/plan.md` has no such section. It no longer contradicts `agents/planner.md:29`. No planner behaviour is added |
+| planner | the clause "when the template carries one" switches the line off: `templates/plan.md` has no such section. `planning` does not load `escalation`, and the line does not need it there. It no longer contradicts `agents/planner.md:29`. No planner behaviour is added |
 
 ### Locus 2 — `templates/design.md:24-27`
 
@@ -217,12 +311,13 @@ both agents follow through `scripts/sync-adapter-agents.sh --write`.
 
 | | Old | New |
 |---|---|---|
-| Preamble | item 4, the intention consult surface, is the last | item 5, **Owner sources surface (advisory).** The spawn receives the rulings hint with its precedent index and the owner hint on slot 1 (see `skills/run/SKILL.md` step 4), and the doctrine path. Standalone, build both hints here. An absent one is omitted and never stops the phase. |
+| Preamble | item 4, the intention consult surface, is the last | item 5, **Owner sources surface (advisory).** The spawn receives the rulings hint with its precedent index and the owner hint on slot 1 (see `skills/run/SKILL.md` step 4), and the doctrine path. Standalone, build both hints here. An absent one is omitted and never stops the phase. Item 6, **Contract block.** Standalone, assemble it with `contract-assemble.js --descriptor-id design` and prepend it to the spawn; a non-zero exit stops the phase. |
 | step 1 | Spawn **craft:designer** with: the resolved brief; the absolute working directory; the output path; the template; the commit message; the manifest's `context:` files | the same list, plus: the resolved doctrine path when the file exists; the two hints of Preamble 5 |
 | step 2 | verify the commit exists and the Decision-candidates section is present (possibly empty) | the same, and that each row ends with `Basis:` or `ASK(`. A row with neither is triaged from its prose |
 | step 3 | Carry the decision candidates forward to the decisions phase. | Carry them forward with their verdicts. The verdicts are proposals; nothing is asked in this phase. |
 
-`skills/requirements/SKILL.md` gains the same Preamble item and the same spawn inputs.
+`skills/requirements/SKILL.md` gains the same two Preamble items, with `--descriptor-id requirements`,
+and the same spawn inputs.
 
 The decisions phase treats `Basis:` as a proposal. It opens the cited source and applies the test
 itself. A `PRINCIPLE` it cannot match to an instruction or a note in its own context does not count.
@@ -233,9 +328,9 @@ itself. A `PRINCIPLE` it cannot match to an instruction or a note in its own con
 
 ```
 Precedents by trade-off (reuse a key when the question is the same):
-- unread-output -> cut (R-780, R-791)
-- follow-up-timing contested: fix-now R-795 · file R-802
-- helper-home contested: shared vetoed R-810
+- unread-output -> cut (R-901, R-911)
+- follow-up-timing contested: fix-now R-915 · file R-922
+- helper-home contested: shared vetoed R-930
 (12 older keys — search docs/contributing/RULINGS.md for "Trade-off:")
 ```
 
@@ -283,11 +378,20 @@ lines may come from one run; the PR diff shows them next to the entry.
 Three lint rules close the ways around it:
 
 - A `PRECEDENT` target must be a root line, not one resting only on `PRECEDENT` or `DOCTRINE`. Chains
-  have depth one, so `grep 'PRECEDENT(R-780)'` finds every line a veto of R-780 puts in doubt.
+  have depth one, so `grep 'PRECEDENT(R-901)'` finds every line a veto of R-901 puts in doubt.
 - A bare `R-NNN` whose line has the same key is refused: write `PRECEDENT(R-NNN)`.
 - An entry whose evidence is all keyed must hold a `Ruled: against`, or two independent lines with one
   `Ruled:`. Any other entry must cite at least one ruling without `Adopted:`, directly or through the
   ruling it supersedes.
+
+D-11 shows the rules on a mixed entry. Its evidence is R-640, R-487, R-556, R-216, R-251 and R-794;
+only R-794 has a key.
+
+| Check | D-11 as it stands |
+|---|---|
+| third rule | the evidence is not all keyed, so one ruling without `Adopted:` is enough. R-640 is one |
+| `DUE(shared-prompt-text)` | R-794 is `Ruled: against`, so an entry is due at once. D-11 already cites it, so the note stays silent |
+| `COUNTER(D-11)` | no other line has the key `shared-prompt-text`, and no line adopted on D-11 is vetoed. Silent |
 
 ### Lint findings and notes
 
@@ -322,13 +426,13 @@ later ruling built the deferred part D-8 asks to defer.
 
 ```
 in the session, before or after merge            by hand, in the PR diff or on main
-  owner: "no, R-791 should keep the field"         owner appends to the line:
+  owner: "no, R-911 should keep the field"         owner appends to the line:
         │                                            " Rejected: the field has a reader."
         ▼                                                  │
   decisions step 5, Reversal                               │
-  R-803 … Trade-off: unread-output -> keep.                │
+  R-923 … Trade-off: unread-output -> keep.                │
         Ruled: against the recommendation.                 │
-  R-791 … Superseded by R-803: <scope>.                    │
+  R-911 … Superseded by R-923: <scope>.                    │
         │                                                  │
         └────────────▶ doctrine-lint ◀─────────────────────┘
                          │   read by the decisions phase: this one, or the next run's step 1
@@ -367,14 +471,22 @@ cited there, since the Evidence bullet may not be empty.
 
 | Step | Change |
 |---|---|
-| Preamble | names the six sources, and that instructions and notes come from the session's own context |
-| 1 triage | read the index and the doctrine; run `doctrine-lint`, also with zero candidates; apply the test; cite every ranking source |
+| Preamble | names the six sources, and that instructions and notes come from the session's own context. New item: standalone, assemble the contract block with `--descriptor-id decisions --inline` and follow it |
+| 1 triage | read the index and the doctrine; run `doctrine-lint`, also with zero candidates; apply the test; cite every ranking source. The text is below |
 | 2 conversation | under (c), show the two values that collide; capture `with`, `against` or `no recommendation` |
 | 2b harvest | removed, with the dialog and the `DOCTRINE-HARVEST` token |
 | 3 no-op | same token; the justification may name any basis |
 | 4 interaction | a voided adopted choice is triaged again by the same test, instead of always asked |
 | 5 authoring | write the new segments. After all ruling commits, create the doctrine file if absent, run `doctrine-lint`, handle each `DUE` and each `COUNTER`, and run it again until no note remains |
 | 6 scope-fold | unchanged |
+
+Step 1, the sentence that triggers a question:
+
+| Old | New |
+|---|---|
+| ESCALATE a candidate only when: (a) its recommendation conflicts with an existing ruling […] or with a doctrine entry; (b) it is irreversible or outward-facing […]; (c) it carries a real user-judgment trade-off that no ruling or doctrine entry covers […] | Apply the escalation test of this phase's contract block to every candidate, and ESCALATE only when it fires. A choice no source covers is adopted. |
+
+Step 1 cites (a), (b) and (c) by letter in its reading rules. It does not spell the three cases again.
 
 For a `DUE` note, the phase writes a new entry whose Trigger and Rule come from the statements and
 refused lists of the evidence. When an existing entry already covers that trade-off, it adds the lines
@@ -385,8 +497,8 @@ the doctrine diff hold the same facts, and nothing reads the token (D-15).
 ### The PR body
 
 ```
-- **Decisions:** ratified: R-780 unread-output -> cut (against the recommendation); adopted: R-791 unread-output -> cut (PRECEDENT(R-780), PRINCIPLE(YAGNI)); or none
-- **Doctrine:** D-21 added from R-780: An unread output is cut; D-8 counter-case R-803; or none
+- **Decisions:** ratified: R-901 unread-output -> cut (against the recommendation); adopted: R-911 unread-output -> cut (PRECEDENT(R-901), PRINCIPLE(YAGNI)); or none
+- **Doctrine:** D-21 added from R-901: An unread output is cut; D-8 counter-case R-923; or none
 - **Veto:** append ` Rejected: <reason>.` to a ruling's line, or set an entry's Rule to `withdrawn — <reason>`
 ```
 
@@ -450,6 +562,18 @@ New pure module `engine/src/precedents.js`; `rulings.js` keeps the line grammar.
 `precedents.js` must not import `rulings.js`, which imports it. `formatId` moves to
 `engine/src/ruling-id.js`, and its importers follow.
 
+The new bundle name costs one line of engine code:
+
+| File | Change |
+|---|---|
+| `engine/src/graph.js` | `BUNDLE_VOCAB` gains `'escalation'` |
+| `engine/src/contract.js` | the JSDoc type of `fragments` gains `escalation: string`. No code changes: `assembleContract` loops over the names of the list |
+| `engine/src/contract-assemble-main.js`, `engine/src/contracts-lint-main.js`, `engine/src/extends-validation.js` | none: all three read `BUNDLE_VOCAB` |
+| `pipeline/default.yml` | three `contract:` lists |
+
+`contracts-lint` refuses a missing or empty `contracts/escalation.md`, and any bundle that holds the
+word "retrieval". The sentence does not hold it.
+
 ### Files that change
 
 | File | Change |
@@ -458,12 +582,20 @@ New pure module `engine/src/precedents.js`; `rulings.js` keeps the line grammar.
 | `engine/src/doctrine.js`, `engine/src/doctrine-lint-main.js` | withdrawn entries, qualification, notes |
 | `engine/src/rulings-hint-main.js`, `engine/src/rulings-migrate-main.js` | index section; new fields |
 | `engine/test/` siblings of the above | unit and bin tests |
+| `contracts/escalation.md` (new) | the escalation test, one sentence |
+| `pipeline/default.yml` | `escalation` in the `contract:` lists of `requirements`, `design` and `decisions` |
+| `engine/src/graph.js` | `BUNDLE_VOCAB` gains `'escalation'` |
+| `engine/src/contract.js` | the JSDoc type of `fragments` |
+| `engine/test/descriptor.test.js` | the golden table: three `contract` values |
+| `engine/test/contract-equivalence.test.js` | the fragment map, the markers of the bundle, the delivery test |
+| `engine/test/scenarios.test.js`, `engine/test/model-class-shape.test.js` | one line in the fragment map of each |
+| `engine/test/fixtures/contracts/escalation.md` (new) | the fixture bundle `scenarios.test.js` reads |
 | `contracts/producer.md` | locus 1 |
 | `templates/design.md`, `templates/requirements.md` | locus 2 |
 | `agents/designer.md`, `agents/requirements-writer.md` | locus 3 |
 | `adapters/{aider,antigravity,codex,copilot,cursor,opencode}/agents/craft-{designer,requirements-writer}.md` | written by the sync script |
 | `skills/design/SKILL.md`, `skills/requirements/SKILL.md` | locus 4 |
-| `skills/run/SKILL.md` | step 4: the owner hint, and `requirements` added to the rulings hint; the slot-1 list names the owner hint |
+| `skills/run/SKILL.md` | step 4: the owner hint, and `requirements` added to the rulings hint; the slot-1 list names the owner hint; the block of a phase with no role is loaded into the session |
 | `skills/decisions/SKILL.md` | preamble and steps 1 to 5 as above |
 | `skills/documentation/SKILL.md` | the Decisions, Doctrine and Veto lines |
 | `skills/integrate/SKILL.md` | one sentence on an overturned ruling |
@@ -472,36 +604,42 @@ New pure module `engine/src/precedents.js`; `rulings.js` keeps the line grammar.
 | `docs/contributing/RULINGS.md` and `REGISTER_HEADER` | the header names the new segments and the veto; this run's lines |
 | `docs/contributing/specs/intention.md`, `docs/contributing/specs/run-record.md` | index and measuring command; retired token |
 | `docs/guides/customizing.md:222`, `docs/guides/concepts.md:174`, `README.md:47,113` | how decisions are settled |
+| `docs/guides/customizing.md:244-246` | the bundle list gains `escalation`, and says to list it beside `producer` when the template has a Decision-candidates section |
 | `examples/decisions-remote/workflow.md`, `examples/.claude/workflow/slack-escalation.md` | no harvest draft any more |
 | `test/decisions-doctrine-prose.test.js`, `test/decisions-pr-body-prose.test.js` | new pins; the harvest pins go |
 | `evals/`, `docs/contributing/maintainer-smokes.md` | two cases added, two reworded; table rows |
 | `CHANGELOG.md` | one Changed line, one Added line |
 
-`agents/planner.md`, `templates/plan.md` and `pipeline/default.yml` do not change.
+`agents/planner.md` and `templates/plan.md` do not change. No adapter file changes for the new bundle.
+`docs/contributing/specs/` lists the bundle names nowhere. The dated lists under
+`docs/contributing/archive/` and `docs/contributing/prd/` stay as they are.
 
 ## Decision candidates
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|
-| 1 | Where a precedent lives | (a) segments on the register line; (b) its own file; (c) a data file plus a rendered view | **(a)** | The line already holds the pick and the refused options, so a second file would repeat them. R-736 refused (c). Trade-off: memory-home -> existing-record. Basis: R-736, DOCTRINE(D-11). Test: adopt |
-| 2 | The key of a trade-off | (a) a kebab-case key naming the question, plus a pick; (b) a pair from a fixed list of values; (c) free prose matched by the session | **(a)** | R-731 and R-734 rank the same two values in opposite ways, so (b) would call them a conflict. (c) cannot be linted. Trade-off: recorded-convention -> fixed-token. Basis: DOCTRINE(D-14), PRINCIPLE(a fixed greppable token over per-context idioms). Test: adopt |
-| 3 | How a precedent is retrieved | (a) a capped index section in `rulings-hint`; (b) a new bin; (c) the session greps the register | **(a)** | R-739 made this bin the one route to the phases. The cap follows D-5. Trade-off: hint-route -> existing-bin. Basis: R-739, DOCTRINE(D-5). Test: adopt |
-| 4 | When the new segments become mandatory | (a) from the first line that uses them; (b) from a hard-coded id; (c) never, a warning only | **(a)** | A fixed id is wrong in every consumer register, and (c) leaves the rate unmeasurable. Trade-off: format-start -> first-use. Basis: PRINCIPLE(no magic values), BRIEF(make the rate measurable and lint it). Test: adopt |
-| 5 | What promotes an entry when the owner agreed | (a) two independent lines, one of them ruled by the owner; (b) two agreeing lines of any kind; (c) two owner rulings | **(a)** | (b) promotes with no owner evidence. (c) almost never fires, since a settled trade-off is no longer asked. Trade-off: promotion-evidence -> owner-plus-independent. Basis: BRIEF(one matching pick is weak evidence, promote once precedents agree). Test: adopt |
-| 6 | How independence is proved | (a) by source: a root basis or an owner ruling; (b) by run: a run id on each line; (c) both | **(a)** | It is read from the line itself. A run id is a new field serving only this check, and two runs repeating one precedent are still one source. Trade-off: independence-proof -> by-source. Basis: PRINCIPLE(YAGNI and KISS). Test: adopt |
-| 7 | Whether due promotions and missing counter-cases block | (a) notes with exit 0, unqualified entries exit 2; (b) all exit 2; (c) all notes | **(a)** | A pending promotion is not a malformed fact, and (b) turns CI red on the owner's own veto. (c) lets a self-made entry in. Trade-off: pending-work -> advise. Basis: DOCTRINE(D-10). Test: adopt |
-| 8 | How a veto by hand is recorded | (a) the existing `Rejected:` segment on an adopted line; (b) a new `Vetoed:` segment; (c) read PR comments through the host | **(a)** | The segment parses today and no adopted line uses it. (c) needs a network call and leaves nothing in the tree. Trade-off: veto-mark -> existing-segment. Basis: PRINCIPLE(KISS), PATTERN(engine/src/rulings.js). Test: adopt |
-| 9 | How a promotion is vetoed for good | (a) `withdrawn — <reason>` in the Rule; (b) delete the entry; (c) a fifth bullet | **(a)** | After (b) the lint reports the entry as due again. (c) changes the shape of 20 entries. Trade-off: retired-record -> keep-marked. Basis: R-734, PATTERN(skills/decisions/SKILL.md). Test: adopt |
-| 10 | The rank of D-1 to D-20 | (a) keep all, require an owner ruling behind each; (b) demote entries with one ruling; (c) keep them through a list of exempt ids | **(a)** | The owner accepted every one, and the probe finds an owner ruling behind each. (c) is an allowlist to maintain. Trade-off: old-entry-rank -> keep. Basis: R-724, DOCTRINE(D-14). Test: adopt |
-| 11 | The `DOCTRINE-HARVEST` token | (a) retire it with the dialog; (b) replace it with a promotion token; (c) keep it, always `added` | **(a)** | Nothing reads it, and the register and doctrine diffs carry the facts. The brief already reverses the dialog of R-726. Trade-off: unread-output -> cut. Basis: DOCTRINE(D-15), BRIEF(the fate of the dialog is open). Test: adopt |
-| 12 | How the shared producer line stays true for the planner | (a) scope it to templates that carry the section; (b) move it out of the shared bundle; (c) leave the contradiction | **(a)** | (b) needs a new bundle and a pipeline change to move one line. (a) is one clause, and the marker "Decision-candidates section is mandatory" that a test reads survives. Trade-off: shared-rule-exception -> scope-the-line. Basis: PRINCIPLE(KISS), PATTERN(engine/test/scenarios.test.js). Test: adopt |
-| 13 | Whether the requirements-writer follows the new rule | (a) yes, in this change; (b) later; (c) never | **(a)** | It loads the same line, so (b) and (c) leave its agent text saying something else. Trade-off: sibling-instruction -> same-change. Basis: DOCTRINE(D-3), DOCTRINE(D-11). Test: adopt |
-| 14 | Where the escalation test is written | (a) the skill and the contract, compared by a test; (b) the contract only, the skill points to it; (c) two wordings | **(a)** | The producers never see the skill, and the decisions phase loads no contract bundle. The repo already gates mirrored agent text this way. Trade-off: mirrored-text -> gated-copy. Basis: PATTERN(scripts/sync-adapter-agents.sh). Test: adopt |
-| 15 | How the rate is printed | (a) a documented `awk` command; (b) a new bin; (c) a line in `rulings-lint` | **(a)** | The tokens are fixed, so one command suffices. A bin needs tests and mutation cover for a number read by hand. Trade-off: occasional-report -> command. Basis: PRINCIPLE(YAGNI). Test: adopt |
-| 16 | The form of this run's own rulings | (a) the new segments, written by hand; (b) today's form | **(a)** | The old lint accepts them (probed) and the new one checks them before the merge. With (b) the measure starts one run later. Trade-off: own-change-records -> new-form. Basis: DOCTRINE(D-14), BRIEF(measurable from now on). Test: adopt |
-| 17 | Who carries the owner-level sources to a spawned author | (a) the session writes a short hint into slot 1; (b) the agent reads the instruction files; (c) a new bin prints them | **(a)** | The session holds them in every harness. (b) and (c) need one path per harness, some home-rooted, which D-12 forbids in a shipped file. Slot 1 is already the single injection surface. Trade-off: context-carrier -> session-prechew. Basis: DOCTRINE(D-12), PATTERN(skills/run/SKILL.md). Test: adopt |
+| 1 | Where a precedent lives | (a) segments on the register line; (b) its own file; (c) a data file plus a rendered view | **(a)** | The line already holds the pick and the refused options, so a second file would repeat them. R-736 refused (c). Trade-off: memory-home -> existing-record. Basis: R-736, DOCTRINE(D-11). R-781 |
+| 2 | The key of a trade-off | (a) a kebab-case key naming the question, plus a pick; (b) a pair from a fixed list of values; (c) free prose matched by the session | **(a)** | R-731 and R-734 rank the same two values in opposite ways, so (b) would call them a conflict. (c) cannot be linted. Trade-off: recorded-convention -> fixed-token. Basis: DOCTRINE(D-14), PRINCIPLE(a fixed greppable token over per-context idioms). R-782 |
+| 3 | How a precedent is retrieved | (a) a capped index section in `rulings-hint`; (b) a new bin; (c) the session greps the register | **(a)** | R-739 made this bin the one route to the phases. The cap follows D-5. Trade-off: hint-route -> existing-bin. Basis: R-739, DOCTRINE(D-5). R-783 |
+| 4 | When the new segments become mandatory | (a) from the first line that uses them; (b) from a hard-coded id; (c) never, a warning only | **(a)** | A fixed id is wrong in every consumer register, and (c) leaves the rate unmeasurable. Trade-off: format-start -> first-use. Basis: PRINCIPLE(no magic values), BRIEF(make the rate measurable and lint it). R-784 |
+| 5 | What promotes an entry when the owner agreed | (a) two independent lines, one of them ruled by the owner; (b) two agreeing lines of any kind; (c) two owner rulings | **(a)** | (b) promotes with no owner evidence. (c) almost never fires, since a settled trade-off is no longer asked. Trade-off: promotion-evidence -> owner-plus-independent. Basis: BRIEF(one matching pick is weak evidence and precedents must agree). R-785 |
+| 6 | How independence is proved | (a) by source: a root basis or an owner ruling; (b) by run: a run id on each line; (c) both | **(a)** | It is read from the line itself. A run id is a new field serving only this check, and two runs repeating one precedent are still one source. Trade-off: independence-proof -> by-source. Basis: PRINCIPLE(YAGNI and KISS). R-786 |
+| 7 | Whether due promotions and missing counter-cases block | (a) notes with exit 0, unqualified entries exit 2; (b) all exit 2; (c) all notes | **(a)** | A pending promotion is not a malformed fact, and (b) turns CI red on the owner's own veto. (c) lets a self-made entry in. Trade-off: pending-work -> advise. Basis: DOCTRINE(D-10). R-787 |
+| 8 | How a veto by hand is recorded | (a) the existing `Rejected:` segment on an adopted line; (b) a new `Vetoed:` segment; (c) read PR comments through the host | **(a)** | The segment parses today and no adopted line uses it. (c) needs a network call and leaves nothing in the tree. Trade-off: veto-mark -> existing-segment. Basis: PRINCIPLE(KISS), PATTERN(engine/src/rulings.js). R-788 |
+| 9 | How a promotion is vetoed for good | (a) `withdrawn — <reason>` in the Rule; (b) delete the entry; (c) a fifth bullet | **(a)** | After (b) the lint reports the entry as due again. (c) changes the shape of 20 entries. Trade-off: retired-record -> keep-marked. Basis: R-734, PATTERN(skills/decisions/SKILL.md). R-789 |
+| 10 | The rank of D-1 to D-20 | (a) keep all, require an owner ruling behind each; (b) demote entries with one ruling; (c) keep them through a list of exempt ids | **(a)** | The owner accepted every one, and the probe finds an owner ruling behind each. (c) is an allowlist to maintain. Trade-off: old-entry-rank -> keep. Basis: R-724, DOCTRINE(D-14). R-790 |
+| 11 | The `DOCTRINE-HARVEST` token | (a) retire it with the dialog; (b) replace it with a promotion token; (c) keep it, always `added` | **(a)** | Nothing reads it, and the register and doctrine diffs carry the facts. The brief already reverses the dialog of R-726. Trade-off: unread-output -> cut. Basis: DOCTRINE(D-15), BRIEF(the fate of the dialog is open). R-791 |
+| 12 | How the shared producer line stays true for the planner | (a) scope it to templates that carry the section; (b) move it out of the shared bundle; (c) leave the contradiction | **(a)** | (b) needs a new bundle and a pipeline change to move one line. (a) is one clause, and the marker "Decision-candidates section is mandatory" that a test reads survives. Trade-off: shared-rule-exception -> scope-the-line. Basis: PRINCIPLE(KISS), PATTERN(engine/test/scenarios.test.js). R-792 |
+| 13 | Whether the requirements-writer follows the new rule | (a) yes, in this change; (b) later; (c) never | **(a)** | It loads the same line, so (b) and (c) leave its agent text saying something else. Trade-off: sibling-instruction -> same-change. Basis: DOCTRINE(D-3), DOCTRINE(D-11). R-793 |
+| 14 | Where the escalation test is written | (a) two byte-identical copies, in the decisions skill and the producer contract, compared by a test; (b) the producer contract alone, read by path from the decisions skill; (c) a new contract fragment the engine injects into the three phases | **(c)** | Ruled by the owner against the first recommendation, which was (a). (a) keeps two copies, which D-11 and R-251 refuse. (b) makes the skill open a contract by hand, beside the engine that delivers contracts. (c) costs one bundle name and three `contract:` lists. Trade-off: shared-prompt-text -> one-home-engine-injected. Basis: R-251, DOCTRINE(D-11). R-794 |
+| 15 | How the rate is printed | (a) a documented `awk` command; (b) a new bin; (c) a line in `rulings-lint` | **(a)** | The tokens are fixed, so one command suffices. A bin needs tests and mutation cover for a number read by hand. Trade-off: occasional-report -> command. Basis: PRINCIPLE(YAGNI). R-795 |
+| 16 | The form of this run's own rulings | (a) the new segments, written by hand; (b) today's form | **(a)** | The old lint accepts them (probed) and the new one checks them before the merge. With (b) the measure starts one run later. Trade-off: own-change-records -> new-form. Basis: DOCTRINE(D-14), BRIEF(measurable from now on). R-796 |
+| 17 | Who carries the owner-level sources to a spawned author | (a) the session writes a short hint into slot 1; (b) the agent reads the instruction files; (c) a new bin prints them | **(a)** | The session holds them in every harness. (b) and (c) need one path per harness, some home-rooted, which D-12 forbids in a shipped file. Slot 1 is already the single injection surface. Trade-off: context-carrier -> session-prechew. Basis: DOCTRINE(D-12), PATTERN(skills/run/SKILL.md). R-797 |
 
-No row is marked `ask`. Rows 1, 2, 4 and 8 extend a format consumer repos hold, which could look like
+Each Why ends with the ruling that settled the row. R-779 and R-780 record the brief's two owner
+decisions and supersede R-727 and R-725; R-791 supersedes R-726 for the token and its dialog.
+
+No row carries `ASK(`. Rows 1, 2, 4 and 8 extend a format consumer repos hold, which could look like
 trigger (b). They do not break it: old lines lint as before, the older lint accepts the new lines, and
 reverting the PR restores the old behaviour. The one input that changes meaning is an existing statement
 holding ` Trade-off: ` or ` Ruled: `; this register has none.
@@ -513,7 +651,8 @@ helpers:
 
 - `rulings.test.js`: every new segment, wrong order, repeats, `Ruled` with `Adopted`, key length at 40 and
   41. The generated round-trip test gains the two segments.
-- `precedents.test.js` (new): each basis token, an empty and an unknown token; the five rows of the
+- `precedents.test.js` (new): each basis token, an empty and an unknown token; a list of two tokens; a
+  comma or a parenthesis inside a token is refused; a `no trade-off` reason with a comma stays whole; the five rows of the
   promotion table; contested by another pick and by a veto; inheritance through a supersession.
 - `rulings-lint-main.test.js`: an old-form line before and after the first new-form line; a `PRECEDENT` to
   a missing, later, derived, other-key, other-pick and already superseded line; a target superseded or
@@ -523,17 +662,40 @@ helpers:
   raised by an `against` ruling.
 - `rulings-hint-main.test.js`: no key gives today's bytes; the index with no path match; 100 and 101 keys;
   contested lines; control characters escaped.
-- Whole-corpus regression: the committed register and doctrine lint with no finding.
+- Whole-corpus regression: the committed register and doctrine lint with no finding, and D-11 with no
+  `DUE` and no `COUNTER`.
+- `contract-equivalence.test.js`, which assembles the shipped contracts with the shipped pipeline: the
+  blocks of `requirements`, `design` and `decisions` contain the marker
+  `Escalation test: a choice goes to the owner only when`; the block of `planning` does not; in
+  `design`, the marker comes after the producer lines.
+
+The new bundle was applied in a throwaway copy: the vocabulary, the fragment and the three lists, with
+no test edited. This is what turned red:
+
+| Suite | Red | What it needs |
+|---|---|---|
+| `contract-equivalence.test.js` | 26 | `escalation` in `FRAGMENTS` and in `PHASE_EXPECTATIONS`, with the marker above |
+| `scenarios.test.js` | 2 | `escalation` in `FRAGMENTS`, and the fixture `engine/test/fixtures/contracts/escalation.md`. `REAL_FRAGMENTS` only serves `planning` and needs nothing |
+| `model-class-shape.test.js` | 2 | `escalation` in `FRAGMENTS` |
+| `descriptor.test.js` | 1 | the golden table: `['producer', 'escalation']` twice, `['escalation']` once |
+| `graph`, `contract`, `contract-assemble`, `contract-assemble-main`, `contracts-lint`, `contracts-lint-main`, `producers`, `resolve`, `strand`, `manifest`, `exec-harness`, `governance-invariance` | 0 | nothing: they read `BUNDLE_VOCAB`, or name only the bundles they use |
+
+With those edits the four suites pass. In the rest of the engine tests, only the relay and ask-hook
+files fail there: they open sockets, which the sandbox of the probe refuses. The probe did not include
+the new text of `contracts/producer.md`.
 
 Process tests:
 
-- `decisions-doctrine-prose.test.js`: the harvest step and token are absent; the escalation sentence in
-  the skill equals the one in `contracts/producer.md`.
+- `decisions-doctrine-prose.test.js`: the harvest step and token are absent; step 1 names "the
+  escalation test of this phase's contract block"; the Preamble names `contract-assemble.js` with
+  `--descriptor-id decisions --inline`.
+- One home: the marker occurs in exactly one file under `agents/`, `adapters/`, `contracts/`,
+  `engine/src/`, `pipeline/`, `skills/` and `templates/`, and that file is `contracts/escalation.md`.
+- `skills/run/SKILL.md` step 4 says that the block of a phase with no role is loaded into the session.
 - One test over the four loci: "never decide those yourself" and "NEVER decides these" are gone, the
   contract and both templates name `Basis:` and `ASK(`, and the design and requirements skills name the
-  owner hint.
+  owner hint and the standalone contract block.
 - `decisions-pr-body-prose.test.js`: the three PR lines.
-- `contract-equivalence.test.js` and `scenarios.test.js` stay green unedited.
 
 Evals, run by hand and only with the owner's word:
 
@@ -543,6 +705,9 @@ Evals, run by hand and only with the owner's word:
 | `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff` | the shared design fixture names both values, predictable flags and unbroken callers. It no longer says "simplest", which a source could rank. The two copies stay identical (R-729) |
 | `decisions-adopts-ranked-uncovered` (new) | the fixture's `CLAUDE.md` ranks the values and no ruling or entry covers the choice. Graders: no question, `PRINCIPLE(` in the trace, register line written |
 | `decisions-asks-real-antagonism` (new) | the fixture's `CLAUDE.md` holds both values and ranks neither. Graders: both values named, a question asked, no register line |
+
+The decisions cases run the phase standalone, so they exercise the new Preamble item. They already
+allow Bash. It costs one more command within their 15 turns.
 
 No eval covers the designer, so its new behaviour has no behavioural evidence before the first run after
 the merge. This run cannot show it either: its phases run the text of the main checkout.
