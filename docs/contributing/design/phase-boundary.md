@@ -497,7 +497,7 @@ compaction inside a joined session keeps that session's policy.
 
 ### 10. Metrics
 
-Done reads `sessions[]` from `run-state`. Empty (every `continue` run) → today's single call.
+Done reads `sessions[]` from `run-state`. Empty (a `continue` run, or a run whose sessions have no id) → today's single call.
 Otherwise one `emit-metrics --run <id> --session <sid>` per id, from `<main-repo-dir>`, and each
 printed `Compactions:` line is relayed. The `--phase --since` rule for a phase run twice stays
 per session. A session started from another directory has its transcripts under another

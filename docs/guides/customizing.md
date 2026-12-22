@@ -482,7 +482,8 @@ pipeline: { boundaries: continue }
 When the manifest already has a `pipeline:` key, add `boundaries: continue` under it.
 
 - At a `compact` boundary, an interactive or background session, driven or not, continues by
-  itself after the compaction. Nobody has to type.
+  itself after the compaction. Nobody has to type. While it compacts, the status line reads
+  `waiting on you — <phase>`.
 - `compact` compacts from 120000 context tokens up. Below that the session still ends its turn,
   then goes on uncompacted and the ledger records why.
 - A `claude -p` or SDK session walks on uncompacted: no boundary mod answers there. A tool with
@@ -512,7 +513,8 @@ craft ■■■■■▶□□□□□ 5/11 · ▸ review c2 · next refactorin
 - `next` names the first pending phase not already shown after `▸`;
 - the last field is the attention value:
   - `working` — the run is mid-turn;
-  - `waiting on you — <phase>` — the turn ended or a question is open, and the run needs your input;
+  - `waiting on you — <phase>` — the turn ended or a question is open, and the run needs your
+    input. It also shows during the compaction at a `compact` boundary, which needs nothing from you;
   - `waiting on background — <phase>` — the turn ended while a background validation job is alive;
   - `closed` — the run's ledger is gone; the line clears at your next turn.
 

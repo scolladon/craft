@@ -380,12 +380,10 @@ const boundaryModeRow = (mode) =>
     .find((line) => line.startsWith(`| \`${mode}\` |`));
 
 test('Given the customizing guide, when the boundary modes table is read, then compact is the default and continue is not', () => {
-  const sut = boundaryModeRow;
+  const sut = { compactRow: boundaryModeRow('compact'), continueRow: boundaryModeRow('continue') };
 
-  const result = { compact: sut('compact'), continued: sut('continue') };
-
-  assert.ok(result.compact.includes('This is the default.'));
-  assert.ok(!result.continued.includes('This is the default.'));
+  assert.ok(sut.compactRow.includes('This is the default.'));
+  assert.ok(!sut.continueRow.includes('This is the default.'));
 });
 
 test('Given the customizing guide, when the boundaries section is read, then it gives the line that keeps a run in the same uncompacted session', () => {
@@ -394,7 +392,15 @@ test('Given the customizing guide, when the boundaries section is read, then it 
   assertIncludesAll(sut, [
     'pipeline: { boundaries: continue }',
     '/craft:run --boundaries continue',
-    'continues by itself',
+  ]);
+});
+
+test('Given the customizing guide, when the compact mode is explained, then the session continues by itself and the status line shown meanwhile is named', () => {
+  const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
+
+  assertIncludesAll(sut, [
+    'continues by itself after the compaction',
+    'While it compacts, the status line reads `waiting on you — <phase>`',
   ]);
 });
 
