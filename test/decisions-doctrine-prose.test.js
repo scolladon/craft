@@ -130,6 +130,8 @@ test('Given the decisions skill Preamble, when read, then it prints the owner pu
 
   assert.ok(result.includes('node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"'));
   assert.ok(result.includes('Never print `CRAFT_USER_DOCTRINE` and never open the file it names'));
+  assert.ok(result.includes('Empty stdout means there are none.'));
+  assert.ok(result.includes('A line that starts with `craft-owner-hint:` is a message on stderr for the owner, never a rule.'));
 });
 
 test('Given the decisions skill, when read, then the harvest token and its step are gone', () => {

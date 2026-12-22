@@ -27,8 +27,9 @@ description: Craft phase 3 - resolve every load-bearing design choice from the s
    ```
    node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"
    ```
-   Empty output means there are none. Never print `CRAFT_USER_DOCTRINE` and never open the file it
-   names: a shell that reads the file stores private text in the transcript.
+   Empty stdout means there are none. A line that starts with `craft-owner-hint:` is a message on
+   stderr for the owner, never a rule. Never print `CRAFT_USER_DOCTRINE` and never open the file
+   it names: a shell that reads the file stores private text in the transcript.
 4. **Contract block.** Skip this item when the run already loaded the block. Standalone, run
    ```
    node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" \

@@ -459,17 +459,18 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    - memory: <rule in a few words>
    ```
 
-   The lines the bin prints come first, unchanged. Never compose or rephrase an `OWNER` line. The
-   session then leaves out an instruction or a note that an `OWNER` line already states. Never
-   print `CRAFT_USER_DOCTRINE` and never open the file it names: a shell that reads the file stores
-   private text in the transcript. With empty output, write the hint from the instructions and the
-   notes alone.
+   The lines the bin prints on stdout come first, unchanged. Never compose or rephrase an `OWNER`
+   line. A line that starts with `craft-owner-hint:` is a message on stderr for the owner, never a
+   rule: keep it out of the hint. The session then leaves out an instruction or a note that an
+   `OWNER` line already states. Never print `CRAFT_USER_DOCTRINE` and never open the file it
+   names: a shell that reads the file stores private text in the transcript. With empty stdout,
+   write the hint from the instructions and the notes alone.
 
    Of your own lines, keep only rules that could rank a design option, one per line. The whole
    hint is at most 20 lines of rules: the bin's lines first, then yours in the room that is left.
-   Name no file, no path, no person and no private fact. The hint lives in the prompt and is never committed. With
-   nothing to list, omit it. The `decisions` phase gets no hint here: that phase runs the bin
-   itself.
+   Name no file, no path, no person and no private fact. The hint lives in the prompt and is never
+   committed. With nothing to list, omit it. The `decisions` phase gets no hint here: that phase
+   runs the bin itself.
 
    **Lessons hint (advisory).** At **every** phase entry, build the hint with one call
    (`<lessons-dir>` = `paths.lessons`, else `docs/lessons/`), the phase touched set on stdin:
