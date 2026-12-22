@@ -87,8 +87,8 @@ function validatePr(pr, errors) {
 }
 
 /**
- * Validate the `paths` sub-object — checks only the `dod` key as a file-ref;
- * all other sub-keys remain inert.
+ * Validate the `paths` sub-object — `dod` as a file-ref, `lessons` as a directory,
+ * and renamed keys as refused; all other sub-keys remain inert.
  * When readFile is provided and paths.dod is set, parses the DoD for a structured
  * sidecar and validates any criteria shape found (back-compat: free-text returns null).
  * @param {Record<string, unknown>} paths
@@ -100,6 +100,7 @@ function validatePaths(paths, fileExists, errors, readFile) {
   if (!paths || typeof paths !== 'object' || Array.isArray(paths)) return;
   checkFileRef('paths.dod', paths.dod, fileExists, errors);
   checkLessonsDir(paths.lessons, errors);
+  checkRenamedPaths(paths, errors);
   if (typeof readFile !== 'function' || !paths.dod) return;
   const content = readFile(paths.dod);
   if (content === null || content === undefined) return;
@@ -112,6 +113,21 @@ function validatePaths(paths, fileExists, errors, readFile) {
   }
   if (!parsed) return;
   for (const e of validateDodCriteria(parsed.criteria)) errors.push(e);
+}
+
+const RENAMED_PATHS = Object.freeze({
+  adr: 'use paths.rulings, and import the ADR directory with rulings-migrate',
+});
+
+/**
+ * Refuse a renamed `paths` key: nothing reads it, so accepting it would hide the default taking over.
+ * @param {Record<string, unknown>} paths
+ * @param {string[]} errors
+ */
+function checkRenamedPaths(paths, errors) {
+  for (const [key, remedy] of Object.entries(RENAMED_PATHS)) {
+    if (Object.hasOwn(paths, key)) errors.push(`paths.${key} is renamed: ${remedy}`);
+  }
 }
 
 const SAFE_REPO_PATH = /^[A-Za-z0-9._/-]+$/;

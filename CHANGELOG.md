@@ -7,6 +7,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Fixed
+- A manifest that still holds `paths.adr` is refused with a message that names `paths.rulings`, instead of being accepted and ignored.
+
 ## [3.0.0] - 2026-12-22
 
 ### Breaking

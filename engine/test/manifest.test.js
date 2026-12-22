@@ -576,6 +576,26 @@ test('Given a manifest with a non-dod paths key, when validateManifest runs, the
   assert.deepEqual(result, { ok: true, errors: [] });
 });
 
+for (const leftover of ['docs/adr', '', null]) {
+  test(`Given a manifest with a leftover paths.adr of ${JSON.stringify(leftover)}, when validateManifest runs, then it is refused with the new key and the migration`, () => {
+    const sut = validateManifest;
+
+    const result = sut({ paths: { adr: leftover } }, { fileExists: ALWAYS_EXISTS });
+
+    assert.deepStrictEqual(result.errors, [
+      'paths.adr is renamed: use paths.rulings, and import the ADR directory with rulings-migrate',
+    ]);
+  });
+}
+
+test('Given a manifest with paths.rulings, when validateManifest runs, then it returns ok', () => {
+  const sut = validateManifest;
+
+  const result = sut({ paths: { rulings: 'docs/RULINGS.md' } }, { fileExists: ALWAYS_EXISTS });
+
+  assert.strictEqual(result.ok, true);
+});
+
 test('Given a manifest with paths.dod as an empty-string absent sentinel, when validateManifest runs, then it returns ok', () => {
   const sut = validateManifest;
 
