@@ -31,10 +31,28 @@ describe('parseDoctrine', () => {
         rule: 'a rule',
         evidence: ['546'],
         counterCases: [],
+        withdrawn: false,
         line: 5,
       },
     ])
   })
+
+  const rules = [
+    ['withdrawn — too broad', true],
+    ['a rule', false],
+    ['withdrawn', false],
+    ['withdrawn — ', false],
+    ['x withdrawn — y', false],
+  ]
+  for (const [rule, expected] of rules) {
+    it(`Given the Rule "${rule}", when parsed, then withdrawn is ${expected}`, () => {
+      const content = entry(1, { Rule: rule })
+
+      const result = sut(content)
+
+      assert.equal(result.entries[0].withdrawn, expected)
+    })
+  }
 
   it('Given several entries, when parsed, then they are returned in order', () => {
     const content = `${entry(1)}\n\n${entry(2)}\n`

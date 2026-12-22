@@ -6,6 +6,7 @@ const RULING_REF = /\bR-(\d{3,})\b/g;
 const NO_COUNTER_CASES = 'none';
 const COUNTER_CASE_ITEM = /^R-(\d{3,}) — \S/;
 const COUNTER_CASE_SEPARATOR = ';';
+const WITHDRAWN_RULE = /^withdrawn — \S/;
 const CODE_FENCE = /^\s*(```|~~~)/;
 const BULLET_LABELS = DOCTRINE_BULLETS.join(', ');
 const MALFORMED_HEADING = 'heading must be "## D-<n> — <title>"';
@@ -63,7 +64,9 @@ function buildEntry(section, id, title) {
   const evidence = rulingRefs(evidenceText);
   const counterCases = counterCaseIds(counterText);
   const errors = checkReferences(id, evidence, counterCases).map((message) => ({ line: section.line, message }));
-  return { entry: { id, title, trigger, rule, evidence, counterCases: counterCases ?? [], line: section.line }, errors };
+  const withdrawn = WITHDRAWN_RULE.test(rule);
+  const entry = { id, title, trigger, rule, evidence, counterCases: counterCases ?? [], withdrawn, line: section.line };
+  return { entry, errors };
 }
 
 function idErrors(id, line, state) {

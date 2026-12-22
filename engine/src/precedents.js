@@ -1,5 +1,6 @@
 /**
- * Adoption bases and precedent citations of the decision register. Pure, no I/O.
+ * Adoption bases and precedent citations of the decision register, and the doctrine entries
+ * no owner ruling stands behind. Pure, no I/O.
  */
 
 import { formatId } from './ruling-id.js';
@@ -135,6 +136,33 @@ export function precedentIndex(rulings, max) {
     .map(toEntry)
     .sort((a, b) => latestListedId(b) - latestListedId(a));
   return { entries: entries.slice(0, max), older: Math.max(entries.length - max, 0) };
+}
+
+const MIN_INDEPENDENT = 2;
+const isAgainst = (ruling) => ruling.ruled === 'against';
+
+const isBacked = (sources, independent) => sources.some(isAgainst)
+  || (independent.length >= MIN_INDEPENDENT && sources.some(isOwnerRuled));
+
+// An heir always has the higher id, which also ends the walk on a malformed cycle.
+const inheritsFrom = (heir, former) => former.status?.kind === 'superseded' && former.status.by === heir.id
+  && former.id < heir.id && (!isKeyed(former) || samePick(former, heir));
+const lineage = (ruling, rulings) => [ruling, ...rulings.filter((former) => inheritsFrom(ruling, former))
+  .flatMap((former) => lineage(former, rulings))];
+const lineagesOf = (lines, rulings) => [...new Set(lines.flatMap((line) => lineage(line, rulings)))];
+
+// An id with no line is left to the citation check.
+function isUnqualified(entry, rulings) {
+  const cited = new Set(entry.evidence.map(Number));
+  const lines = rulings.filter(({ id }) => cited.has(id));
+  if (lines.length === 0) return false;
+  const sources = lineagesOf(lines, rulings);
+  if (!lines.every(isKeyed)) return !sources.some(isOwnerRuled);
+  return !isBacked(sources, sources.filter(isIndependent));
+}
+
+export function unqualifiedEntries(rulings, entries) {
+  return entries.filter((entry) => !entry.withdrawn && isUnqualified(entry, rulings));
 }
 
 export function precedentFindings(rulings) {

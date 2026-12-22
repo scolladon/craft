@@ -175,7 +175,7 @@ describe('doctrine-lint main', () => {
 
   it('Given an adoption basis naming an existing entry, when main runs, then it reports nothing', () => {
     const doctrine = `${entry(1)}\n`;
-    const registerText = register(line(546, ' Adopted: DOCTRINE(D-1).'));
+    const registerText = register(line(546), line(547, ' Adopted: DOCTRINE(D-1).'));
     const argv = [DOCTRINE, REGISTER];
 
     const result = run(argv, { doctrine, registerText });
@@ -185,12 +185,43 @@ describe('doctrine-lint main', () => {
 
   it('Given a basis holding only the placeholder DOCTRINE(D-n), when main runs, then it reports nothing', () => {
     const doctrine = `${entry(1)}\n`;
-    const registerText = register(line(546, ' Adopted: DOCTRINE(D-n) and DOCTRINE(D-<n>).'));
+    const registerText = register(line(546), line(547, ' Adopted: DOCTRINE(D-n) and DOCTRINE(D-<n>).'));
     const argv = [DOCTRINE, REGISTER];
 
     const result = run(argv, { doctrine, registerText });
 
     assert.equal(result.code, EXIT_OK);
+  });
+
+  it('Given an entry resting on one line adopted on a principle, when main runs, then it reports that no owner ruling stands behind it', () => {
+    const doctrine = `${entry(1)}\n`;
+    const registerText = register(line(546, ' Adopted: PRINCIPLE(YAGNI).'));
+    const argv = [DOCTRINE, REGISTER];
+
+    const result = run(argv, { doctrine, registerText });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: no ruling the owner made stands behind it\n`);
+  });
+
+  it('Given a withdrawn entry resting on one adopted line, when main runs, then it returns 0', () => {
+    const doctrine = `${entry(1, { Rule: 'withdrawn — too broad' })}\n`;
+    const registerText = register(line(546, ' Adopted: PRINCIPLE(YAGNI).'));
+    const argv = [DOCTRINE, REGISTER];
+
+    const result = run(argv, { doctrine, registerText });
+
+    assert.equal(result.code, EXIT_OK);
+  });
+
+  it('Given a withdrawn entry citing a missing ruling, when main runs, then it reports it does not resolve and returns 2', () => {
+    const doctrine = `${entry(1, { Rule: 'withdrawn — too broad', Evidence: 'R-901 — why' })}\n`;
+    const argv = [DOCTRINE, REGISTER];
+
+    const result = run(argv, { doctrine });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: R-901 does not resolve\n`);
   });
 
   it('Given a register with a malformed line, when main runs, then the parse error is a finding at that line', () => {

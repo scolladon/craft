@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseBasis, precedentFindings, precedentIndex } from '../src/precedents.js';
+import { readFileSync } from 'node:fs';
+import { parseDoctrine } from '../src/doctrine.js';
+import { parseBasis, precedentFindings, precedentIndex, unqualifiedEntries } from '../src/precedents.js';
 import { parseRegister } from '../src/rulings.js';
 
 const parse = (...lines) => parseRegister('# Rulings\n\n' + lines.join('\n') + '\n').rulings;
@@ -303,4 +305,127 @@ describe('precedentIndex, key order and cap', () => {
       assert.deepEqual([keysOf(result), result.older], [keys, older]);
     });
   }
+});
+
+const entryOn = (evidence, overrides = {}) =>
+  ({ id: 1, evidence, counterCases: [], withdrawn: false, ...overrides });
+const against = (id) => keyed(id, 'Ruled: against the recommendation.');
+const unrecommended = (id) => keyed(id, 'Ruled: no recommendation.');
+const onPrinciple = (id, status = '') => keyed(id, `Adopted: PRINCIPLE(YAGNI).${status}`);
+const idsIn = (lines) => parse(...lines).map(({ id }) => String(id));
+
+describe('unqualifiedEntries, lines on one key and pick', () => {
+  const unbacked = [
+    ['one line ruled with the recommendation', [keyed(901)]],
+    ['one line ruled with no recommendation', [unrecommended(901)]],
+    ['an owner line and a line adopted on a precedent only', [keyed(901), onPrecedent(902)]],
+    ['five lines adopted on a principle', [901, 902, 903, 904, 905].map((id) => onPrinciple(id))],
+  ];
+  const backed = [
+    ['one line ruled against the recommendation', [against(901)]],
+    ['an owner line and a line adopted on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(YAGNI).')]],
+    ['an owner line and a rejected line adopted on a principle', [keyed(901), onPrinciple(902, ' Rejected: no.')]],
+  ];
+  for (const [name, lines] of unbacked) {
+    it(`Given ${name}, when the entry is judged, then it is reported`, () => {
+      const rulings = parse(...lines);
+      const entry = entryOn(idsIn(lines));
+      const sut = unqualifiedEntries;
+
+      const result = sut(rulings, [entry]);
+
+      assert.deepEqual(result, [entry]);
+    });
+
+    it(`Given ${name} and a withdrawn entry, when the entry is judged, then it is not reported`, () => {
+      const rulings = parse(...lines);
+      const entry = entryOn(idsIn(lines), { withdrawn: true });
+      const sut = unqualifiedEntries;
+
+      const result = sut(rulings, [entry]);
+
+      assert.deepEqual(result, []);
+    });
+  }
+  for (const [name, lines] of backed) {
+    it(`Given ${name}, when the entry is judged, then it is not reported`, () => {
+      const rulings = parse(...lines);
+      const sut = unqualifiedEntries;
+
+      const result = sut(rulings, [entryOn(idsIn(lines))]);
+
+      assert.deepEqual(result, []);
+    });
+  }
+
+  it('Given evidence naming no register line, when the entry is judged, then it is not reported', () => {
+    const rulings = parse(keyed(901));
+    const sut = unqualifiedEntries;
+
+    const result = sut(rulings, [entryOn(['902'])]);
+
+    assert.deepEqual(result, []);
+  });
+
+  it('Given an owner ruling cited only as a counter-case, when the entry is judged, then it is reported', () => {
+    const rulings = parse(against(901), onPrinciple(902));
+    const entry = entryOn(['902'], { counterCases: ['901'] });
+    const sut = unqualifiedEntries;
+
+    const result = sut(rulings, [entry]);
+
+    assert.deepEqual(result, [entry]);
+  });
+});
+
+const supersededBy = (by) => ` Superseded by R-${by}: all.`;
+const oldOwner = (id, status = '') => `${keyless(id)}${status}`;
+const oldAdopted = (id, status = '') => `- R-${id} [] Line. Adopted: x.${status}`;
+const formerAgainst = (tradeOff) =>
+  keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`, tradeOff);
+
+describe('unqualifiedEntries, mixed evidence and inherited lines', () => {
+  const cases = [
+    ['one old line without an adoption', [oldOwner(901)], ['901'], false],
+    ['one old adopted line', [oldAdopted(901)], ['901'], true],
+    ['an old adopted line and a keyed owner line', [oldAdopted(901), keyed(902)], ['901', '902'], false],
+    ['an old adopted line superseding an old owner line', [oldOwner(901, supersededBy(902)), oldAdopted(902)], ['902'], false],
+    ['an old adopted line two supersessions after an old owner line', [oldOwner(901, supersededBy(902)), oldAdopted(902, supersededBy(903)), oldAdopted(903)], ['903'], false],
+    ['an old adopted line beside an owner line superseded by another ruling', [oldOwner(901, supersededBy(903)), oldAdopted(902)], ['902'], true],
+    ['an old adopted line superseding a keyed owner line', [formerAgainst(), oldAdopted(902)], ['902'], true],
+    ['a keyed adopted line superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), onPrinciple(902)], ['902'], false],
+    ['a keyed adopted line superseding an against ruling on its key and pick', [formerAgainst(), onPrinciple(902)], ['902'], false],
+    ['a keyed adopted line superseding an against ruling on another pick', [formerAgainst('a-key -> y-pick'), onPrinciple(902)], ['902'], true],
+    ['a keyed adopted line superseding an against ruling on another key', [formerAgainst('b-key -> x-pick'), onPrinciple(902)], ['902'], true],
+    ['two lines superseding each other, the lower one cited', [oldAdopted(901, supersededBy(902)), oldOwner(902, supersededBy(901))], ['901'], true],
+    ['two lines superseding each other, both cited', [oldAdopted(901, supersededBy(902)), oldOwner(902, supersededBy(901))], ['901', '902'], false],
+    ['a line superseding itself', [oldOwner(901, supersededBy(901))], ['901'], false],
+    ['an owner line cited beside its heir on a precedent only, counted once', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902)], ['901', '902'], true],
+  ];
+  for (const [name, lines, evidence, isReported] of cases) {
+    it(`Given ${name}, when the entry is judged, then reported is ${isReported}`, () => {
+      const rulings = parse(...lines);
+      const entry = entryOn(evidence);
+      const sut = unqualifiedEntries;
+
+      const result = sut(rulings, [entry]);
+
+      assert.deepEqual(result, isReported ? [entry] : []);
+    });
+  }
+});
+
+describe('unqualifiedEntries, the committed files', () => {
+  const committed = (name) => readFileSync(new URL(`../../docs/contributing/${name}`, import.meta.url), 'utf8');
+
+  it('Given the committed doctrine and register, when the entries are judged, then none is reported', () => {
+    const { rulings } = parseRegister(committed('RULINGS.md'));
+    const { entries } = parseDoctrine(committed('DOCTRINE.md'));
+    const sut = unqualifiedEntries;
+
+    const result = sut(rulings, entries);
+
+    assert.ok(entries.length > 0);
+    assert.deepEqual(result, []);
+  });
 });
