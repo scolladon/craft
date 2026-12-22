@@ -43,6 +43,8 @@ describe('parseBasis', () => {
     'xR-936', 'R-936x', 'xPRECEDENT(R-901)', 'PRECEDENT(R-901)x', 'PRECEDENT(R-12)', 'xDOCTRINE(D-91)',
     'DOCTRINE(D-91)x', 'DOCTRINE(D-)', 'xPRINCIPLE(a)', 'PRINCIPLE(a)x', 'xPATTERN(a)', 'PATTERN(a)x',
     'xBRIEF(a)', 'BRIEF(a)x', 'R-936,DOCTRINE(D-91)', 'R-936, ', 'no trade-off', 'no trade-off: ',
+    'PATTERN(/abs/x.js)', 'PATTERN(~/x.js)', 'PATTERN(../x.js)', 'PATTERN(a/../x.js)', 'PATTERN(a//x.js)',
+    'PATTERN(a/./x.js)', 'PATTERN(a x.js)', 'PATTERN(a[0].js)',
     'no trade-off:  ', 'so no trade-off: x', 'R-936, no trade-off: x',
   ];
   for (const text of refused) {
@@ -328,6 +330,7 @@ const entryOn = (evidence, overrides = {}) =>
 const against = (id) => keyed(id, 'Ruled: against the recommendation.');
 const unrecommended = (id) => keyed(id, 'Ruled: no recommendation.');
 const onPrinciple = (id, status = '') => keyed(id, `Adopted: PRINCIPLE(YAGNI).${status}`);
+const undecided = (id) => `- R-${id} [] Line. Trade-off: a-key -> x-pick.`;
 const idsIn = (lines) => parse(...lines).map(({ id }) => String(id));
 
 describe('unqualifiedEntries, lines on one key and pick', () => {
@@ -409,7 +412,9 @@ describe('unqualifiedEntries, mixed evidence and inherited lines', () => {
     ['an old adopted line two supersessions after an old owner line', [oldOwner(901, supersededBy(902)), oldAdopted(902, supersededBy(903)), oldAdopted(903)], ['903'], false],
     ['an old adopted line beside an owner line superseded by another ruling', [oldOwner(901, supersededBy(903)), oldAdopted(902)], ['902'], true],
     ['an old adopted line superseding a keyed owner line', [formerAgainst(), oldAdopted(902)], ['902'], true],
-    ['a keyed adopted line superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), onPrinciple(902)], ['902'], false],
+    ['a keyed adopted line superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), onPrinciple(902)], ['902'], true],
+    ['a keyed owner line superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), keyed(902)], ['902'], false],
+    ['a keyed line with neither a ruling nor an adoption beside a line on a principle', [undecided(901), onPrinciple(902)], ['901', '902'], true],
     ['a keyed adopted line superseding an against ruling on its key and pick', [formerAgainst(), onPrinciple(902)], ['902'], false],
     ['a keyed adopted line superseding an against ruling on another pick', [formerAgainst('a-key -> y-pick'), onPrinciple(902)], ['902'], true],
     ['a keyed adopted line superseding an against ruling on another key', [formerAgainst('b-key -> x-pick'), onPrinciple(902)], ['902'], true],
@@ -465,6 +470,8 @@ describe('duePromotions, lines on one key', () => {
     ['an against ruling, then a with ruling on another pick', [against(901), onYPick(902)], []],
     ['a rejected against ruling', [keyed(901, 'Ruled: against the recommendation. Rejected: no.')], []],
     ['a ruled line superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), unrecommended(902)], []],
+    ['two lines on a principle, one superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), onPrinciple(902), onPrinciple(903)], []],
+    ['a keyed line with neither a ruling nor an adoption and a line on a principle', [undecided(901), onPrinciple(902)], []],
     ['an against ruling superseded by a same-pick line on a principle', [formerAgainst(), onPrinciple(902)], due('x-pick', 902)],
     ['an owner line reached through its heir and a second owner line', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902), keyed(903)], due('x-pick', 902, 903)],
   ];

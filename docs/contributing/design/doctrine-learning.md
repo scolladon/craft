@@ -351,7 +351,11 @@ stay reachable by path, by topic search and through the 20 entries.
 ### Independence and promotion
 
 A line is **live** when it is neither superseded nor rejected. A line inherits from the rulings it
-supersedes when they had the same key and pick, or no key. A pick is **contested** when a live line on
+supersedes when they had the same key and pick. It inherits from a superseded line with no key only
+when the owner ruled the new line, or when the new line has no key either: a line with no key cannot
+show it agrees with its heir, so an adopted keyed line that supersedes an old ruling never borrows the
+owner's voice from it. A keyed line with neither `Ruled:` nor `Adopted:` is malformed and counts as
+nobody's ruling. A pick is **contested** when a live line on
 its key has another pick, or when a line with that pick was vetoed.
 
 A line is **independent** when it is `Ruled:`, or adopted on at least one root basis. So a line
@@ -401,7 +405,7 @@ exit code at 0 (D-10), so an owner who writes a veto in the PR does not turn CI 
 
 | Bin | Kind | Check |
 |---|---|---|
-| `rulings-lint` | finding | segment grammar, order, `Ruled` and `Adopted` exclusive, new form required after its first use |
+| `rulings-lint` | finding | segment grammar, order, `Ruled` and `Adopted` exclusive, new form required after its first use, a `PATTERN` path in the repo-relative form the `[paths]` list requires |
 | `rulings-lint` | finding | a `PRECEDENT` target exists, is earlier, shares key and pick, is a root line, and was not superseded by an id up to the citing line |
 | `rulings-lint` | finding | `PRECEDENT` while an earlier line with another pick was still live at the citing line |
 | `rulings-lint` | finding | bare `R-NNN` with the same key |
@@ -553,8 +557,9 @@ reversal the owner states unasked counts as asked.
 D-1 to D-20 keep their rank and text. Each rests on a ruling the owner made: directly for 19, through
 R-767 for D-20. Nine entries cite a single ruling: D-4, D-6, D-8, D-9, D-15, D-16, D-17, D-19 and D-20.
 Counting rulings would demote entries the owner accepted, so the lint asks for an owner ruling, not a
-number. An old entry later re-pointed to a keyed ruling still passes, because the new line inherits
-from the old one it supersedes.
+number. An old entry later re-pointed to a keyed ruling the owner made still passes, because the new
+line inherits from the old one it supersedes. Re-pointed to a keyed line the session adopted, it
+passes only while another cited ruling is the owner's.
 
 ### Engine shape
 

@@ -3,21 +3,24 @@
  * no owner ruling stands behind, and the doctrine work still pending. Pure, no I/O.
  */
 
+import { isUnsafePath } from './repo-path.js';
 import { formatId } from './ruling-id.js';
 
-const FREE_TEXT = '([^(),]*[^(),\\s][^(),]*)';
+// Blanks, then one visible character, then the rest: one way to match, so no backtracking.
+const FREE_TEXT = '(\\s*[^(),\\s][^(),]*)';
 const BASIS_SEPARATOR = ', ';
 const MAX_IDS_PER_PICK = 3;
 const NO_TRADE_OFF = /^no trade-off: (.*\S.*)$/;
 
 const worded = (word) => new RegExp(`^${word}\\(${FREE_TEXT}\\)$`);
+const repoPath = (text) => (isUnsafePath(text) ? null : text);
 
 const BASIS_TOKENS = [
   ['ruling', /^R-(\d{3,})$/, Number],
   ['precedent', /^PRECEDENT\(R-(\d{3,})\)$/, Number],
   ['doctrine', /^DOCTRINE\(D-(\d+)\)$/, Number],
   ['principle', worded('PRINCIPLE'), String],
-  ['pattern', worded('PATTERN'), String],
+  ['pattern', worded('PATTERN'), repoPath],
   ['brief', worded('BRIEF'), String],
 ];
 
@@ -25,7 +28,8 @@ function parseToken(token) {
   const row = BASIS_TOKENS.find(([, pattern]) => pattern.test(token));
   if (!row) return null;
   const [kind, pattern, read] = row;
-  return { kind, ref: read(pattern.exec(token)[1]) };
+  const ref = read(pattern.exec(token)[1]);
+  return ref === null ? null : { kind, ref };
 }
 
 export function parseBasis(text) {
@@ -62,7 +66,8 @@ function formFindings(rulings) {
 
 const DERIVED_KINDS = new Set(['precedent', 'doctrine']);
 const basesOf = (ruling) => (ruling.adopted === null ? [] : parseBasis(ruling.adopted) ?? []);
-const isOwnerRuled = (ruling) => ruling.adopted === null;
+// A keyed line that names no decider is malformed: it never counts as the owner's voice.
+const isOwnerRuled = (ruling) => ruling.adopted === null && (!isKeyed(ruling) || ruling.ruled !== null);
 const isIndependent = (ruling) => isOwnerRuled(ruling) || basesOf(ruling).some(({ kind }) => !DERIVED_KINDS.has(kind));
 const sameKey = (a, b) => isKeyed(a) && isKeyed(b) && a.tradeOff.key === b.tradeOff.key;
 const samePick = (a, b) => sameKey(a, b) && a.tradeOff.pick === b.tradeOff.pick;
@@ -150,9 +155,13 @@ const isAgainst = (ruling) => ruling.ruled === 'against';
 const isBacked = (sources, independent) => sources.some(isAgainst)
   || (independent.length >= MIN_INDEPENDENT && sources.some(isOwnerRuled));
 
+// A line with no key cannot show it agrees with its heir, so it backs only an heir the owner ruled
+// or another line with no key: an adopted keyed line never borrows the owner's voice from it.
+const inheritsUnkeyed = (heir, former) => !isKeyed(former) && (!isKeyed(heir) || isOwnerRuled(heir));
+
 // An heir always has the higher id, which also ends the walk on a malformed cycle.
 const inheritsFrom = (heir, former) => former.status?.kind === 'superseded' && former.status.by === heir.id
-  && former.id < heir.id && (!isKeyed(former) || samePick(former, heir));
+  && former.id < heir.id && (samePick(former, heir) || inheritsUnkeyed(heir, former));
 const lineage = (ruling, rulings) => [ruling, ...rulings.filter((former) => inheritsFrom(ruling, former))
   .flatMap((former) => lineage(former, rulings))];
 const lineagesOf = (lines, rulings) => [...new Set(lines.flatMap((line) => lineage(line, rulings)))];

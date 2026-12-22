@@ -4,6 +4,7 @@
 
 import { matchGlob } from './glob.js';
 import { precedentFindings } from './precedents.js';
+import { isUnsafePath } from './repo-path.js';
 import { formatId } from './ruling-id.js';
 
 const LINE_PATTERN = /^- R-(\d{3,}) \[([^\]]*)\] (.+)$/;
@@ -231,8 +232,6 @@ export function sliceRulings(rulings, touched) {
   };
 }
 
-const NON_CANONICAL_SEGMENTS = new Set(['', '.', '..']);
-const SAFE_PATH_BREAKERS = /[\s,[]/;
 const BASIS_RULING_REF = /R-(\d{3,})/g;
 
 const finding = (ruling, message) => ({ line: ruling.line, message });
@@ -248,10 +247,6 @@ function orderFindings(rulings) {
   });
   return findings;
 }
-
-// equivalent mutant (startsWith('/') → endsWith('/')): a leading or trailing '/' yields an empty segment, which NON_CANONICAL_SEGMENTS refuses either way
-const isUnsafePath = (path) =>
-  path.startsWith('/') || path.startsWith('~') || path.split('/').some((segment) => NON_CANONICAL_SEGMENTS.has(segment)) || SAFE_PATH_BREAKERS.test(path);
 
 const pathFindings = (ruling) => ruling.paths.filter(isUnsafePath).map((path) =>
   finding(ruling, `path "${path}" must be repo-relative, canonical, without whitespace, "..", "~", "," or brackets`));
