@@ -1,6 +1,6 @@
 # Plan — doctrine-learning
 
-> Source: design doc `docs/contributing/design/doctrine-learning.md` · Rulings `R-779 to R-797`
+> Source: design doc `docs/contributing/design/doctrine-learning.md` · Rulings `R-779 to R-798`
 > The plan is the implementation script AND the knowledge handoff. Part agents start
 > with zero context: whatever a part block omits is paid later as agent rediscovery.
 > `plan-lint.sh` enforces the schema below — the plan phase cannot close without it.
@@ -65,8 +65,9 @@ register and doctrine: no finding, no note.
 3. **Index ids.** Of a pick's lines, independent ones come first, in register order, then derived ones;
    three are kept. A `PRECEDENT` target must be independent, so the citable id has to be visible.
 4. **Notes print only when there is no finding.** Facts are repaired first, then the lint runs again.
-5. **Known limit.** The run skill skips the decisions phase when a design has no candidate row. A note
-   left by a hand veto then waits for the next run that has one, or for a standalone `craft:decisions`.
+5. **A note always has a reader.** The run skill skips the decisions phase when a design has no candidate
+   row, so a note left by a hand veto would wait. Part 10 adds a second condition to that auto-skip row:
+   `doctrine-lint` prints no note.
 
 ## Part 1 — Two new segments in the ruling line
 
@@ -1064,7 +1065,12 @@ it describes no hint and no block loading. Leave it.
    - "**Owner hint (advisory).** For the `requirements` and `design` phases only", "at most 20", "never committed".
    - "**Rulings hint (advisory).** For the `requirements`, `design`, `decisions` and `planning` phases only".
    - The "Agent spawns" invariant holds "**plus the owner hint**".
-2. **GREEN** Run skill. In the bin call, the comment `# only when phase.execution is "inline"` becomes
+   - Sliced on the auto-skip table of step 1, the `decisions` row holds "and `doctrine-lint` prints no note".
+2. **GREEN** Run skill. In the auto-skip table of walk step 1, the `decisions` row starts "the design doc's
+   Decision-candidates section is empty (no load-bearing choice to put to the user)". Insert, right after that
+   closing parenthesis: " and `doctrine-lint` prints no note (run it on the resolved doctrine and rulings files
+   when the doctrine file exists; a `DUE(` or `COUNTER(` note means the phase runs, with zero candidates)". Keep
+   the rest of the row. Then, in the bin call, the comment `# only when phase.execution is "inline"` becomes
    `# when phase.execution is "inline", or the phase has no role`. After "the session follows it." add: "A phase
    with no `role` is assembled with `--inline` too, and its block is loaded into the session, whatever
    `phase.execution` says." In the Rulings hint paragraph, add `requirements` to the phases and read "Append the brief

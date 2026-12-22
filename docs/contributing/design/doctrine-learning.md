@@ -446,6 +446,10 @@ in the session, before or after merge            by hand, in the PR diff or on m
   comment is not in the tree. A comment the owner wants applied is told to the session.
 - `skills/integrate/SKILL.md` step 2 gains one sentence: a ruling the owner overturns before the merge
   goes through `craft:decisions` step 5 first. After the merge, a standalone `craft:decisions` does it.
+- A note must have a reader in every run. Today the run skill auto-skips the decisions phase when the
+  design has no candidate row, so a note left by a hand veto would wait for a later run. The auto-skip
+  row of `decisions` in `skills/run/SKILL.md` gains a second condition: `doctrine-lint` prints no note.
+  With a note pending the phase runs, with zero candidates, and step 5 handles it (R-798).
 - A line deleted by hand is lost evidence, not a veto. The PR body says to append instead.
 - The marks are states, not commands. Reading them twice changes nothing: once the counter-case is
   listed, the note is gone.
@@ -595,7 +599,7 @@ word "retrieval". The sentence does not hold it.
 | `agents/designer.md`, `agents/requirements-writer.md` | locus 3 |
 | `adapters/{aider,antigravity,codex,copilot,cursor,opencode}/agents/craft-{designer,requirements-writer}.md` | written by the sync script |
 | `skills/design/SKILL.md`, `skills/requirements/SKILL.md` | locus 4 |
-| `skills/run/SKILL.md` | step 4: the owner hint, and `requirements` added to the rulings hint; the slot-1 list names the owner hint; the block of a phase with no role is loaded into the session |
+| `skills/run/SKILL.md` | step 4: the owner hint, and `requirements` added to the rulings hint; the slot-1 list names the owner hint; the block of a phase with no role is loaded into the session; step 1: `decisions` is not auto-skipped while `doctrine-lint` prints a note |
 | `skills/decisions/SKILL.md` | preamble and steps 1 to 5 as above |
 | `skills/documentation/SKILL.md` | the Decisions, Doctrine and Veto lines |
 | `skills/integrate/SKILL.md` | one sentence on an overturned ruling |
@@ -635,6 +639,7 @@ word "retrieval". The sentence does not hold it.
 | 15 | How the rate is printed | (a) a documented `awk` command; (b) a new bin; (c) a line in `rulings-lint` | **(a)** | The tokens are fixed, so one command suffices. A bin needs tests and mutation cover for a number read by hand. Trade-off: occasional-report -> command. Basis: PRINCIPLE(YAGNI). R-795 |
 | 16 | The form of this run's own rulings | (a) the new segments, written by hand; (b) today's form | **(a)** | The old lint accepts them (probed) and the new one checks them before the merge. With (b) the measure starts one run later. Trade-off: own-change-records -> new-form. Basis: DOCTRINE(D-14), BRIEF(measurable from now on). R-796 |
 | 17 | Who carries the owner-level sources to a spawned author | (a) the session writes a short hint into slot 1; (b) the agent reads the instruction files; (c) a new bin prints them | **(a)** | The session holds them in every harness. (b) and (c) need one path per harness, some home-rooted, which D-12 forbids in a shipped file. Slot 1 is already the single injection surface. Trade-off: context-carrier -> session-prechew. Basis: DOCTRINE(D-12), PATTERN(skills/run/SKILL.md). R-797 |
+| 18 | Who reads a note when a design has no candidate | (a) the decisions phase is not auto-skipped while `doctrine-lint` prints a note; (b) the note waits for the next run with a candidate, or for a standalone decisions phase | **(a)** | Found while planning. With (b) a veto written by hand has no reader for an unknown number of runs. Trade-off: note-without-a-reader -> run-the-reader. Basis: DOCTRINE(D-15), BRIEF(do not build a writer without its reader). R-798 |
 
 Each Why ends with the ruling that settled the row. R-779 and R-780 record the brief's two owner
 decisions and supersede R-727 and R-725; R-791 supersedes R-726 for the token and its dialog.
