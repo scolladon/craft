@@ -162,7 +162,7 @@ test('Given a split boundary and no session since the one that yielded, when tha
 
 const FOREIGN_HOLDERS = [
   { title: 'a later session joined and yielded in turn', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID)], id: YIELDER_ID },
-  { title: 'the last session record is malformed', lines: [sessionLine(YIELDER_ID), 'demo resolve SESSION: '], id: YIELDER_ID },
+  { title: 'the last session record has an empty id', lines: [sessionLine(YIELDER_ID), 'demo resolve SESSION: '], id: YIELDER_ID },
   { title: 'the ledger names no session', lines: [], id: YIELDER_ID },
   { title: 'the caller has no session id', lines: [sessionLine(YIELDER_ID)], id: '' },
   { title: 'neither the caller nor the ledger has a session id', lines: ['demo resolve SESSION: '], id: '' },
@@ -182,6 +182,16 @@ for (const { title, lines, id } of FOREIGN_HOLDERS) {
     });
   });
 }
+
+test('Given a caller with no session id, when an empty SESSION line is appended, then the ledger keeps its trailing space', () => {
+  withRun({ ledgerLines: [] }, (run) => {
+    const sut = runLedger;
+
+    sut(run.main, ['append', 'demo', 'resolve'], 'SESSION: \n');
+
+    assert.strictEqual(linesOf(run.ledgerPath).pop(), 'demo resolve SESSION: ');
+  });
+});
 
 test('Given a run left open with a crossed boundary and no ledger file, when the same run id opens again, then its first boundary can be crossed', () => {
   withRun({ ledgerLines: [BOUNDARY_LINE] }, (run) => {

@@ -386,3 +386,15 @@ test('Given the ask-relay guide, when the run and edge sections are read, then t
 
   assertIncludesAll(`${runIt} ${edges}`, ['--join', 'run-ledger.sh cross']);
 });
+
+test('Given the run-record token table, when its SESSION row is read, then it allows an empty id for a session with none', () => {
+  const sut = runRecordSpec.split('\n').find((line) => line.startsWith('| `SESSION:'));
+
+  assertIncludesAll(sut, ['{7,63})?$', 'empty for a session with no id']);
+});
+
+test('Given the Done section, when it states the single metrics call, then it covers a run whose sessions have no id', () => {
+  const sut = sliceProse(run, DONE_START, TO_END);
+
+  assert.ok(sut.includes('a run whose sessions have no id'));
+});

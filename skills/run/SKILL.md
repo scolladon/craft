@@ -947,7 +947,7 @@ same posture as a failed `save` above.
 `bash "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/emit-metrics.sh" --run <run-id> --session "$CLAUDE_CODE_SESSION_ID"` once
 from `<main-repo-dir>`; it groups this session's sub-agent transcripts by phase, appends one
 row per agent-spawned phase to `.claude/craft-metrics.md`, and prints what it appended.
-When run-state `sessions[]` is empty (every `continue` run), that single call is all there is.
+When run-state `sessions[]` is empty (a `continue` run, or a run whose sessions have no id), that single call is all there is.
 Otherwise make the same call once per id, with `--session <sid>`, and relay each printed
 `Compactions:` line.
 When this session compacted, it then prints one advisory line,

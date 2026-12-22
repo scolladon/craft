@@ -94,7 +94,7 @@ Thirteen more fixed, greppable tokens join the existing run-record family (`NO-O
 | `BOUNDARY(<next>): <mode>` | `^BOUNDARY\(([a-z][a-z0-9-]*)\): (compact\|split)$` | run skill walk step 0 |
 | `BOUNDARY-CROSSED(<next>): <outcome>` | the outcome grammar of the run skill's "Boundary crossing" | `run-ledger.sh cross` |
 | `BOUNDARY-PASSED(<next>): <reason>` | the two reasons: `background <phase> running`, `nothing ran since the last boundary` | run skill walk step 0 |
-| `SESSION: <session-id>` | `^SESSION: ([0-9a-f][0-9a-f-]{7,63})$` | run skill §0 step 4 and the join step |
+| `SESSION: <session-id, empty for a session with no id>` | `^SESSION: ([0-9a-f][0-9a-f-]{7,63})?$` | run skill §0 step 4 and the join step |
 
 `BOUNDARY-ACK(<next>):` lives only in a tool result, never in the ledger.
 
