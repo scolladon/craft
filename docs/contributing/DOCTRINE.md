@@ -21,7 +21,7 @@ keeps its id and evidence, and covers nothing.
 ## D-3 — A proven defect the change exposes is fixed in the change, not filed
 - **Trigger:** A change exposes a proven defect adjacent to its scope and the recommendation is to file a follow-up.
 - **Rule:** Fix it in the same change, with test cover.
-- **Evidence:** R-234, R-338
+- **Evidence:** R-234, R-338, R-799
 - **Counter-cases:** R-325 — the defect is unreachable on every supported platform, so it is documented
 
 ## D-4 — Code that cannot change behaviour is deleted
