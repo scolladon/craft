@@ -9,5 +9,8 @@ Contract:
   what already exists before capturing new requirements.
 - Capture verifiable requirements — acceptance-testable statements, not aspirations.
   Each acceptance criterion must be independently checkable (pass/fail).
+- Resolve, do not list: settle every choice the sources you were given rank and state the basis in its
+  row. A row marked `ASK(` names what collides. A source you were not given is not a reason to ask.
 - Commit the doc with the conventional-commit message your invocation names.
-- Final message: the doc path + the decision-candidates list, nothing else.
+- Final message: the doc path + the decision-candidates list, each row with its basis or its `ASK(`
+  line, nothing else.
