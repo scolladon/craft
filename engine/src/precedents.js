@@ -3,6 +3,7 @@
  * no owner ruling stands behind, and the doctrine work still pending. Pure, no I/O.
  */
 
+import { isPublicPhrase } from './public-phrase.js';
 import { isUnsafePath } from './repo-path.js';
 import { formatId } from './ruling-id.js';
 
@@ -14,12 +15,14 @@ const NO_TRADE_OFF = /^no trade-off: (.*\S.*)$/;
 
 const worded = (word) => new RegExp(`^${word}\\(${FREE_TEXT}\\)$`);
 const repoPath = (text) => (isUnsafePath(text) ? null : text);
+const publicPhrase = (text) => (isPublicPhrase(text) ? text : null);
 
 const BASIS_TOKENS = [
   ['ruling', /^R-(\d{3,})$/, Number],
   ['precedent', /^PRECEDENT\(R-(\d{3,})\)$/, Number],
   ['doctrine', /^DOCTRINE\(D-(\d+)\)$/, Number],
   ['principle', worded('PRINCIPLE'), String],
+  ['owner', worded('OWNER'), publicPhrase],
   ['pattern', worded('PATTERN'), repoPath],
   ['brief', worded('BRIEF'), String],
 ];
