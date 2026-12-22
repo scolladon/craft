@@ -36,6 +36,8 @@ const ATTACHED = [
   ['a comment that opens in the middle of a line', ['Some text <!--', 'PUBLIC: a', '-->']],
   ['a reference definition that opens a title', ['[//]: # (', 'PUBLIC: a', ')']],
   ['a link title that spans lines', ['See [a link](https://x "title', 'PUBLIC: a', '") here.']],
+  ['a line that holds a form feed alone', ['Some text <!--', '\f', 'PUBLIC: a', '-->']],
+  ['a line that holds a no-break space alone', ['Some text <!--', '\u00a0', 'PUBLIC: a', '-->']],
 ];
 
 // Outside a fence, each of these lines makes what follows it unplaceable.
