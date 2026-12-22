@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { TO_END, sliceProse } = require('./helpers/region-slice');
+const { TO_END, sliceRegion, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const run = fs.readFileSync(path.join(ROOT, 'skills', 'run', 'SKILL.md'), 'utf8');
@@ -371,6 +371,30 @@ test('Given the customizing guide, when the boundaries section is read, then it 
     'continued in the yielding session',
     'Once another session has joined, the old one can no longer take the run back',
     'boundary before <next> — type to continue',
+  ]);
+});
+
+const boundaryModeRow = (mode) =>
+  sliceRegion(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START)
+    .split('\n')
+    .find((line) => line.startsWith(`| \`${mode}\` |`));
+
+test('Given the customizing guide, when the boundary modes table is read, then compact is the default and continue is not', () => {
+  const sut = boundaryModeRow;
+
+  const result = { compact: sut('compact'), continued: sut('continue') };
+
+  assert.ok(result.compact.includes('This is the default.'));
+  assert.ok(!result.continued.includes('This is the default.'));
+});
+
+test('Given the customizing guide, when the boundaries section is read, then it gives the line that keeps a run in the same uncompacted session', () => {
+  const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
+
+  assertIncludesAll(sut, [
+    'pipeline: { boundaries: continue }',
+    '/craft:run --boundaries continue',
+    'continues by itself',
   ]);
 });
 

@@ -74,7 +74,8 @@ Evidence under `<main-repo-dir>/.claude/spike-boundary/` (not committed); P10 to
 ## Requirements
 
 - **R1.** `continue` is today's behaviour, byte for byte: no new ledger line, no new tool call.
-  Every binding without the craft mod gets it unless it asks for `split`.
+  A binding without the craft mod resolves to `compact` like any other, and walks on at each
+  boundary: no mod answers.
 - **R2.** A boundary is an explicit ledger token `BOUNDARY(<next>): <mode>`, appended after the
   previous phase is done with a green gate, naming the next phase. It is the run's last record
   when the turn ends. A turn end with any other last record never compacts.
@@ -138,7 +139,7 @@ arrays. The block table is a frozen constant in the same file.
 |---|---|
 | `--boundaries <continue\|compact\|split>` on the invocation | highest |
 | `pipeline.boundaries` in the manifest | middle |
-| default (see DC-1) | lowest |
+| default: compact (R-775; DC-1 records the first choice) | lowest |
 
 `pipeline-resolve` parses the flag, reads the key and adds `boundaries: { mode, before: [s1, s2, s3] }`
 to the Resolution. When the mode is not `continue` it also adds one `record[]` line:
@@ -648,7 +649,7 @@ with a token estimate and the owner's OK first.
   flag and the `YIELDED` status.
 - A model or effort per block. Not asked.
 - The user's `autoCompactWindow`. It stays the safety net inside a block (R-374).
-- A compaction trigger for other bindings. They get `continue` and `split`.
+- A compaction trigger for other bindings. Under `compact` they walk on uncompacted.
 - Permission requests through the relay (R-745).
 - A boundary inside block 4. The background harness runs there.
 - Starting the next session for the person. Undriven, the person pastes the resume prompt.

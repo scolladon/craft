@@ -462,26 +462,31 @@ phase left after it does nothing.
 
 | Mode | What happens at a boundary |
 |---|---|
-| `continue` | Nothing. The run walks on in the same session. This is the default. |
-| `compact` | The session ends a turn, craft compacts it, and the run continues. |
+| `continue` | Nothing. The run walks on in the same session. |
+| `compact` | The session ends a turn, craft compacts it, and the run continues. This is the default. |
 | `split` | The run stops. You continue it in a new session. |
 
 Pick a mode for one run:
 
 ```bash
-/craft:run --boundaries compact add a CSV format to the export command
+/craft:run --boundaries continue add a CSV format to the export command
 ```
 
-Or pin it for the repository in `.claude/workflow.md`. The flag wins over the manifest.
+To keep the 2.1.0 behaviour for the repository, copy this line into the frontmatter of
+`.claude/workflow.md`. The flag wins over the manifest.
 
 ```yaml
-pipeline:
-  boundaries: compact
+pipeline: { boundaries: continue }
 ```
 
-- `compact` compacts from 120000 context tokens up. Below that the run walks on and the
-  ledger records why.
-- A `claude -p` or SDK session walks on uncompacted: no boundary mod answers there.
+When the manifest already has a `pipeline:` key, add `boundaries: continue` under it.
+
+- At a `compact` boundary, an interactive or background session, driven or not, continues by
+  itself after the compaction. Nobody has to type.
+- `compact` compacts from 120000 context tokens up. Below that the session still ends its turn,
+  then goes on uncompacted and the ledger records why.
+- A `claude -p` or SDK session walks on uncompacted: no boundary mod answers there. A tool with
+  no craft mod also walks on uncompacted.
 - The status line reads `boundary before <next> — type to continue` when a compact boundary
   stalls. Type anything to continue without the compaction.
 - `split` prints a command: `/craft:run --join <run-id>`. Run it in a new session started in
