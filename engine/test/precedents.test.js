@@ -188,13 +188,22 @@ describe('precedentFindings, a precedent citation', () => {
 });
 
 describe('precedentFindings, a bare ruling reference', () => {
-  it('Given a bare reference to a line with the same key, when checked, then it asks for a precedent', () => {
-    const rulings = parse(keyed(901), keyed(905, 'Adopted: R-901.', 'a-key -> y-pick'));
+  it('Given a bare reference to a line with the same key and pick, when checked, then it asks for a precedent', () => {
+    const rulings = parse(keyed(901), keyed(905, 'Adopted: R-901.'));
     const sut = precedentFindings;
 
     const result = sut(rulings);
 
     assert.deepEqual(result, [{ line: 4, message: 'R-901 has the same key: write PRECEDENT(R-901)' }]);
+  });
+
+  it('Given a bare reference to a line with the same key and another pick, when checked, then it says the line cannot be a basis', () => {
+    const rulings = parse(keyed(901), keyed(905, 'Adopted: R-901.', 'a-key -> y-pick'));
+    const sut = precedentFindings;
+
+    const result = sut(rulings);
+
+    assert.deepEqual(result, [{ line: 4, message: 'R-901 has the same key and another pick: it cannot be a basis' }]);
   });
 
   const clean = [

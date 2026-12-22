@@ -84,7 +84,8 @@ function precedentProblem(citing, target, rulings) {
 
 function bareRulingProblem(citing, target) {
   const name = formatId(target.id);
-  return sameKey(citing, target) ? `${name} has the same key: write PRECEDENT(${name})` : null;
+  if (samePick(citing, target)) return `${name} has the same key: write PRECEDENT(${name})`;
+  return opposes(citing, target) ? `${name} has the same key and another pick: it cannot be a basis` : null;
 }
 
 const CITATION_CHECKS = new Map([

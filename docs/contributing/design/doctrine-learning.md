@@ -379,7 +379,8 @@ Three lint rules close the ways around it:
 
 - A `PRECEDENT` target must be a root line, not one resting only on `PRECEDENT` or `DOCTRINE`. Chains
   have depth one, so `grep 'PRECEDENT(R-901)'` finds every line a veto of R-901 puts in doubt.
-- A bare `R-NNN` whose line has the same key is refused: write `PRECEDENT(R-NNN)`.
+- A bare `R-NNN` whose line has the same key is refused. With the same pick: write `PRECEDENT(R-NNN)`.
+  With another pick, the line cannot be a basis at all, and the finding says so.
 - An entry whose evidence is all keyed must hold a `Ruled: against`, or two independent lines with one
   `Ruled:`. Any other entry must cite at least one ruling without `Adopted:`, directly or through the
   ruling it supersedes.
