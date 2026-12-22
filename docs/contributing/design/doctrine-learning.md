@@ -355,7 +355,10 @@ supersedes when they had the same key and pick. It inherits from a superseded li
 when the owner ruled the new line, or when the new line has no key either: a line with no key cannot
 show it agrees with its heir, so an adopted keyed line that supersedes an old ruling never borrows the
 owner's voice from it. A keyed line with neither `Ruled:` nor `Adopted:` is malformed and counts as
-nobody's ruling. A pick is **contested** when a live line on
+nobody's ruling. Only the owner reverses a ruling: a line that supersedes another pick on its key is
+`Ruled:`. An adopted one is refused, unless a later ruling of the owner in its lineage made the
+reversal and the adopted line only refines it. Without that rule an adopted line could supersede the
+owner's latest ruling and inherit an older `Ruled: against` for its own pick. A pick is **contested** when a live line on
 its key has another pick, or when a line with that pick was vetoed.
 
 A line is **independent** when it is `Ruled:`, or adopted on at least one root basis. So a line
@@ -409,6 +412,8 @@ exit code at 0 (D-10), so an owner who writes a veto in the PR does not turn CI 
 | `rulings-lint` | finding | a `PRECEDENT` target exists, is earlier, shares key and pick, is a root line, and was not superseded by an id up to the citing line |
 | `rulings-lint` | finding | `PRECEDENT` while an earlier line with another pick was still live at the citing line |
 | `rulings-lint` | finding | bare `R-NNN` with the same key |
+| `rulings-lint` | finding | an `Adopted:` line that supersedes another pick on its key, unless a later ruling of the owner in its lineage made the reversal |
+| `doctrine-lint` | finding | every finding of `rulings-lint` on the register: no note is computed from a register its own lint refuses |
 | `doctrine-lint` | finding | an entry that breaks the third rule above |
 | `doctrine-lint` | note | `DUE(<key>): <pick> from R-a, R-b` when no entry cites a line of that key and pick |
 | `doctrine-lint` | note | `COUNTER(D-n): R-NNN opposes` or `COUNTER(D-n): R-NNN vetoed` when an entry lacks that counter-case |
@@ -491,12 +496,12 @@ cited there, since the Evidence bullet may not be empty.
 |---|---|
 | Preamble | names the six sources, and that instructions and notes come from the session's own context. New item: standalone, assemble the contract block with `--descriptor-id decisions --inline` and follow it |
 | 1 triage | read the index and the doctrine; run `doctrine-lint`, also with zero candidates; apply the test; cite every ranking source. The text is below |
-| 2 conversation | under (c), show the two values that collide; capture `with`, `against` or `no recommendation` |
+| 2 conversation | show the recommendation of the row, from the design doc or the requirements doc; under (c), show the two values that collide; capture `with`, `against` or `no recommendation` |
 | 2b harvest | removed, with the dialog and the `DOCTRINE-HARVEST` token |
 | 3 no-op | same token; the justification may name any basis |
 | 4 interaction | a voided adopted choice is triaged again by the same test, instead of always asked |
 | 5 authoring | write the new segments. After all ruling commits, create the doctrine file if absent, run `doctrine-lint`, handle each `DUE` and each `COUNTER`, and run it again until no note remains |
-| 6 scope-fold | unchanged |
+| 6 scope-fold | a ruling against a row revises the doc that holds the row: the requirements doc first when the row is its own, then the design written against it |
 
 Step 1, the sentence that triggers a question:
 

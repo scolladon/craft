@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { sliceProse } = require('./helpers/region-slice');
+const { TO_END, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const PREAMBLE = /^## Preamble/;
@@ -48,6 +48,7 @@ const TRIAGE_RULES = [
   ['two opposite instructions rank nothing', 'Two instructions that rank the options in opposite ways rank nothing: (c).'],
   ['an unmatched principle does not count', 'A `PRINCIPLE` that matches no instruction or note in this session does not count.'],
   ['a key is reused only for the same question', 'Reuse a key only when the question is the same: open the cited line and compare.'],
+  ['a pattern basis names a path in the register form', 'A `PATTERN` path is repo-relative, with no trailing slash, blank or bracket.'],
 ];
 for (const [name, sentence] of TRIAGE_RULES) {
   test(`Given the decisions skill step 1, when read, then ${name}`, () => {
@@ -227,4 +228,30 @@ test('Given the decisions skill, when read, then it appends one register line pe
   assert.ok(authoring.includes('docs(rulings): R-NNN <statement>'));
   assert.ok(authoring.includes('Superseded by R-M: <scope>.'));
   assert.ok(authoring.includes('DECISION-REVERSAL(R-N): <scope> -> R-M'));
+});
+
+test('Given the decisions skill step 2, when read, then the question shows the recommendation of the row itself', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_2, STEP_3);
+
+  assert.ok(result.includes("with the row's recommendation"));
+});
+
+test('Given the decisions skill step 5, when read, then only the owner reverses a ruling', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_5, STEP_6);
+
+  assert.ok(result.includes('the line that reverses another pick on its key is `Ruled:`, and `rulings-lint` refuses an adopted one'));
+});
+
+test('Given the decisions skill step 6, when read, then a ruling against a row revises the doc that holds it, the requirements doc first', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_6, TO_END);
+
+  assert.ok(result.includes("deviates from a candidate row's recommendation"));
+  assert.ok(result.includes('**craft:requirements-writer**, committing `docs(requirements): revise <slug> against rulings <range>`'));
+  assert.ok(result.includes('committing `docs(design): revise <slug> against rulings <range>`'));
 });

@@ -32,6 +32,20 @@ describe('parseBasis', () => {
     });
   }
 
+  it('Given an unclosed token of 100000 characters, when the basis is parsed, then it is refused within a second of processor time', () => {
+    const UNCLOSED_LENGTH = 100000;
+    const BUDGET_MICROSECONDS = 1000000;
+    const text = `BRIEF(${'a'.repeat(UNCLOSED_LENGTH)}`;
+    const sut = parseBasis;
+    const before = process.cpuUsage();
+
+    const result = sut(text);
+
+    const { user, system } = process.cpuUsage(before);
+    assert.equal(result, null);
+    assert.ok(user + system < BUDGET_MICROSECONDS);
+  });
+
   it('Given two tokens, when the basis is parsed, then both are returned in order', () => {
     const sut = parseBasis;
 
@@ -160,6 +174,8 @@ describe('precedentFindings, a precedent citation', () => {
     ['the target was superseded and the pick is contested', [keyed(901, `${OWNER} Superseded by R-903: all.`), opposing(902), citing(901)], 'PRECEDENT(R-901) was already superseded'],
     ['an earlier line has another pick', [keyed(901), opposing(902), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
     ['the opposing line is superseded only after the line', [keyed(901), opposing(902, ' Superseded by R-906: all.'), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
+    ['the opposing line is superseded later and a line in between belongs to another chain', [keyed(901), opposing(902, ' Superseded by R-907: all.'), keyed(903, `${OWNER} Superseded by R-908: all.`, 'b-key -> z-pick'), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
+    ['the opposing line is live and a superseded line lies between it and the citing one', [keyed(901), opposing(902), keyed(903, `${OWNER} Superseded by R-908: all.`, 'b-key -> z-pick'), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
     ['the opposing line shares its later superseder with an older line only', [keyed(901, `${OWNER} Superseded by R-907: all.`), opposing(902, ' Superseded by R-907: all.'), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
     ['the opposing line shares its later superseder with a line written after the citing one', [keyed(901), opposing(902, ' Superseded by R-907: all.'), citing(901), keyed(906, `${OWNER} Superseded by R-907: all.`)], 'PRECEDENT(R-901) is contested by R-902'],
   ];
@@ -180,7 +196,6 @@ describe('precedentFindings, a precedent citation', () => {
     ['the target is superseded only after the line', [keyed(901, `${OWNER} Superseded by R-906: all.`), citing(901)]],
     ['the target was vetoed', [keyed(901, `${OWNER} Rejected: no.`), citing(901)]],
     ['the opposing line was vetoed', [keyed(901), opposing(902, ' Rejected: no.'), citing(901)]],
-    ['the opposing line was superseded by the line', [keyed(901), opposing(902, ' Superseded by R-905: all.'), citing(901)]],
     ['the opposing line was superseded before the line', [keyed(901), opposing(902, ' Superseded by R-903: all.'), citing(901)]],
     ['the opposing line was superseded by the target, and both were re-pointed to a later reversal', [opposing(902, ' Superseded by R-907: all.'), keyed(903, `${OWNER} Superseded by R-907: all.`), citing(903)]],
     ['the opposing line was superseded by the citing line, and both were re-pointed to a later reversal', [keyed(901), opposing(902, ' Superseded by R-907: all.'), keyed(905, `${ON_PRECEDENT} Superseded by R-907: all.`)]],
@@ -607,4 +622,45 @@ describe('missingCounterCases, a line against an entry whose evidence is one key
       counter(902, 'opposes', 2), counter(903, 'opposes', 2), counter(902, 'opposes'), counter(903, 'opposes'),
     ]);
   });
+});
+
+const reverses = (id) => `an adopted line cannot reverse R-${id} on its key: a reversal is "Ruled:"`;
+
+describe('precedentFindings, a line that supersedes another pick on its key', () => {
+  const reported = [
+    ['an adopted line supersedes an owner ruling with another pick', [opposing(901, supersededBy(905)), onPrinciple(905)], [901]],
+    ['an adopted line supersedes an adopted line with another pick', [onYPick(901, `Adopted: PRINCIPLE(YAGNI).${supersededBy(905)}`), onPrinciple(905)], [901]],
+    ['an adopted line supersedes the owner ruling that followed an older ruling for its pick', [keyed(901, `Ruled: against the recommendation.${supersededBy(905)}`), opposing(902, supersededBy(905)), onPrinciple(905)], [902]],
+    ['a line adopted on a precedent supersedes the opposing line, which then no longer contests it', [keyed(901), opposing(902, supersededBy(905)), citing(901)], [902]],
+    ['an adopted line supersedes two owner rulings with another pick', [opposing(901, supersededBy(905)), opposing(902, supersededBy(905)), onPrinciple(905)], [901, 902]],
+  ];
+  for (const [name, lines, reversed] of reported) {
+    it(`Given ${name}, when checked, then the adopted line is refused once per ruling it reverses`, () => {
+      const rulings = parse(...lines);
+      const sut = precedentFindings;
+
+      const result = sut(rulings);
+
+      assert.deepEqual(result, reversed.map((id) => ({ line: 2 + lines.length, message: reverses(id) })));
+    });
+  }
+
+  const clean = [
+    ['an owner ruling supersedes a line with another pick', [opposing(901, supersededBy(905)), keyed(905)]],
+    ['an adopted line refines the owner ruling that reversed the line', [opposing(901, supersededBy(905)), keyed(902, `${OWNER}${supersededBy(905)}`), onPrinciple(905)]],
+    ['an adopted line supersedes a line with the same pick', [keyed(901, `${OWNER}${supersededBy(905)}`), onPrinciple(905)]],
+    ['an adopted line supersedes a line of another key', [keyed(901, `${OWNER}${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)]],
+    ['an adopted line supersedes an old line with no key', [oldOwner(901, supersededBy(905)), onPrinciple(905)]],
+    ['a line with another pick is superseded by an id with no line', [opposing(901, supersededBy(999)), onPrinciple(905)]],
+  ];
+  for (const [name, lines] of clean) {
+    it(`Given ${name}, when checked, then nothing is found`, () => {
+      const rulings = parse(...lines);
+      const sut = precedentFindings;
+
+      const result = sut(rulings);
+
+      assert.deepEqual(result, []);
+    });
+  }
 });

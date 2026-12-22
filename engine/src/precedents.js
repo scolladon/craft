@@ -76,23 +76,27 @@ const isRejected = (ruling) => ruling.status?.kind === 'rejected';
 const isSuperseded = (ruling) => ruling.status?.kind === 'superseded';
 const isSupersededUpTo = (ruling, id) => isSuperseded(ruling) && ruling.status.by <= id;
 
+// The superseded lines by the id that supersedes them: built once per call, read once per line.
+const formersByHeir = (rulings) => new Map(groupBy(rulings.filter(isSuperseded), (former) => former.status.by));
+const formersOf = (id, formers) => formers.get(id) ?? [];
+
 // A reversal re-points every pointer to the head of the chain, so the head no longer dates the
 // first supersession: a line of the same chain written between the two lines does.
-const wasSupersededWithin = (other, citing, rulings) => isSuperseded(other) && rulings.some((link) =>
-  other.id < link.id && link.id <= citing.id && isSuperseded(link) && link.status.by === other.status.by);
+const wasSupersededWithin = (other, citing, formers) => isSuperseded(other)
+  && formersOf(other.status.by, formers).some((link) => other.id < link.id && link.id <= citing.id);
 
 // Judged at the citing line, so a later reversal never makes an old line wrong.
-const contests = (other, citing, rulings) =>
+const contests = (other, citing, formers) =>
   other.id < citing.id && opposes(citing, other) && !isRejected(other)
-  && !isSupersededUpTo(other, citing.id) && !wasSupersededWithin(other, citing, rulings);
+  && !isSupersededUpTo(other, citing.id) && !wasSupersededWithin(other, citing, formers);
 
-function precedentProblem(citing, target, rulings) {
+function precedentProblem(citing, target, { rulings, formers }) {
   const name = `PRECEDENT(${formatId(target.id)})`;
   if (target.id >= citing.id) return `${name} is not an earlier ruling`;
   if (!samePick(citing, target)) return `${name} has another trade-off`;
   if (!isIndependent(target)) return `${name} rests only on a precedent or a doctrine entry`;
   if (isSupersededUpTo(target, citing.id)) return `${name} was already superseded`;
-  const opponent = rulings.find((other) => contests(other, citing, rulings));
+  const opponent = rulings.find((other) => contests(other, citing, formers));
   return opponent ? `${name} is contested by ${formatId(opponent.id)}` : null;
 }
 
@@ -108,10 +112,11 @@ const CITATION_CHECKS = new Map([
 ]);
 
 // A missing target is left to the register's own "has no line" check.
-function citationFindings(citing, rulings, byId) {
+function citationFindings(citing, register) {
+  const { byId } = register;
   return basesOf(citing)
     .filter(({ kind, ref }) => CITATION_CHECKS.has(kind) && byId.has(ref))
-    .map(({ kind, ref }) => CITATION_CHECKS.get(kind)(citing, byId.get(ref), rulings))
+    .map(({ kind, ref }) => CITATION_CHECKS.get(kind)(citing, byId.get(ref), register))
     .filter((problem) => problem !== null)
     .map((problem) => finding(citing, problem));
 }
@@ -159,12 +164,9 @@ const isBacked = (sources, independent) => sources.some(isAgainst)
 // or another line with no key: an adopted keyed line never borrows the owner's voice from it.
 const inheritsUnkeyed = (heir, former) => !isKeyed(former) && (!isKeyed(heir) || isOwnerRuled(heir));
 
-// The superseded lines by the id that supersedes them: built once per call, read once per line.
-const formersByHeir = (rulings) => new Map(groupBy(rulings.filter(isSuperseded), (former) => former.status.by));
-
 // An heir always has the higher id.
 const inheritsFrom = (heir, former) => former.id < heir.id && (samePick(former, heir) || inheritsUnkeyed(heir, former));
-const inheritedBy = (heir, formers) => (formers.get(heir.id) ?? []).filter((former) => inheritsFrom(heir, former));
+const inheritedBy = (heir, formers) => formersOf(heir.id, formers).filter((former) => inheritsFrom(heir, former));
 
 // A line is walked once, whatever the number of paths that reach it.
 function lineage(ruling, formers) {
@@ -232,7 +234,7 @@ const restsOn = (ruling, entry) => basesOf(ruling).some(({ kind, ref }) => kind 
 const isVetoedAgainst = (line, entry, evidence) =>
   isRejected(line) && (restsOn(line, entry) || evidence.some((cited) => samePick(line, cited)));
 
-const reverses = (line, entry, formers) => (formers.get(line.id) ?? [])
+const reverses = (line, entry, formers) => formersOf(line.id, formers)
   .some((former) => opposes(line, former) && restsOn(former, entry));
 
 const isOpposing = (line, entry, evidence, formers) =>
@@ -257,8 +259,26 @@ export function missingCounterCases(rulings, entries) {
   return entries.filter((entry) => !entry.withdrawn).flatMap((entry) => counterCasesOf(entry, rulings, formers));
 }
 
+// A pointer names the head of its chain, which may be an adopted line refining a later ruling of
+// the owner: that ruling is in the head's lineage, and it is the one that reversed the line.
+const isReversedByOwner = (heir, former, formers) =>
+  lineage(heir, formers).some((line) => isOwnerRuled(line) && line.id > former.id);
+
+const reversalMessage = (former) =>
+  `an adopted line cannot reverse ${formatId(former.id)} on its key: a reversal is "Ruled:"`;
+
+// Only the owner reverses a ruling, so no adopted line borrows a voice it has just overturned.
+function reversalFindings({ rulings, byId, formers }) {
+  return rulings.filter(isSuperseded).flatMap((former) => {
+    const heir = byId.get(former.status.by);
+    const isUnbacked = heir !== undefined && opposes(heir, former) && !isReversedByOwner(heir, former, formers);
+    return isUnbacked ? [finding(heir, reversalMessage(former))] : [];
+  });
+}
+
 export function precedentFindings(rulings) {
   const byId = new Map(rulings.map((ruling) => [ruling.id, ruling]));
-  const citations = rulings.flatMap((ruling) => citationFindings(ruling, rulings, byId));
-  return [...formFindings(rulings), ...citations];
+  const register = { rulings, byId, formers: formersByHeir(rulings) };
+  const citations = rulings.flatMap((ruling) => citationFindings(ruling, register));
+  return [...formFindings(rulings), ...citations, ...reversalFindings(register)];
 }

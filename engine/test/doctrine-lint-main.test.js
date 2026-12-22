@@ -121,7 +121,7 @@ describe('doctrine-lint main', () => {
     assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: R-901 does not resolve\n`);
   });
 
-  it('Given a cited id on two register lines, the first superseded, when main runs, then it reports the id is ambiguous', () => {
+  it('Given a cited id on two register lines, the first superseded, when main runs, then it reports the duplicate and that the id is ambiguous', () => {
     const doctrine = `${entry(1, { Evidence: 'R-901 — why' })}\n`;
     const registerText = register(line(901, ' Superseded by R-902: the whole ruling.'), line(901), line(902));
     const argv = [DOCTRINE, REGISTER];
@@ -129,7 +129,7 @@ describe('doctrine-lint main', () => {
     const result = run(argv, { doctrine, registerText });
 
     assert.equal(result.code, EXIT_INVALID);
-    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: R-901 is ambiguous\n`);
+    assert.equal(result.out, `doctrine-lint: ${REGISTER}:4: duplicate id R-901\ndoctrine-lint: ${DOCTRINE}:1: D-1: R-901 is ambiguous\n`);
   });
 
   it('Given a cited ruling that is superseded, when main runs, then it reports it is superseded', () => {
@@ -326,6 +326,16 @@ describe('doctrine-lint main, notes', () => {
     const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901 — why' }), registerText });
 
     assert.equal(result.out, `doctrine-lint: DUE(other-key): go from R-905\ndoctrine-lint: COUNTER(D-1): R-923 opposes\n${okLine(1)}`);
+  });
+
+  it('Given a register its own lint refuses, when main runs, then the register finding is printed, no note, and it returns 2', () => {
+    const forged = [keyed(901, 'cut', `${AGAINST} Superseded by R-903: all.`), keyed(902, 'keep', `${WITH} Superseded by R-903: all.`), keyed(903, 'cut', 'Adopted: PRINCIPLE(YAGNI).')];
+    const registerText = register(line(546), ...forged);
+
+    const result = run(argv, { doctrine: doctrineOn(), registerText });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${REGISTER}:6: an adopted line cannot reverse R-902 on its key: a reversal is "Ruled:"\n`);
   });
 
   it('Given a finding and a due promotion, when main runs, then only the finding is printed and it returns 2', () => {

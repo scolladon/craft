@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseDoctrine } from './doctrine.js';
-import { parseRegister } from './rulings.js';
+import { parseRegister, parsedRegisterFindings } from './rulings.js';
 import { duePromotions, missingCounterCases, unqualifiedEntries } from './precedents.js';
 import { formatId } from './ruling-id.js';
 import { isRegularFile, safeLabel } from './cli-io.js';
@@ -35,11 +35,12 @@ function missingInput(args, deps) {
 
 function lintFindings(doctrineArg, registerArg, deps) {
   const doctrine = parseDoctrine(deps.readFile(resolve(deps.cwd(), doctrineArg)));
-  const { rulings, errors } = parseRegister(deps.readFile(resolve(deps.cwd(), registerArg)));
+  const register = parseRegister(deps.readFile(resolve(deps.cwd(), registerArg)));
+  const { rulings } = register;
   const rulingsById = groupById(rulings);
   const findings = [
     ...doctrine.errors.map((error) => formatFinding(`${safeLabel(doctrineArg)}:${error.line}`, error.message)),
-    ...errors.map((error) => formatFinding(`${safeLabel(registerArg)}:${error.line}`, error.message)),
+    ...parsedRegisterFindings(register).map((error) => formatFinding(`${safeLabel(registerArg)}:${error.line}`, error.message)),
     ...citationFindings(doctrine.entries, safeLabel(doctrineArg), rulingsById),
     ...qualificationFindings(rulings, doctrine.entries, safeLabel(doctrineArg)),
     ...orphanFindings(rulings, doctrine.entries, safeLabel(registerArg)),

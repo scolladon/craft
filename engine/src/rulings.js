@@ -279,7 +279,15 @@ function basisFindings(ruling, byId) {
  * @returns {{ line: number, message: string }[]}
  */
 export function registerFindings(content) {
-  const { rulings, errors } = parseRegister(content);
+  return parsedRegisterFindings(parseRegister(content));
+}
+
+/**
+ * The same checks on a register that is already parsed, for a caller that also needs its lines.
+ * @param {{ rulings: object[], errors: { line: number, message: string }[] }} register
+ * @returns {{ line: number, message: string }[]}
+ */
+export function parsedRegisterFindings({ rulings, errors }) {
   const byId = new Map(rulings.map((ruling) => [ruling.id, ruling]));
   const semantic = [
     ...orderFindings(rulings),

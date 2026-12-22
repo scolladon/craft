@@ -73,9 +73,10 @@ ENTIRELY session-owned — never delegated.
    | `BRIEF(<words>)` | what the resolved brief states |
    | `no trade-off: <reason>` | the options differ only in mechanics, or the pick loses on no value |
 
-   The text inside a token holds no comma and no parenthesis. `no trade-off` stands alone.
+   The text inside a token holds no comma and no parenthesis. A `PATTERN` path is repo-relative,
+   with no trailing slash, blank or bracket. `no trade-off` stands alone.
 2. **Escalated candidates → user conversation.** Per escalated candidate: present ≤3 options
-   with the design's recommendation; under (c), the question names both values that collide.
+   with the row's recommendation; under (c), the question names both values that collide.
    Capture the user's decision, and how it stands to the recommendation: `with the
    recommendation`, `against the recommendation` (an edited recommended option counts as
    against), or `no recommendation` when none was shown.
@@ -131,7 +132,9 @@ ENTIRELY session-owned — never delegated.
 
    **Reversal.** When a settled decision reverses ruling R-N, one commit: append the new
    line R-M; append ` Superseded by R-M: <scope>.` to R-N, keeping the line; re-point every
-   `Superseded by R-N` pointer to R-M. When R-N is cited as doctrine evidence or
+   `Superseded by R-N` pointer to R-M. A reversal is a conflict (a), so the owner rules it:
+   the line that reverses another pick on its key is `Ruled:`, and `rulings-lint` refuses an
+   adopted one. When R-N is cited as doctrine evidence or
    counter-case, change the entry in the same commit; a counter-case R-N becomes R-M, or goes when
    R-M agrees with the Rule:
 
@@ -145,7 +148,11 @@ ENTIRELY session-owned — never delegated.
    Then emit one `DECISION-REVERSAL(R-N): <scope> -> R-M` line per reversal this run, `<scope>`
    the same string verbatim as the one on the register line so the token and the register
    cannot disagree.
-6. **Scope-fold rule:** if any decision deviates from the design's recommendation,
-   spawn a FRESH **craft:designer** to revise — fed the R-ids + design-doc PATH (the
-   committed artifacts, read in-place; never your conversation) — committing
-   `docs(design): revise <slug> against rulings <range>` BEFORE the planning phase.
+6. **Scope-fold rule:** if any decision deviates from a candidate row's recommendation,
+   the doc that holds the row is revised BEFORE the planning phase, by a FRESH author fed
+   the R-ids + the doc PATH (the committed artifacts, read in-place; never your
+   conversation). A design row: spawn a FRESH **craft:designer** to revise, committing
+   `docs(design): revise <slug> against rulings <range>`. A requirements row: first spawn a
+   FRESH **craft:requirements-writer**, committing
+   `docs(requirements): revise <slug> against rulings <range>`, then the designer as for a
+   design row, because the design was written against the requirements.

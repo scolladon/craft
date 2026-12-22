@@ -14,7 +14,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 ### Changed
 - The design and requirements authors settle each choice from your rulings, doctrine, instructions and code, and state the basis. The decisions phase asks only on a conflict, an irreversible or outward-facing choice, or two of your values that collide; a choice nothing covers is no longer asked.
 - Doctrine entries are written with no dialog; you veto one in the PR diff, as the PR body's Veto line says. `DOCTRINE-HARVEST` is gone from the run record.
-- `doctrine-lint` refuses an entry with no ruling the owner made behind it.
+- `doctrine-lint` refuses an entry with no ruling the owner made behind it. It also reports what `rulings-lint` finds in the register, and computes no note from a register that lint refuses.
+- `rulings-lint` refuses an adopted line that supersedes another pick on its key: only a `Ruled:` line reverses a ruling. It also refuses a `PATTERN(<path>)` basis whose path is not repo-relative.
 
 ## [3.0.1] - 2026-12-22
 
