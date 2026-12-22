@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseBasis, precedentFindings } from '../src/precedents.js';
+import { parseBasis, precedentFindings, precedentIndex } from '../src/precedents.js';
 import { parseRegister } from '../src/rulings.js';
 
 const parse = (...lines) => parseRegister('# Rulings\n\n' + lines.join('\n') + '\n').rulings;
@@ -220,6 +220,87 @@ describe('precedentFindings, a bare ruling reference', () => {
       const result = sut(rulings);
 
       assert.deepEqual(result, []);
+    });
+  }
+});
+
+const UNCAPPED = 100;
+const VETO = `${OWNER} Rejected: no.`;
+const SUPERSEDED = `${OWNER} Superseded by R-999: all.`;
+const pickOf = (pick, ids, vetoed = false) => ({ pick, vetoed, ids });
+const entryOf = (key, contested, ...picks) => ({ key, contested, picks });
+
+describe('precedentIndex, grouping', () => {
+  const cases = [
+    ['no keyed line', [keyless(901)], []],
+    ['two live lines on one key and pick', [keyed(901), keyed(902)], [entryOf('a-key', false, pickOf('x-pick', [901, 902]))]],
+    ['two live picks on one key', [opposing(901), keyed(902)], [entryOf('a-key', true, pickOf('y-pick', [901]), pickOf('x-pick', [902]))]],
+    ['one vetoed line alone', [keyed(901, VETO)], [entryOf('a-key', true, pickOf('x-pick', [901], true))]],
+    ['a vetoed line before a live line on one pick', [keyed(901, VETO), keyed(902)], [entryOf('a-key', true, pickOf('x-pick', [902]), pickOf('x-pick', [901], true))]],
+    ['a superseded line beside a live one', [opposing(901, ' Superseded by R-999: all.'), keyed(902)], [entryOf('a-key', false, pickOf('x-pick', [902]))]],
+    ['only superseded lines on a key', [keyed(901, SUPERSEDED)], []],
+  ];
+  for (const [name, lines, entries] of cases) {
+    it(`Given ${name}, when the index is built, then the entries follow the live and vetoed lines`, () => {
+      const rulings = parse(...lines);
+      const sut = precedentIndex;
+
+      const result = sut(rulings, UNCAPPED);
+
+      assert.deepEqual(result, { entries, older: 0 });
+    });
+  }
+});
+
+const onPrecedent = (id) => keyed(id, ON_PRECEDENT);
+
+describe('precedentIndex, the ids of a pick', () => {
+  const cases = [
+    ['three live lines on one pick', [keyed(901), keyed(902), keyed(903)], [901, 902, 903]],
+    ['four live lines on one pick', [keyed(901), keyed(902), keyed(903), keyed(904)], [901, 902, 903]],
+    ['three derived lines before a ruled one', [onPrecedent(901), onPrecedent(902), onPrecedent(903), keyed(904)], [904, 901, 902]],
+    ['independent and derived lines mixed', [keyed(901), onPrecedent(902), keyed(903)], [901, 903, 902]],
+  ];
+  for (const [name, lines, ids] of cases) {
+    it(`Given ${name}, when the index is built, then three ids are listed, independent ones first`, () => {
+      const rulings = parse(...lines);
+      const sut = precedentIndex;
+
+      const result = sut(rulings, UNCAPPED);
+
+      assert.deepEqual(result.entries[0].picks[0].ids, ids);
+    });
+  }
+});
+
+const onKey = (id, key) => keyed(id, OWNER, `${key} -> x-pick`);
+
+describe('precedentIndex, key order and cap', () => {
+  const lines = [onKey(901, 'a-key'), onKey(902, 'b-key'), onKey(903, 'c-key'), onKey(904, 'a-key')];
+  const keysOf = ({ entries }) => entries.map(({ key }) => key);
+
+  it('Given keys used at different times, when the index is built, then the highest listed id comes first', () => {
+    const rulings = parse(...lines);
+    const sut = precedentIndex;
+
+    const result = sut(rulings, UNCAPPED);
+
+    assert.deepEqual(keysOf(result), ['a-key', 'c-key', 'b-key']);
+  });
+
+  const caps = [
+    ['as many keys as the cap', 3, ['a-key', 'c-key', 'b-key'], 0],
+    ['one key more than the cap', 2, ['a-key', 'c-key'], 1],
+    ['fewer keys than the cap', 4, ['a-key', 'c-key', 'b-key'], 0],
+  ];
+  for (const [name, max, keys, older] of caps) {
+    it(`Given ${name}, when the index is built, then ${older} older keys are counted`, () => {
+      const rulings = parse(...lines);
+      const sut = precedentIndex;
+
+      const result = sut(rulings, max);
+
+      assert.deepEqual([keysOf(result), result.older], [keys, older]);
     });
   }
 });

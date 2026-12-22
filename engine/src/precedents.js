@@ -6,6 +6,7 @@ import { formatId } from './ruling-id.js';
 
 const FREE_TEXT = '([^(),]*[^(),\\s][^(),]*)';
 const BASIS_SEPARATOR = ', ';
+const MAX_IDS_PER_PICK = 3;
 const NO_TRADE_OFF = /^no trade-off: (.*\S.*)$/;
 
 const worded = (word) => new RegExp(`^${word}\\(${FREE_TEXT}\\)$`);
@@ -100,6 +101,40 @@ function citationFindings(citing, rulings, byId) {
     .map(({ kind, ref }) => CITATION_CHECKS.get(kind)(citing, byId.get(ref), rulings))
     .filter((problem) => problem !== null)
     .map((problem) => finding(citing, problem));
+}
+
+function groupBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
+  return [...groups.entries()];
+}
+
+const isLive = (ruling) => ruling.status === null;
+const isIndexed = (ruling) => isKeyed(ruling) && (isLive(ruling) || isRejected(ruling));
+const idsOf = (rulings) => rulings.map(({ id }) => id);
+// A precedent target has to be independent, so those ids are the ones worth showing.
+const citableFirst = (rulings) =>
+  [...rulings.filter(isIndependent), ...rulings.filter((ruling) => !isIndependent(ruling))];
+const listedIds = (rulings) => idsOf(citableFirst(rulings).slice(0, MAX_IDS_PER_PICK));
+
+function toPicks([pick, lines]) {
+  return [[false, lines.filter(isLive)], [true, lines.filter(isRejected)]]
+    .filter(([, group]) => group.length > 0)
+    .map(([vetoed, group]) => ({ pick, vetoed, ids: listedIds(group) }));
+}
+
+function toEntry([key, lines]) {
+  const picks = groupBy(lines, (ruling) => ruling.tradeOff.pick).flatMap(toPicks);
+  return { key, contested: picks.length > 1 || picks[0].vetoed, picks };
+}
+
+const latestListedId = ({ picks }) => Math.max(...picks.flatMap(({ ids }) => ids));
+
+export function precedentIndex(rulings, max) {
+  const entries = groupBy(rulings.filter(isIndexed), (ruling) => ruling.tradeOff.key)
+    .map(toEntry)
+    .sort((a, b) => latestListedId(b) - latestListedId(a));
+  return { entries: entries.slice(0, max), older: Math.max(entries.length - max, 0) };
 }
 
 export function precedentFindings(rulings) {
