@@ -36,6 +36,7 @@ description: Craft requirements phase - produce the product-requirements doc via
    against the brief; verify the commit exists and the decision-candidates were
    returned, and that each row ends with `Basis:` or `ASK(`. A row with neither is
    triaged from its prose.
-3. The **`design` phase consumes the produced `requirements` artifact**; record
-   the outcome in the run record.
+3. The **`design` phase consumes the produced `requirements` artifact**. Carry the
+   decision candidates forward to the decisions phase with their verdicts. The verdicts
+   are proposals; nothing is asked in this phase. Record the outcome in the run record.
 4. Dead agent → respawn fresh from the brief + whatever the doc already contains.

@@ -332,7 +332,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
 
    | Eligible phase | Provably-empty signal ⇒ auto-skip |
    |---|---|
-   | `decisions` | the design doc's Decision-candidates section is empty (no load-bearing choice to put to the user) and `doctrine-lint` prints no note (run it on the resolved doctrine and rulings files when the doctrine file exists; a `DUE(` or `COUNTER(` note means the phase runs, with zero candidates) — the up-front form of the runtime decisions no-op; session-owned, so auto-skip avoids an empty user conversation rather than an agent spawn |
+   | `decisions` | the design doc's Decision-candidates section is empty (no load-bearing choice to put to the user), so is the requirements doc's when this run produced one, and `doctrine-lint` exits 0 and prints no note (run it on the resolved doctrine and rulings files when the doctrine file exists; a finding, or a `DUE(` or `COUNTER(` note, means the phase runs, with zero candidates) — the up-front form of the runtime decisions no-op; session-owned, so auto-skip avoids an empty user conversation rather than an agent spawn |
    | `review` | no reviewable source diff in scope since `implementation` (e.g. a docs/config-only change) |
    | `refactoring` | no source change in scope to motivate a structural pass (same signal as `review`); when source *was* touched, it runs and may record `NO-OP(refactoring):` |
    | `documentation` | no `design`/`change` content maps to any documentation surface |

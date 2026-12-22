@@ -155,6 +155,8 @@ describe('precedentFindings, a precedent citation', () => {
     ['the target was superseded and the pick is contested', [keyed(901, `${OWNER} Superseded by R-903: all.`), opposing(902), citing(901)], 'PRECEDENT(R-901) was already superseded'],
     ['an earlier line has another pick', [keyed(901), opposing(902), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
     ['the opposing line is superseded only after the line', [keyed(901), opposing(902, ' Superseded by R-906: all.'), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
+    ['the opposing line shares its later superseder with an older line only', [keyed(901, `${OWNER} Superseded by R-907: all.`), opposing(902, ' Superseded by R-907: all.'), citing(901)], 'PRECEDENT(R-901) is contested by R-902'],
+    ['the opposing line shares its later superseder with a line written after the citing one', [keyed(901), opposing(902, ' Superseded by R-907: all.'), citing(901), keyed(906, `${OWNER} Superseded by R-907: all.`)], 'PRECEDENT(R-901) is contested by R-902'],
   ];
   for (const [name, lines, message] of reported) {
     it(`Given ${name}, when checked, then it reports: ${message}`, () => {
@@ -175,6 +177,8 @@ describe('precedentFindings, a precedent citation', () => {
     ['the opposing line was vetoed', [keyed(901), opposing(902, ' Rejected: no.'), citing(901)]],
     ['the opposing line was superseded by the line', [keyed(901), opposing(902, ' Superseded by R-905: all.'), citing(901)]],
     ['the opposing line was superseded before the line', [keyed(901), opposing(902, ' Superseded by R-903: all.'), citing(901)]],
+    ['the opposing line was superseded by the target, and both were re-pointed to a later reversal', [opposing(902, ' Superseded by R-907: all.'), keyed(903, `${OWNER} Superseded by R-907: all.`), citing(903)]],
+    ['the opposing line was superseded by the citing line, and both were re-pointed to a later reversal', [keyed(901), opposing(902, ' Superseded by R-907: all.'), keyed(905, `${ON_PRECEDENT} Superseded by R-907: all.`)]],
     ['the opposing line is later than the line', [keyed(901), citing(901), opposing(906)]],
     ['an earlier line has another pick on another key', [keyed(901), keyed(902, OWNER, 'b-key -> y-pick'), citing(901)]],
     ['the target has no line', [citing(901)]],
@@ -283,7 +287,17 @@ describe('precedentIndex, key order and cap', () => {
   const lines = [onKey(901, 'a-key'), onKey(902, 'b-key'), onKey(903, 'c-key'), onKey(904, 'a-key')];
   const keysOf = ({ entries }) => entries.map(({ key }) => key);
 
-  it('Given keys used at different times, when the index is built, then the highest listed id comes first', () => {
+  it('Given a key reused after its three listed lines, when the index is built, then it comes before a key used in between', () => {
+    const reused = [onKey(901, 'a-key'), onKey(902, 'a-key'), onKey(903, 'a-key'), onKey(904, 'b-key'), onKey(905, 'a-key')];
+    const rulings = parse(...reused);
+    const sut = precedentIndex;
+
+    const result = sut(rulings, 1);
+
+    assert.deepEqual([keysOf(result), result.older], [['a-key'], 1]);
+  });
+
+  it('Given keys used at different times, when the index is built, then the key used last comes first', () => {
     const rulings = parse(...lines);
     const sut = precedentIndex;
 
@@ -507,7 +521,7 @@ describe('missingCounterCases, a line against an entry whose evidence is one key
     ['a live line with another pick', [onYPick(902)], [counter(902, 'opposes')]],
     ['a live line with the same pick', [keyed(902)], []],
     ['a superseded line with another pick', [onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903)], []],
-    ['a vetoed line with another pick', [onYPick(902, `${OWNER}${VETOED}`)], [counter(902, 'vetoed')]],
+    ['a vetoed line with another pick', [onYPick(902, `${OWNER}${VETOED}`)], []],
     ['a vetoed line with the same pick', [keyed(902, `${OWNER}${VETOED}`)], [counter(902, 'vetoed')]],
     ['a vetoed line of another key adopted on the entry', [adoptedOn(902, 1, VETOED)], [counter(902, 'vetoed')]],
     ['a vetoed line of another key adopted on another entry', [adoptedOn(902, 2, VETOED)], []],

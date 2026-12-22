@@ -306,7 +306,7 @@ describe('doctrine-lint main, notes', () => {
 
   const counterCases = [
     ['a live line with another pick', keyed(923, 'keep', WITH), 'R-923 opposes'],
-    ['a vetoed line on the key', keyed(930, 'keep', `${WITH} Rejected: no.`), 'R-930 vetoed'],
+    ['a vetoed line with the pick of its evidence', keyed(930, 'cut', 'Adopted: PRINCIPLE(YAGNI). Rejected: no.'), 'R-930 vetoed'],
   ];
   for (const [name, other, note] of counterCases) {
     it(`Given an entry lacking ${name} as a counter-case, when main runs, then it prints the note and returns 0`, () => {

@@ -68,11 +68,18 @@ const sameKey = (a, b) => isKeyed(a) && isKeyed(b) && a.tradeOff.key === b.trade
 const samePick = (a, b) => sameKey(a, b) && a.tradeOff.pick === b.tradeOff.pick;
 const opposes = (a, b) => sameKey(a, b) && a.tradeOff.pick !== b.tradeOff.pick;
 const isRejected = (ruling) => ruling.status?.kind === 'rejected';
-const isSupersededUpTo = (ruling, id) => ruling.status?.kind === 'superseded' && ruling.status.by <= id;
+const isSuperseded = (ruling) => ruling.status?.kind === 'superseded';
+const isSupersededUpTo = (ruling, id) => isSuperseded(ruling) && ruling.status.by <= id;
+
+// A reversal re-points every pointer to the head of the chain, so the head no longer dates the
+// first supersession: a line of the same chain written between the two lines does.
+const wasSupersededWithin = (other, citing, rulings) => isSuperseded(other) && rulings.some((link) =>
+  other.id < link.id && link.id <= citing.id && isSuperseded(link) && link.status.by === other.status.by);
 
 // Judged at the citing line, so a later reversal never makes an old line wrong.
-const contests = (other, citing) =>
-  other.id < citing.id && opposes(citing, other) && !isRejected(other) && !isSupersededUpTo(other, citing.id);
+const contests = (other, citing, rulings) =>
+  other.id < citing.id && opposes(citing, other) && !isRejected(other)
+  && !isSupersededUpTo(other, citing.id) && !wasSupersededWithin(other, citing, rulings);
 
 function precedentProblem(citing, target, rulings) {
   const name = `PRECEDENT(${formatId(target.id)})`;
@@ -80,7 +87,7 @@ function precedentProblem(citing, target, rulings) {
   if (!samePick(citing, target)) return `${name} has another trade-off`;
   if (!isIndependent(target)) return `${name} rests only on a precedent or a doctrine entry`;
   if (isSupersededUpTo(target, citing.id)) return `${name} was already superseded`;
-  const opponent = rulings.find((other) => contests(other, citing));
+  const opponent = rulings.find((other) => contests(other, citing, rulings));
   return opponent ? `${name} is contested by ${formatId(opponent.id)}` : null;
 }
 
@@ -129,13 +136,12 @@ function toEntry([key, lines]) {
   return { key, contested: picks.length > 1 || picks[0].vetoed, picks };
 }
 
-const latestListedId = ({ picks }) => Math.max(...picks.flatMap(({ ids }) => ids));
+const lastUse = ([, lines]) => Math.max(...idsOf(lines));
 
 export function precedentIndex(rulings, max) {
-  const entries = groupBy(rulings.filter(isIndexed), (ruling) => ruling.tradeOff.key)
-    .map(toEntry)
-    .sort((a, b) => latestListedId(b) - latestListedId(a));
-  return { entries: entries.slice(0, max), older: Math.max(entries.length - max, 0) };
+  const groups = groupBy(rulings.filter(isIndexed), (ruling) => ruling.tradeOff.key)
+    .sort((a, b) => lastUse(b) - lastUse(a));
+  return { entries: groups.slice(0, max).map(toEntry), older: Math.max(groups.length - max, 0) };
 }
 
 const MIN_INDEPENDENT = 2;
@@ -204,7 +210,7 @@ export function duePromotions(rulings, entries) {
 const restsOn = (ruling, entry) => basesOf(ruling).some(({ kind, ref }) => kind === 'doctrine' && ref === entry.id);
 
 const isVetoedAgainst = (line, entry, evidence) =>
-  isRejected(line) && (restsOn(line, entry) || evidence.some((cited) => sameKey(line, cited)));
+  isRejected(line) && (restsOn(line, entry) || evidence.some((cited) => samePick(line, cited)));
 
 const reverses = (line, entry, rulings) => rulings.some((former) =>
   former.status?.kind === 'superseded' && former.status.by === line.id && opposes(line, former) && restsOn(former, entry));

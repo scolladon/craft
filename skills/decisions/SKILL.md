@@ -34,7 +34,9 @@ description: Craft phase 3 - resolve every load-bearing design choice from the s
 
 ENTIRELY session-owned — never delegated.
 
-1. **Triage every candidate (session-owned).** Read the doctrine file whole (`paths.doctrine`,
+1. **Triage every candidate (session-owned).** The candidates are the rows of the design doc's
+   Decision-candidates section and, when this run produced a requirements doc, of that doc's
+   section. Read the doctrine file whole (`paths.doctrine`,
    else `docs/DOCTRINE.md`; absent = no entries) and the precedent index. When the file exists,
    run
    `node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/doctrine-lint.js" <doctrine-file> <rulings-file>`

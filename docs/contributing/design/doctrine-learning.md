@@ -410,6 +410,11 @@ exit code at 0 (D-10), so an owner who writes a veto in the PR does not turn CI 
 | `doctrine-lint` | note | `COUNTER(D-n): R-NNN opposes` or `COUNTER(D-n): R-NNN vetoed` when an entry lacks that counter-case |
 
 References are judged at the citing line, so a later reversal never makes an old line red. A
+reversal re-points every `Superseded by` pointer to the head of its chain, so the head's id no longer
+dates the first supersession. An opposing line therefore also counts as superseded at the citing line
+when a line of the same chain was written between the two. The accepted limit: two lines that were
+both live at the citing line and were superseded together later read the same way, so a citation that
+was red when written can turn green. A
 `Rejected:` mark carries no date, so no finding depends on it: a citation of a vetoed line stays
 green, and a vetoed line still counts in the qualification of an entry already written. The index and
 the notes carry the veto instead.
@@ -417,7 +422,8 @@ the notes carry the veto instead.
 `COUNTER` fires for a line the entry does not list in Counter-cases, when that line:
 
 - shares a key with the entry's evidence and is live with another pick;
-- is vetoed, and shares that key or was adopted on `DOCTRINE(D-n)`;
+- is vetoed, and shares the key and pick of that evidence or was adopted on `DOCTRINE(D-n)`. A vetoed
+  line with another pick confirms the entry, so it raises nothing;
 - supersedes, with another pick on the same key, a line adopted on `DOCTRINE(D-n)`.
 
 It reads keyed lines only. R-748, adopted on D-8 and later superseded, therefore raises nothing: the
@@ -449,8 +455,11 @@ in the session, before or after merge            by hand, in the PR diff or on m
   goes through `craft:decisions` step 5 first. After the merge, a standalone `craft:decisions` does it.
 - A note must have a reader in every run. Today the run skill auto-skips the decisions phase when the
   design has no candidate row, so a note left by a hand veto would wait for a later run. The auto-skip
-  row of `decisions` in `skills/run/SKILL.md` gains a second condition: `doctrine-lint` prints no note.
-  With a note pending the phase runs, with zero candidates, and step 5 handles it (R-798).
+  row of `decisions` in `skills/run/SKILL.md` gains a second condition: `doctrine-lint` exits 0 and
+  prints no note. A finding hides the notes, so it keeps the phase too. With a note pending the phase
+  runs, with zero candidates, and step 5 handles it (R-798). The same row also reads the requirements
+  doc's candidate section when the run produced one: its rows reach the decisions phase like the
+  design's.
 - A line deleted by hand is lost evidence, not a veto. The PR body says to append instead.
 - The marks are states, not commands. Reading them twice changes nothing: once the counter-case is
   listed, the note is gone.

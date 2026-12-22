@@ -108,10 +108,21 @@ test('Given the run skill spawn invariant, When read, Then the injected block ca
   assert.ok(sut.includes('**plus the owner hint**'));
 });
 
-test('Given the decisions auto-skip row, When read, Then a pending doctrine note keeps the phase', () => {
-  const sut = runSkillRegion(/^ +\| `decisions` \|/, /^ +\| `review` \|/);
+function decisionsAutoSkipRow() {
+  return runSkillRegion(/^ +\| `decisions` \|/, /^ +\| `review` \|/);
+}
 
-  assert.ok(sut.includes('and `doctrine-lint` prints no note'));
+test('Given the decisions auto-skip row, When read, Then a pending doctrine note or a lint finding keeps the phase', () => {
+  const sut = decisionsAutoSkipRow();
+
+  assert.ok(sut.includes('and `doctrine-lint` exits 0 and prints no note'));
+  assert.ok(sut.includes('a finding, or a `DUE(` or `COUNTER(` note, means the phase runs'));
+});
+
+test('Given the decisions auto-skip row, When read, Then a candidate row of the requirements doc keeps the phase', () => {
+  const sut = decisionsAutoSkipRow();
+
+  assert.ok(sut.includes("so is the requirements doc's when this run produced one"));
 });
 
 function preambleOf(file) {
@@ -149,8 +160,17 @@ for (const { file, descriptorId, hintsItem } of AUTHOR_SKILLS) {
   });
 }
 
-test('Given the design skill carry-forward step, When read, Then the candidates are proposals that nothing asks about', () => {
-  const sut = procedureStep('skills/design/SKILL.md', /^3\. /, /^4\. /);
+for (const { file } of AUTHOR_SKILLS) {
+  test(`Given the carry-forward step of ${file}, When read, Then the candidates go to the decisions phase and nothing asks about them`, () => {
+    const sut = procedureStep(file, /^3\. /, /^4\. /);
 
-  assert.ok(sut.includes('nothing is asked in this phase'));
+    assert.ok(sut.includes('decision candidates forward to the decisions phase'));
+    assert.ok(sut.includes('nothing is asked in this phase'));
+  });
+}
+
+test('Given the decisions triage step, When read, Then the candidates come from the design doc and the requirements doc', () => {
+  const sut = procedureStep('skills/decisions/SKILL.md', /^1\. \*\*Triage/, /^2\. \*\*Escalated/);
+
+  assert.ok(sut.includes("the design doc's Decision-candidates section and, when this run produced a requirements doc, of that doc's section"));
 });

@@ -62,8 +62,8 @@ tax*.
 
 - **Not a prompt pack.** Behavior lives in hooks, scripts, and versioned contracts —
   swap any agent, the contract still binds.
-- **Not an autonomy maximizer.** The two human checkpoints are the point: you ratify
-  the design decisions, you confirm the merge.
+- **Not an autonomy maximizer.** The two human checkpoints are the point: you rule on the
+  choices your sources cannot settle and can veto the rest, you confirm the merge.
 - **Not a hosted service.** A plugin you install; nothing runs anywhere you didn't
   put it.
 - **Not a spec generator.** Specs are one optional phase; the unit of work is a
