@@ -355,8 +355,8 @@ supersedes when they had the same key and pick. It inherits from a superseded li
 when the owner ruled the new line, or when the new line has no key either: a line with no key cannot
 show it agrees with its heir, so an adopted keyed line that supersedes an old ruling never borrows the
 owner's voice from it. A keyed line with neither `Ruled:` nor `Adopted:` is malformed and counts as
-nobody's ruling. Only the owner overturns a ruling: a line that supersedes another pick on its key is
-`Ruled:`, and so is a line that supersedes a ruling the owner made without keeping its key and pick.
+nobody's ruling. Only the owner overturns a ruling: an adopted line supersedes only a line whose key and
+pick it keeps, and any other supersession of a keyed line is `Ruled:`.
 An adopted one is refused, unless a later ruling of the owner in its lineage did the overturning and
 the adopted line only refines it. Without that rule an adopted line could retire the owner's latest
 ruling and inherit an older `Ruled: against` for its own pick. A pick is **contested** when a live line on
@@ -387,6 +387,13 @@ for an `against` ruling it does not descend from, so the lines of a due promotio
 the evidence of an entry. The lint refuses the retirements it
 can see; this rule makes harmless the ones it cannot tell from a legitimate history, because a
 re-pointed pointer no longer says which line retired which.
+
+These guarantees cover what a pull request appends: new lines, and a pointer or a veto added to a
+line that had none. A pointer that is rewritten or removed on an existing line is an edit of that
+line, as visible in the diff as an edited `Ruled:` segment. The lint reads one revision of the
+register, so it cannot tell such an edit from the re-pointing a reversal requires: only a comparison
+with the base revision could, and no lint does that today. Rewriting the pointer of a
+`Ruled: against` line can therefore revive a promotion the owner's veto of its heir had stopped.
 
 Independence is judged by source, not by run. The register holds no run id, and an owner ruling is
 required in every case, so self-adoption alone can never promote. The accepted limit is that both
@@ -422,7 +429,7 @@ exit code at 0 (D-10), so an owner who writes a veto in the PR does not turn CI 
 | `rulings-lint` | finding | a `PRECEDENT` target exists, is earlier, shares key and pick, is a root line, and was not superseded by an id up to the citing line |
 | `rulings-lint` | finding | `PRECEDENT` while an earlier line with another pick was still live at the citing line |
 | `rulings-lint` | finding | bare `R-NNN` with the same key |
-| `rulings-lint` | finding | an `Adopted:` line that supersedes another pick on its key, or a ruling the owner made without keeping its key and pick, unless a later ruling of the owner in its lineage did it |
+| `rulings-lint` | finding | an `Adopted:` line that supersedes a keyed line without keeping its key and pick, unless a later ruling of the owner in its lineage did it |
 | `doctrine-lint` | finding | every finding of `rulings-lint` on the register: no note is computed from a register its own lint refuses |
 | `doctrine-lint` | finding | an entry that breaks the third rule above |
 | `doctrine-lint` | note | `DUE(<key>): <pick> from R-a, R-b` when no entry cites a line of that key and pick |

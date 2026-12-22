@@ -133,8 +133,8 @@ ENTIRELY session-owned — never delegated.
    **Reversal.** When a settled decision reverses ruling R-N, one commit: append the new
    line R-M; append ` Superseded by R-M: <scope>.` to R-N, keeping the line; re-point every
    `Superseded by R-N` pointer to R-M. A reversal is a conflict (a), so the owner rules it:
-   a line that supersedes another pick on its key, or a ruling the owner made without keeping
-   its key and pick, is `Ruled:`, and `rulings-lint` refuses an adopted one. When R-N is cited as doctrine evidence or
+   a line that supersedes a keyed line without keeping its key and pick is `Ruled:`, and
+   `rulings-lint` refuses an adopted one. When R-N is cited as doctrine evidence or
    counter-case, change the entry in the same commit; a counter-case R-N becomes R-M, or goes when
    R-M agrees with the Rule:
 

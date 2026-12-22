@@ -243,7 +243,7 @@ test('Given the decisions skill step 5, when read, then only the owner reverses 
 
   const result = sliceProse(sut, STEP_5, STEP_6);
 
-  assert.ok(result.includes('a line that supersedes another pick on its key, or a ruling the owner made without keeping its key and pick, is `Ruled:`, and `rulings-lint` refuses an adopted one'));
+  assert.ok(result.includes('a line that supersedes a keyed line without keeping its key and pick is `Ruled:`, and `rulings-lint` refuses an adopted one'));
 });
 
 test('Given the decisions skill step 6, when read, then a ruling against a row revises the doc that holds it, the requirements doc first', () => {

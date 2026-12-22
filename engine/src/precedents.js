@@ -279,10 +279,8 @@ export function missingCounterCases(rulings, entries) {
 const isOverturnedByOwner = (heir, former, formers) =>
   lineage(heir, formers).some((line) => isOwnerRuled(line) && line.id > former.id);
 
-// Another pick on the key overturns any line. Leaving the key and pick of a ruling the owner made
-// retires the owner's word.
-const overturns = (heir, former) => isKeyed(former) && !samePick(heir, former)
-  && (sameKey(heir, former) || isOwnerRuled(former));
+// An adopted line supersedes only a line whose key and pick it keeps: anything else overturns it.
+const overturns = (heir, former) => isKeyed(former) && !samePick(heir, former);
 
 const isUsurped = (former, heir, formers) => heir !== undefined && heir.adopted !== null
   && overturns(heir, former) && !isOverturnedByOwner(heir, former, formers);

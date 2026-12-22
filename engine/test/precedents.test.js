@@ -642,6 +642,8 @@ describe('precedentFindings, a line that supersedes a ruling without keeping its
     ['a line adopted on a precedent supersedes the opposing line, which then no longer contests it', [keyed(901), opposing(902, supersededBy(905)), citing(901)], [902]],
     ['an adopted line supersedes an owner ruling of another key', [keyed(901, `${OWNER}${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)], [901]],
     ['a line adopted with no trade-off supersedes an owner ruling', [keyed(901, `${OWNER}${supersededBy(905)}`), '- R-905 [] Line. Adopted: no trade-off: mechanics only.'], [901]],
+    ['an adopted line supersedes an adopted line of another key', [keyed(901, `Adopted: PRINCIPLE(YAGNI).${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)], [901]],
+    ['a line adopted with no trade-off supersedes an adopted line', [onPrinciple(901, supersededBy(905)), '- R-905 [] Line. Adopted: no trade-off: mechanics only.'], [901]],
     ['an adopted line supersedes two owner rulings with another pick', [opposing(901, supersededBy(905)), opposing(902, supersededBy(905)), onPrinciple(905)], [901, 902]],
   ];
   for (const [name, lines, reversed] of reported) {
@@ -659,8 +661,6 @@ describe('precedentFindings, a line that supersedes a ruling without keeping its
     ['an owner ruling supersedes a line with another pick', [opposing(901, supersededBy(905)), keyed(905)]],
     ['an adopted line refines the owner ruling that reversed the line', [opposing(901, supersededBy(905)), keyed(902, `${OWNER}${supersededBy(905)}`), onPrinciple(905)]],
     ['an adopted line supersedes a line with the same pick', [keyed(901, `${OWNER}${supersededBy(905)}`), onPrinciple(905)]],
-    ['an adopted line supersedes an adopted line of another key', [keyed(901, `Adopted: PRINCIPLE(YAGNI).${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)]],
-    ['a line adopted with no trade-off supersedes an adopted line', [onPrinciple(901, supersededBy(905)), '- R-905 [] Line. Adopted: no trade-off: mechanics only.']],
     ['a later line names an earlier ruled line with another pick as its superseder', [opposing(901), keyed(905, `${OWNER}${supersededBy(901)}`)]],
     ['an adopted line supersedes an old line with no key', [oldOwner(901, supersededBy(905)), onPrinciple(905)]],
     ['a line with another pick is superseded by an id with no line', [opposing(901, supersededBy(999)), onPrinciple(905)]],
