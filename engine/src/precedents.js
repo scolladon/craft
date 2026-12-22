@@ -1,6 +1,6 @@
 /**
- * Adoption bases and precedent citations of the decision register, and the doctrine entries
- * no owner ruling stands behind. Pure, no I/O.
+ * Adoption bases and precedent citations of the decision register, the doctrine entries
+ * no owner ruling stands behind, and the doctrine work still pending. Pure, no I/O.
  */
 
 import { formatId } from './ruling-id.js';
@@ -151,10 +151,14 @@ const lineage = (ruling, rulings) => [ruling, ...rulings.filter((former) => inhe
   .flatMap((former) => lineage(former, rulings))];
 const lineagesOf = (lines, rulings) => [...new Set(lines.flatMap((line) => lineage(line, rulings)))];
 
+function citedLines(ids, rulings) {
+  const cited = new Set(ids.map(Number));
+  return rulings.filter(({ id }) => cited.has(id));
+}
+
 // An id with no line is left to the citation check.
 function isUnqualified(entry, rulings) {
-  const cited = new Set(entry.evidence.map(Number));
-  const lines = rulings.filter(({ id }) => cited.has(id));
+  const lines = citedLines(entry.evidence, rulings);
   if (lines.length === 0) return false;
   const sources = lineagesOf(lines, rulings);
   if (!lines.every(isKeyed)) return !sources.some(isOwnerRuled);
@@ -163,6 +167,67 @@ function isUnqualified(entry, rulings) {
 
 export function unqualifiedEntries(rulings, entries) {
   return entries.filter((entry) => !entry.withdrawn && isUnqualified(entry, rulings));
+}
+
+// The owner's latest ruling on the key, when it went against the recommendation.
+function overrulingPick(live, rulings) {
+  const [latest] = lineagesOf(live, rulings)
+    .filter((line) => isKeyed(line) && line.ruled !== null)
+    .sort((a, b) => b.id - a.id);
+  return latest && isAgainst(latest) ? latest.tradeOff.pick : null;
+}
+
+function uncontestedPick(lines, live, rulings) {
+  const picks = groupBy(live, (line) => line.tradeOff.pick);
+  if (picks.length !== 1) return null;
+  const [[pick, holders]] = picks;
+  const vetoed = lines.some((line) => isRejected(line) && line.tradeOff.pick === pick);
+  const independent = holders.filter((line) => lineage(line, rulings).some(isIndependent));
+  return !vetoed && isBacked(lineagesOf(holders, rulings), independent) ? pick : null;
+}
+
+function toDue([key, lines], rulings, cited) {
+  const live = lines.filter(isLive);
+  const pick = overrulingPick(live, rulings) ?? uncontestedPick(lines, live, rulings);
+  if (pick === null) return [];
+  const isHeard = lines.some((line) => line.tradeOff.pick === pick && cited.has(line.id));
+  return isHeard ? [] : [{ key, pick, ids: idsOf(live.filter((line) => line.tradeOff.pick === pick)) }];
+}
+
+// A withdrawn entry still silences its own picks, so a vetoed promotion does not come back.
+export function duePromotions(rulings, entries) {
+  const cited = new Set(entries.flatMap(({ evidence }) => evidence.map(Number)));
+  return groupBy(rulings.filter(isKeyed), (line) => line.tradeOff.key)
+    .flatMap((group) => toDue(group, rulings, cited));
+}
+
+const restsOn = (ruling, entry) => basesOf(ruling).some(({ kind, ref }) => kind === 'doctrine' && ref === entry.id);
+
+const isVetoedAgainst = (line, entry, evidence) =>
+  isRejected(line) && (restsOn(line, entry) || evidence.some((cited) => sameKey(line, cited)));
+
+const reverses = (line, entry, rulings) => rulings.some((former) =>
+  former.status?.kind === 'superseded' && former.status.by === line.id && opposes(line, former) && restsOn(former, entry));
+
+const isOpposing = (line, entry, evidence, rulings) =>
+  isLive(line) && (evidence.some((cited) => opposes(line, cited)) || reverses(line, entry, rulings));
+
+function counterCause(line, entry, evidence, rulings) {
+  if (isVetoedAgainst(line, entry, evidence)) return 'vetoed';
+  return isOpposing(line, entry, evidence, rulings) ? 'opposes' : null;
+}
+
+function counterCasesOf(entry, rulings) {
+  const evidence = citedLines(entry.evidence, rulings);
+  const listed = new Set(entry.counterCases.map(Number));
+  return rulings
+    .filter((line) => isKeyed(line) && !listed.has(line.id))
+    .map((line) => ({ entry: entry.id, ruling: line.id, cause: counterCause(line, entry, evidence, rulings) }))
+    .filter(({ cause }) => cause !== null);
+}
+
+export function missingCounterCases(rulings, entries) {
+  return entries.filter((entry) => !entry.withdrawn).flatMap((entry) => counterCasesOf(entry, rulings));
 }
 
 export function precedentFindings(rulings) {

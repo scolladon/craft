@@ -1,14 +1,16 @@
 /**
  * `doctrine-lint` — the doctrine file gate: entry form, citation resolution against the
  * rulings register, an owner ruling behind each entry, and orphan `DOCTRINE(D-<n>)`
- * adoption bases inside the register.
+ * adoption bases inside the register. A finding is a malformed fact and exits 2. A note
+ * (a due promotion, a missing counter-case) is pending work and keeps the exit code at 0.
  */
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseDoctrine } from './doctrine.js';
 import { parseRegister } from './rulings.js';
-import { unqualifiedEntries } from './precedents.js';
+import { duePromotions, missingCounterCases, unqualifiedEntries } from './precedents.js';
+import { formatId } from './ruling-id.js';
 import { isRegularFile, safeLabel } from './cli-io.js';
 
 const EXIT_OK = 0;
@@ -42,11 +44,19 @@ function lintFindings(doctrineArg, registerArg, deps) {
     ...qualificationFindings(rulings, doctrine.entries, safeLabel(doctrineArg)),
     ...orphanFindings(rulings, doctrine.entries, safeLabel(registerArg)),
   ];
-  return { findings, doctrine };
+  return { findings, doctrine, notes: pendingNotes(rulings, doctrine.entries) };
 }
 
 function formatFinding(label, message) {
   return `${PREFIX}: ${label}: ${message}\n`;
+}
+
+function pendingNotes(rulings, entries) {
+  const due = duePromotions(rulings, entries)
+    .map(({ key, pick, ids }) => `${PREFIX}: DUE(${key}): ${pick} from ${ids.map(formatId).join(', ')}\n`);
+  const missing = missingCounterCases(rulings, entries)
+    .map(({ entry, ruling, cause }) => `${PREFIX}: COUNTER(D-${entry}): ${formatId(ruling)} ${cause}\n`);
+  return [...due, ...missing];
 }
 
 function groupById(rulings) {
@@ -109,9 +119,10 @@ export function main(argv, io, deps = {}) {
     io.stdout.write(`${PREFIX}: ${missing}\n`);
     return EXIT_INVALID;
   }
-  const { findings, doctrine } = lintFindings(doctrineArg, registerArg, resolved);
+  const { findings, doctrine, notes } = lintFindings(doctrineArg, registerArg, resolved);
   for (const finding of findings) io.stdout.write(finding);
   if (findings.length > 0) return EXIT_INVALID;
+  for (const note of notes) io.stdout.write(note);
   io.stdout.write(`${PREFIX}: ${doctrine.entries.length} entries, ${citationCount(doctrine.entries)} ruling citations — OK\n`);
   return EXIT_OK;
 }

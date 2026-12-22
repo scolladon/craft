@@ -2,7 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseDoctrine } from '../src/doctrine.js';
-import { parseBasis, precedentFindings, precedentIndex, unqualifiedEntries } from '../src/precedents.js';
+import {
+  duePromotions, missingCounterCases, parseBasis, precedentFindings, precedentIndex, unqualifiedEntries,
+} from '../src/precedents.js';
 import { parseRegister } from '../src/rulings.js';
 
 const parse = (...lines) => parseRegister('# Rulings\n\n' + lines.join('\n') + '\n').rulings;
@@ -427,5 +429,131 @@ describe('unqualifiedEntries, the committed files', () => {
 
     assert.ok(entries.length > 0);
     assert.deepEqual(result, []);
+  });
+});
+
+const Y_PICK = 'a-key -> y-pick';
+const due = (pick, ...ids) => [{ key: 'a-key', pick, ids }];
+const onYPick = (id, tail = OWNER) => keyed(id, tail, Y_PICK);
+
+describe('duePromotions, lines on one key', () => {
+  const backedByTwo = [keyed(901), onPrinciple(902)];
+  const cases = [
+    ['one line ruled against the recommendation', [against(901)], due('x-pick', 901)],
+    ['one line ruled with the recommendation', [keyed(901)], []],
+    ['a ruled line and five lines on a precedent only', [keyed(901), ...[902, 903, 904, 905, 906].map((id) => onPrecedent(id))], []],
+    ['a ruled line and a line on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(YAGNI).')], due('x-pick', 901, 902)],
+    ['five lines adopted on a principle', [901, 902, 903, 904, 905].map((id) => onPrinciple(id)), []],
+    ['two independent lines and a live line with another pick', [...backedByTwo, onYPick(903)], []],
+    ['two independent lines and a vetoed line with the same pick', [...backedByTwo, onPrinciple(903, ' Rejected: no.')], []],
+    ['two independent lines and a vetoed line with another pick', [...backedByTwo, onYPick(903, `${OWNER} Rejected: no.`)], due('x-pick', 901, 902)],
+    ['a live line with another pick, then an against ruling', [onYPick(901), against(902)], due('x-pick', 902)],
+    ['an against ruling, then a with ruling on another pick', [against(901), onYPick(902)], []],
+    ['a rejected against ruling', [keyed(901, 'Ruled: against the recommendation. Rejected: no.')], []],
+    ['a ruled line superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), unrecommended(902)], []],
+    ['an against ruling superseded by a same-pick line on a principle', [formerAgainst(), onPrinciple(902)], due('x-pick', 902)],
+    ['an owner line reached through its heir and a second owner line', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902), keyed(903)], due('x-pick', 902, 903)],
+  ];
+  for (const [name, lines, expected] of cases) {
+    it(`Given ${name}, when promotions are read with no entry, then ${expected.length} are due`, () => {
+      const rulings = parse(...lines);
+      const sut = duePromotions;
+
+      const result = sut(rulings, []);
+
+      assert.deepEqual(result, expected);
+    });
+  }
+
+  const heard = [
+    ['cites the line as evidence', entryOn(['902']), []],
+    ['is withdrawn and cites the line as evidence', entryOn(['902'], { withdrawn: true }), []],
+    ['lists the line only as a counter-case', entryOn(['903'], { counterCases: ['902'] }), due('x-pick', 902)],
+    ['cites another pick of the key', entryOn(['901']), due('x-pick', 902)],
+    ['cites the same pick of another key', entryOn(['903']), due('x-pick', 902)],
+  ];
+  for (const [name, entry, expected] of heard) {
+    it(`Given an entry that ${name}, when promotions are read, then ${expected.length} are due`, () => {
+      const rulings = parse(onYPick(901), against(902), keyed(903, OWNER, 'b-key -> x-pick'));
+      const sut = duePromotions;
+
+      const result = sut(rulings, [entry]);
+
+      assert.deepEqual(result, expected);
+    });
+  }
+
+  it('Given an against ruling on each of two keys, when promotions are read, then both keys are due in register order', () => {
+    const rulings = parse(keyed(901, 'Ruled: against the recommendation.', 'b-key -> x-pick'), against(902), oldOwner(903));
+    const sut = duePromotions;
+
+    const result = sut(rulings, []);
+
+    assert.deepEqual(result, [{ key: 'b-key', pick: 'x-pick', ids: [901] }, ...due('x-pick', 902)]);
+  });
+});
+
+const M_X = 'm-key -> x-pick';
+const M_Y = 'm-key -> y-pick';
+const VETOED = ' Rejected: no.';
+const adoptedOn = (id, entryId, status = '', tradeOff = M_X) =>
+  keyed(id, `Adopted: DOCTRINE(D-${entryId}).${status}`, tradeOff);
+const reversal = (former, tail = OWNER, tradeOff = M_Y) => [former, keyed(903, tail, tradeOff)];
+const counter = (ruling, cause, entry = 1) => ({ entry, ruling, cause });
+
+describe('missingCounterCases, a line against an entry whose evidence is one keyed line', () => {
+  const formerOnEntry = adoptedOn(902, 1, supersededBy(903));
+  const cases = [
+    ['a live line with another pick', [onYPick(902)], [counter(902, 'opposes')]],
+    ['a live line with the same pick', [keyed(902)], []],
+    ['a superseded line with another pick', [onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903)], []],
+    ['a vetoed line with another pick', [onYPick(902, `${OWNER}${VETOED}`)], [counter(902, 'vetoed')]],
+    ['a vetoed line with the same pick', [keyed(902, `${OWNER}${VETOED}`)], [counter(902, 'vetoed')]],
+    ['a vetoed line of another key adopted on the entry', [adoptedOn(902, 1, VETOED)], [counter(902, 'vetoed')]],
+    ['a vetoed line of another key adopted on another entry', [adoptedOn(902, 2, VETOED)], []],
+    ['a live line of another key adopted on the entry', [adoptedOn(902, 1)], []],
+    ['a reversal of a line adopted on the entry', reversal(formerOnEntry), [counter(903, 'opposes')]],
+    ['a same-pick heir of a line adopted on the entry', reversal(formerOnEntry, OWNER, M_X), []],
+    ['a reversal of a line adopted on another entry', reversal(adoptedOn(902, 2, supersededBy(903))), []],
+    ['a vetoed reversal of a line adopted on the entry', reversal(formerOnEntry, `${OWNER}${VETOED}`), []],
+    ['a reversal that does not supersede the line adopted on the entry', reversal(adoptedOn(902, 1, supersededBy(904))), []],
+    ['a live line with no key', [keyless(902)], []],
+    ['a vetoed line with no key adopted on the entry', [oldAdopted(902).replace('x.', `DOCTRINE(D-1).${VETOED}`)], []],
+  ];
+  for (const [name, others, expected] of cases) {
+    it(`Given ${name}, when counter-cases are read, then ${expected.length} are missing`, () => {
+      const rulings = parse(keyed(901), ...others);
+      const sut = missingCounterCases;
+
+      const result = sut(rulings, [entryOn(['901'])]);
+
+      assert.deepEqual(result, expected);
+    });
+  }
+
+  const silent = [
+    ['already lists it as a counter-case', { counterCases: ['902'] }],
+    ['is withdrawn', { withdrawn: true }],
+  ];
+  for (const [name, overrides] of silent) {
+    it(`Given an entry that ${name}, when counter-cases are read, then none is missing`, () => {
+      const rulings = parse(keyed(901), onYPick(902));
+      const sut = missingCounterCases;
+
+      const result = sut(rulings, [entryOn(['901'], overrides)]);
+
+      assert.deepEqual(result, []);
+    });
+  }
+
+  it('Given two entries and two opposing lines, when counter-cases are read, then they come by entry, then by ruling', () => {
+    const rulings = parse(keyed(901), onYPick(902), onYPick(903));
+    const sut = missingCounterCases;
+
+    const result = sut(rulings, [entryOn(['901'], { id: 2 }), entryOn(['901'])]);
+
+    assert.deepEqual(result, [
+      counter(902, 'opposes', 2), counter(903, 'opposes', 2), counter(902, 'opposes'), counter(903, 'opposes'),
+    ]);
   });
 });
