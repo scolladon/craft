@@ -7,7 +7,8 @@ import { resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { extractFrontmatter } from './frontmatter.js';
 import { parseSubjects } from './intention-subjects.js';
-import { CONTROL_MESSAGE, REGISTER_HEADER, formatId, formatRulingLine, parseRulingLine, registerFindings } from './rulings.js';
+import { CONTROL_MESSAGE, REGISTER_HEADER, formatRulingLine, parseRulingLine, registerFindings } from './rulings.js';
+import { formatId } from './ruling-id.js';
 import { safeLabel } from './cli-io.js';
 
 const EXIT_OK = 0;
@@ -302,7 +303,7 @@ function statusOf(id, docs) {
 }
 
 function buildRuling({ id, subjects, heading, options, adopted, chosen, status }) {
-  return { id, paths: subjects.paths, statement: toRulingIds(heading.title), refused: refusedTitles(options, chosen.number).map(toRulingIds), adopted, status };
+  return { id, paths: subjects.paths, statement: toRulingIds(heading.title), refused: refusedTitles(options, chosen.number).map(toRulingIds), tradeOff: null, ruled: null, adopted, status };
 }
 
 function describe(ruling, chosen, options, unrecognised) {
