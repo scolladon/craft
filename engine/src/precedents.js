@@ -45,6 +45,7 @@ const startsNewForm = (ruling) => isKeyed(ruling) || ruling.ruled !== null;
 function formProblem(ruling) {
   const { ruled, adopted } = ruling;
   if (ruled === null && adopted === null) return 'a ruling in the new form needs "Ruled:" or "Adopted:"';
+  // equivalent mutant ([] → ["Stryker was here"]): bases is read only for null and for a 'none' kind, and a string has no kind
   const bases = adopted === null ? [] : parseBasis(adopted);
   if (bases === null) return 'adoption basis is outside the grammar';
   const isMechanics = bases.some(({ kind }) => kind === 'none');

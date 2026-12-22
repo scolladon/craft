@@ -21,6 +21,7 @@ describe('parseBasis', () => {
     ['a brief', 'BRIEF(measurable from now on)', 'brief', 'measurable from now on'],
     ['a free text padded with spaces', 'BRIEF( x )', 'brief', ' x '],
     ['a reason holding a comma', 'no trade-off: same output, fewer lines', 'none', 'same output, fewer lines'],
+    ['a reason of one character', 'no trade-off: x', 'none', 'x'],
   ];
   for (const [name, text, kind, ref] of single) {
     it(`Given ${name}, when the basis is parsed, then it is one ${kind} basis`, () => {
@@ -62,10 +63,10 @@ describe('parseBasis', () => {
     'PATTERN(/abs/x.js)', 'PATTERN(~/x.js)', 'PATTERN(../x.js)', 'PATTERN(a/../x.js)', 'PATTERN(a//x.js)',
     'PATTERN(a/./x.js)', 'PATTERN(a x.js)', 'PATTERN(a[0].js)',
     'no trade-off:  ', 'so no trade-off: x', 'R-936, no trade-off: x',
-    'r-936', 'PRECEDENT(r-901)', 'precedent(R-901)', 'doctrine(D-91)', 'principle(a)',
+    'r-936', 'PRECEDENT(r-901)', 'precedent(R-901)', 'doctrine(D-91)', 'principle(a)', 'no trade-off: x\ny',
   ];
   for (const text of refused) {
-    it(`Given the text "${text}", when the basis is parsed, then it is refused`, () => {
+    it(`Given the text ${JSON.stringify(text)}, when the basis is parsed, then it is refused`, () => {
       const sut = parseBasis;
 
       const result = sut(text);
@@ -155,6 +156,7 @@ const ON_PRECEDENT = 'Adopted: PRECEDENT(R-901).';
 
 const keyed = (id, tail = OWNER, tradeOff = 'a-key -> x-pick') => `- R-${id} [] Line. Trade-off: ${tradeOff}. ${tail}`;
 const keyless = (id) => `- R-${id} [] Line.`;
+const undecided = (id) => `- R-${id} [] Line. Trade-off: a-key -> x-pick.`;
 const citing = (ref, tradeOff) => keyed(905, `Adopted: PRECEDENT(R-${ref}).`, tradeOff);
 const opposing = (id, status = '') => keyed(id, `${OWNER}${status}`, 'a-key -> y-pick');
 
@@ -190,8 +192,27 @@ describe('precedentFindings, a precedent citation', () => {
     });
   }
 
+  const faultyTargets = [
+    ['names no decider', undecided(901), NEEDS_DECIDER],
+    ['has a basis outside the grammar', keyed(901, 'Adopted: because.'), OUTSIDE_GRAMMAR],
+  ];
+  for (const [name, target, formMessage] of faultyTargets) {
+    it(`Given a target that ${name}, when checked, then it does not count as a precedent`, () => {
+      const rulings = parse(target, citing(901));
+      const sut = precedentFindings;
+
+      const result = sut(rulings);
+
+      assert.deepEqual(result, [
+        { line: 3, message: formMessage },
+        { line: 4, message: 'PRECEDENT(R-901) rests only on a precedent or a doctrine entry' },
+      ]);
+    });
+  }
+
   const clean = [
     ['the target was ruled by the owner', [keyed(901), citing(901)]],
+    ['an opposing line carries the id of the citing line', [keyed(901), citing(901), opposing(905)]],
     ['the target rests on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(a).'), citing(902)]],
     ['the target is superseded only after the line', [keyed(901, `${OWNER} Superseded by R-906: all.`), citing(901)]],
     ['the target was vetoed', [keyed(901, `${OWNER} Rejected: no.`), citing(901)]],
@@ -349,7 +370,6 @@ const entryOn = (evidence, overrides = {}) =>
 const against = (id) => keyed(id, 'Ruled: against the recommendation.');
 const unrecommended = (id) => keyed(id, 'Ruled: no recommendation.');
 const onPrinciple = (id, status = '') => keyed(id, `Adopted: PRINCIPLE(YAGNI).${status}`);
-const undecided = (id) => `- R-${id} [] Line. Trade-off: a-key -> x-pick.`;
 const idsIn = (lines) => parse(...lines).map(({ id }) => String(id));
 
 describe('unqualifiedEntries, lines on one key and pick', () => {
@@ -427,6 +447,8 @@ describe('unqualifiedEntries, mixed evidence and inherited lines', () => {
     ['one old line without an adoption', [oldOwner(901)], ['901'], false],
     ['one old adopted line', [oldAdopted(901)], ['901'], true],
     ['an old adopted line and a keyed owner line', [oldAdopted(901), keyed(902)], ['901', '902'], false],
+    ['an against ruling inherited by a line on a precedent only', [formerAgainst(), onPrecedent(902)], ['902'], false],
+    ['an against ruling superseded by its own id, below the heir of a line with that id', [keyed(902, `Ruled: against the recommendation.${supersededBy(902)}`), onPrinciple(902, supersededBy(903)), onPrinciple(903)], ['903'], true],
     ['an old adopted line superseding an old owner line', [oldOwner(901, supersededBy(902)), oldAdopted(902)], ['902'], false],
     ['an old adopted line two supersessions after an old owner line', [oldOwner(901, supersededBy(902)), oldAdopted(902, supersededBy(903)), oldAdopted(903)], ['903'], false],
     ['an old adopted line beside an owner line superseded by another ruling', [oldOwner(901, supersededBy(903)), oldAdopted(902)], ['902'], true],
@@ -584,6 +606,7 @@ describe('missingCounterCases, a line against an entry whose evidence is one key
     ['a vetoed line with the same pick', [keyed(902, `${OWNER}${VETOED}`)], [counter(902, 'vetoed')]],
     ['a vetoed line of another key adopted on the entry', [adoptedOn(902, 1, VETOED)], [counter(902, 'vetoed')]],
     ['a vetoed line of another key adopted on another entry', [adoptedOn(902, 2, VETOED)], []],
+    ['a vetoed line of another key adopted on a ruling numbered like the entry', [keyed(902, `Adopted: R-001.${VETOED}`, 'n-key -> y-pick')], []],
     ['a live line of another key adopted on the entry', [adoptedOn(902, 1)], []],
     ['a reversal of a line adopted on the entry', reversal(formerOnEntry), [counter(903, 'opposes')]],
     ['a same-pick heir of a line adopted on the entry', reversal(formerOnEntry, OWNER, M_X), []],
@@ -602,6 +625,22 @@ describe('missingCounterCases, a line against an entry whose evidence is one key
       const result = sut(rulings, [entryOn(['901'])]);
 
       assert.deepEqual(result, expected);
+    });
+  }
+
+  const otherKey = keyed(902, OWNER, 'n-key -> x-pick');
+  const againstOneOfTwo = [
+    ['a vetoed line with the pick of one of them', keyed(903, `${OWNER}${VETOED}`), 'vetoed'],
+    ['a live line opposing one of them', onYPick(903), 'opposes'],
+  ];
+  for (const [name, line, cause] of againstOneOfTwo) {
+    it(`Given evidence on two keys and ${name}, when counter-cases are read, then it is missing`, () => {
+      const rulings = parse(keyed(901), otherKey, line);
+      const sut = missingCounterCases;
+
+      const result = sut(rulings, [entryOn(['901', '902'])]);
+
+      assert.deepEqual(result, [counter(903, cause)]);
     });
   }
 
@@ -644,6 +683,7 @@ describe('precedentFindings, a line that supersedes a ruling without keeping its
     ['a line adopted with no trade-off supersedes an owner ruling', [keyed(901, `${OWNER}${supersededBy(905)}`), '- R-905 [] Line. Adopted: no trade-off: mechanics only.'], [901]],
     ['an adopted line supersedes an adopted line of another key', [keyed(901, `Adopted: PRINCIPLE(YAGNI).${supersededBy(905)}`, 'b-key -> y-pick'), onPrinciple(905)], [901]],
     ['a line adopted with no trade-off supersedes an adopted line', [onPrinciple(901, supersededBy(905)), '- R-905 [] Line. Adopted: no trade-off: mechanics only.'], [901]],
+    ['an adopted line supersedes two lines written with one id, one of them for its pick', [opposing(901, supersededBy(905)), keyed(901, `${OWNER}${supersededBy(905)}`), onPrinciple(905)], [901]],
     ['an adopted line supersedes two owner rulings with another pick', [opposing(901, supersededBy(905)), opposing(902, supersededBy(905)), onPrinciple(905)], [901, 902]],
   ];
   for (const [name, lines, reversed] of reported) {
