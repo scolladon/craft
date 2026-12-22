@@ -12,7 +12,7 @@ evidence:
 source: { run: guard-fuzz-scale-ext-diff-widen, phase: design, date: 2026-10-20 }
 status: active
 supersedes: []
-last-verified: 2026-10-26
+last-verified: 2026-12-22
 ---
 # 004 — bash 3.2 brace-expands across a whole process-substitution word
 
