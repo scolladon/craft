@@ -772,3 +772,9 @@ doctrine-learning implementation turns=200 tool_calls=465 tokens=10772853 durati
 doctrine-learning planning turns=17 tool_calls=44 tokens=3275507 duration_ms=725508 cache_read=2909021 cache_creation=287065 output=79387 avg_ctx=188007 equiv=1046702
 doctrine-learning review turns=109 tool_calls=189 tokens=6748721 duration_ms=3464098 cache_read=5155446 cache_creation=1400720 output=192337 avg_ctx=60150 equiv=3228348
 doctrine-learning validation turns=12 tool_calls=14 tokens=758027 duration_ms=169309 cache_read=672453 cache_creation=71764 output=13786 avg_ctx=62020 equiv=225904
+doctrine-user-level design turns=12 tool_calls=28 tokens=1685811 duration_ms=496914 cache_read=1458743 cache_creation=185230 output=41814 avg_ctx=137000 equiv=586506
+doctrine-user-level documentation turns=11 tool_calls=23 tokens=647645 duration_ms=79646 cache_read=566929 cache_creation=69514 output=11180 avg_ctx=57860 equiv=199507
+doctrine-user-level implementation turns=92 tool_calls=187 tokens=5201623 duration_ms=1129751 cache_read=4726185 cache_creation=390137 output=85117 avg_ctx=55614 equiv=1386059
+doctrine-user-level planning turns=12 tool_calls=26 tokens=1513832 duration_ms=387543 cache_read=1305552 cache_creation=168481 output=39775 avg_ctx=122838 equiv=540055
+doctrine-user-level review turns=46 tool_calls=74 tokens=2501487 duration_ms=1437855 cache_read=1897509 cache_creation=515245 output=88641 avg_ctx=52453 equiv=1277104
+doctrine-user-level validation turns=9 tool_calls=12 tokens=358894 duration_ms=123790 cache_read=309760 cache_creation=43434 output=5682 avg_ctx=39246 equiv=113697
