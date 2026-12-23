@@ -182,7 +182,7 @@ failing test of an invariant that may hold.
 | the invariant | the opener of `finding` |
 | the search broke it | a plain or `VERIFIED` finding |
 | the search held, for the constructs it names | `status: RULED-OUT` |
-| the search did not run | `status: PROBE` |
+| the search did not run, or missed the copy broken on purpose | `status: PROBE` |
 
 `engine/bin/normalize-findings.js` was run on both shapes. A JSON array and a per-line
 `RULED-OUT: LOW a.js:3 — INVARIANT: …` keep the text and the status, exit 0. So `contracts/harness-read.md`
