@@ -73,11 +73,15 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    it gets its verdict under the run skill invariant **Impacts: fold or defer at
    discovery**.
    An actionable security finding that opens with `INVARIANT:` is fixed by class, not by input.
-   Before the fix, pin the invariant with a seeded property test beside one case row per reported
-   class. It must fail: one that passes does not reach the class. Then prefer the rule that makes
-   every bad shape harmless over one more refusal. The test lands in the fix commit, so the round's
-   gate runs the search before the next cycle. A `PROBE` one names no class yet: run its search
-   first, then fix the classes it shows or record it as `RULED-OUT`.
+   First read the security rule in `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md"`: every
+   search and test you write for it keeps those bounds. Before the fix, pin the invariant with a
+   seeded property test beside one case row per reported class. It must fail: one that passes does
+   not reach the class. It runs a fixed count of inputs that keeps the gate fast, never a fixed time.
+   Then prefer the rule that makes every bad shape harmless over one more refusal. The test lands in
+   the fix commit, so the round's gate runs the search before the next cycle.
+   A `PROBE` one names no class yet: run its search first. Each class it shows becomes a finding of
+   this cycle with its own severity, before any fix. An invariant that holds is recorded as
+   `RULED-OUT`, as the reviewer would. A search that the host refuses is a blocker, never forced.
 4. **Converge per dimension, up to `max_cycles` cycles** (default 3), per
    `phase.harness.reviewPlan.stop_rule` (engine-emitted, binding). Both rules below
    count only **actionable** findings (Step 3) — a `RULED-OUT` record never blocks
