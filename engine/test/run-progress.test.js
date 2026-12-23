@@ -393,6 +393,21 @@ test('Given a compact run with a closed review round, when projectProgress runs,
   assert.equal(result.candidate, 'review-c3');
 });
 
+test('Given a compact run about to enter the phase just before a slot, when projectProgress runs, then candidate is null', () => {
+  const sut = projectProgress;
+  const lines = [
+    'demo resolve EFFECTIVE: design,decisions,planning,implementation,review,validation',
+    'demo resolve BOUNDARIES: compact before=implementation,review,validation',
+    'demo design PHASE-DONE(design): ok',
+    'demo decisions PHASE-DONE(decisions): ok',
+  ];
+
+  const result = sut(lines, RUN_ID);
+
+  assert.equal(result.next, 'planning');
+  assert.equal(result.candidate, null);
+});
+
 test('Given a closed review round with no BOUNDARIES record, when projectProgress runs, then candidate is null', () => {
   const sut = projectProgress;
   const lines = closedReviewRound();
