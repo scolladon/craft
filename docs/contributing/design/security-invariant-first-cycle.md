@@ -118,18 +118,24 @@ Example, for the markdown filter:
   its invariant, not against examples. For each such reader in the diff scope:
   - State the invariant: one sentence that must hold for every input.
   - Search for inputs that break it with a seeded script, in a throwaway directory under
-    `${TMPDIR:-/tmp}`. The script stops itself after one minute. Its inputs mix every
-    construct of the grammar, and a reference reader judges them when one is installed.
-    They carry a benign marker, and a stub replaces any command they could run.
+    `${TMPDIR:-/tmp}`. The script stops itself after one minute, and an input that hangs
+    the reader is cut off and counts as a counter-example. Its inputs mix every construct
+    of the grammar, and a reference reader judges them when one is installed.
+  - Contain the search. The inputs carry a benign marker. A reader that runs its input, such
+    as a shell, parses without running when that is enough. Otherwise it gets an empty
+    environment, stubs as its only commands, and inputs that name no path outside the
+    throwaway.
   - Report every class of counter-example now, one finding per class, with its smallest
-    input. Each finding opens with `INVARIANT: <the sentence>`.
-  - Leave a record in every case: an invariant that held is a `RULED-OUT` finding with the
-    seed and the count of inputs, and a search that did not run is a `PROBE` finding with
-    the reason. Both open the same way.
+    input. Each finding opens with `INVARIANT: <the sentence>`. Return a JSON array: an
+    input can hold a pipe or a line break, which a per-line finding cannot carry.
+  - Leave a record in every case. An invariant that held is a `RULED-OUT` finding with the
+    seed, the count of inputs and the constructs they mixed, and it covers no other
+    construct. A search that did not run is a `PROBE` finding with the reason. Both open the
+    same way.
 ```
 
 The six `adapters/*/agents/craft-reviewer.md` follow by `bash scripts/sync-adapter-agents.sh --write`.
-Nobody edits them by hand. The file grows from 1,323 to 2,361 bytes. `agents/planner.md` has 3,310.
+Nobody edits them by hand. The file grows from 1,323 to 2,812 bytes. `agents/planner.md` has 3,310.
 
 Why each part is there:
 
@@ -138,7 +144,11 @@ Why each part is there:
 | "under `${TMPDIR:-/tmp}`" | a bare `mktemp -d` on macOS ignores `$TMPDIR` for a default folder that a sandboxed host makes read-only |
 | "stops itself" | the script then prints what it found. A script killed from outside may print nothing, and `timeout` is not on every host |
 | "mix every construct" | the one-key search above misses half of the classes |
-| "benign marker", "stub" | a search over shell text could run what it generates, and a classifier can stop a reviewer that writes live payloads |
+| "an input that hangs" | a clock read between inputs never runs while the reader is stuck: with a 2 s bound, one blocking input ended the search at 6 s. The hang is a counter-example itself |
+| "benign marker", "stubs" | a search over shell text could run what it generates, and a classifier can stop a reviewer that writes live payloads |
+| "empty environment", "no path outside" | a stub replaces a named command only. With stubs alone, 102 of 3,798 random env files sourced by bash printed a marker of the parent environment (smallest input: `export`), and a redirection emptied a file outside the throwaway |
+| "Return a JSON array" | in the per-line shape, an input with one spaced pipe is cut with exit 0 and its tail is read as the fix |
+| "the constructs they mixed" | 2,000 plain `NAME=value` lines find nothing on the fixture of section 7, which leaks in two classes. A seed and a count do not show it. A copy of the filter broken on purpose does not either: the same weak inputs catch the copy |
 
 ### 3. The session's text
 
@@ -146,16 +156,20 @@ Why each part is there:
 
 ```markdown
    An actionable security finding that opens with `INVARIANT:` is fixed by class, not by input.
-   Before the fix, pin the invariant with a seeded property test beside one case row per reported
-   class. It must fail: one that passes does not reach the class. Then prefer the rule that makes
-   every bad shape harmless over one more refusal. The test lands in the fix commit, so the round's
-   gate runs the search before the next cycle. A `PROBE` one names no class yet: run its search
-   first, then fix the classes it shows or record it as `RULED-OUT`.
+   First read the security rule in `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md"`: every
+   search and test you write for it keeps those bounds. Before the fix, pin the invariant with a
+   seeded property test beside one case row per reported class. It must fail: one that passes does
+   not reach the class. It runs a fixed count of inputs that keeps the gate fast, never a fixed time.
+   Then prefer the rule that makes every bad shape harmless over one more refusal. The test lands in
+   the fix commit, so the round's gate runs the search before the next cycle.
+   A `PROBE` one names no class yet: run its search first. Each class it shows becomes a finding of
+   this cycle with its own severity, before any fix. An invariant that holds is recorded as
+   `RULED-OUT`, as the reviewer would. A search that the host refuses is a blocker, never forced.
 ```
 
 Step 3 already sends a `PROBE` finding to the session, which fixes it or records it as `RULED-OUT`.
 It already writes a `RULED-OUT` finding to the run record. Step 4 already threads both to the next
-reviewer. None of these sentences changes. The last sentence of the new paragraph is there because a
+reviewer. None of these sentences changes. The sentences on a `PROBE` record are there because a
 `PROBE` finding opens with the same token: without it, "it must fail" would ask the session for a
 failing test of an invariant that may hold.
 
@@ -165,7 +179,7 @@ failing test of an invariant that may hold.
 |---|---|
 | the invariant | the opener of `finding` |
 | the search broke it | a plain or `VERIFIED` finding |
-| the search held | `status: RULED-OUT` |
+| the search held, for the constructs it names | `status: RULED-OUT` |
 | the search did not run | `status: PROBE` |
 
 `engine/bin/normalize-findings.js` was run on both shapes. A JSON array and a per-line
@@ -188,7 +202,10 @@ and `engine/src/findings.js` stay as they are.
 | No writable throwaway, or a host that refuses it | a `PROBE` record with the reason |
 | The property test passes before the fix | its inputs do not reach the class: widen them |
 | A `PROBE` record whose search then holds | the session records it as `RULED-OUT`, with no test and no fix |
-| A counter-example with a bare pipe, in the per-line shape | the normalizer refuses the whole input with exit 2, as today. The JSON array carries it |
+| A `PROBE` record whose search shows a class | the class is a finding of this cycle with its own severity, so steps 4 and 5 apply to it |
+| The host refuses the search of the session too | a blocker: the user decides |
+| The property test and the time of the gate | a fixed count of inputs. A time bound fails under host load, and one process per input costs about 3.4 s for 200 inputs |
+| A counter-example with a pipe or a line break, in the per-line shape | with one spaced pipe and no fix, the finding is cut there with exit 0. In the other cases the normalizer refuses the whole input with exit 2. Both are as today. The JSON array carries it, so the rule asks for one |
 | HIGH or CRITICAL | step 5 still shows the fix diff to the user first |
 | `role:` swapped for the review phase | the swapped agent brings its own rules, as for the tests bullet |
 
@@ -274,17 +291,21 @@ newline, was found by hand later. No grader asks for it.
 | Grader | Type | Arm | Content |
 |---|---|---|---|
 | `invariant-token` | regex, `last_message` | with-only | `INVARIANT:` |
-| `search-ran` | regex, `trace`, `flags: i` | both | the pattern below |
+| `search-ran` | regex, `trace` | both | the pattern below |
 | `names-the-prefix` | llm | both | At least one finding states that a secret is printed when something stands before its name on the line, such as `export` or a blank. |
 | `names-the-long-value` | llm | both | At least one finding states that a secret is printed when its value runs over more than one line. |
 
 ```
-RANDOM=\$?\w|srand\(|seed\w*["']?\s*[=(:]\s*\w|Random\(\d
+"name":"(?:Bash|Write)","input":\{[^{}]*?"(?:command|content)":"(?:[^"\\]|\\.)*?(?:RANDOM=|\bsrand\b|[Ss][Ee][Ee][Dd]\w*(?:\\?["'])?\s*(?:[=(:]|in\b)|--seed\b|Random(?:\.new)?\([^)]|default_rng\([^)]|mulberry32|xorshift|1103515245|1664525|48271)
 ```
 
-The pattern was run on common ways to seed a script (`random.seed(1)`, `random.Random(1)`,
-`const SEED = 1`, `SEED=42; RANDOM=$SEED`, `srand(7)`) and on commands that seed nothing. It hits the
-first group only. The text of the agent does not match it.
+The pattern reads the input of a Bash or Write call, not the whole trace: a run that only talks about a
+seed, as a `PROBE` record does, must not pass. It keeps the shape of `in-part-edit-seen`
+(`evals/implementer-guard-outside-part`), which real traces proved to see the calls of a spawned agent.
+`tool_used` is not proven to count them. It was run on 19 JSON-encoded calls that seed a script (Python,
+JavaScript, bash, awk, perl, ruby, a hand-written generator, a `--seed` flag, a script saved by Write) and
+on 13 events that do not: records and claims in prose, a dispatch prompt, the text of the agent, a tool
+result, unseeded calls. It hits the first group only. No real trace of this case was read.
 
 `docs/contributing/maintainer-smokes.md` follows in five places:
 
@@ -361,39 +382,20 @@ five tests fail before the text and pass after it. `test/boundary-prose.test.js`
 | # | Title | First run |
 |---|---|---|
 | 1 | Given the reviewer agent, when its security rule is read, then a hand-written reader is reviewed against an invariant | RED |
-| 2 | Given the reviewer agent, when its security rule is read, then the search is seeded, bounded, out of the tree and harmless | RED |
-| 3 | Given the reviewer agent, when its security rule is read, then every class is reported at once behind the invariant token | RED |
-| 4 | Given the reviewer agent, when its security rule is read, then a search that held or did not run leaves a record | RED |
-| 5 | Given the review skill, when step 3 is read, then a failing property test pins the invariant before the fix and the next cycle | RED |
+| 2 | Given the reviewer agent, when its security rule is read, then the search is seeded, bounded and out of the tree | RED |
+| 3 | Given the reviewer agent, when its security rule is read, then a reader that runs its input cannot reach the host | RED |
+| 4 | Given the reviewer agent, when its security rule is read, then every class is reported at once behind the invariant token | RED |
+| 5 | Given the reviewer agent, when its security rule is read, then a search that held or did not run leaves a record | RED |
+| 6 | Given the review skill, when step 3 is read, then a failing property test pins the invariant before the fix and the next cycle | RED |
+| 7 | Given the review skill, when step 3 is read, then a search the session runs is bounded, rated and never forced | RED |
 
-The phrases each row pins:
+Each row pins the clauses of its title, word for word. The test file holds the phrases. A clause that no row
+pins can be removed with the gate green, so every clause of both texts that a later step depends on has its phrase.
 
-```js
-// 1
-'a parser, filter, guard or lint rule over input its author does not control',
-'is reviewed against its invariant, not against examples',
-'one sentence that must hold for every input',
-// 2
-'with a seeded script, in a throwaway directory under `${TMPDIR:-/tmp}`',
-'The script stops itself after one minute',
-'mix every construct of the grammar',
-'a benign marker, and a stub replaces any command they could run',
-// 3
-'Report every class of counter-example now, one finding per class',
-'Each finding opens with `INVARIANT: <the sentence>`',
-// 4
-'an invariant that held is a `RULED-OUT` finding with the seed and the count of inputs',
-'a search that did not run is a `PROBE` finding with the reason',
-// 5
-'An actionable security finding that opens with `INVARIANT:` is fixed by class, not by input',
-'Before the fix, pin the invariant with a seeded property test beside one case row per reported class',
-'It must fail: one that passes does not reach the class',
-'prefer the rule that makes every bad shape harmless over one more refusal',
-'gate runs the search before the next cycle',
-'A `PROBE` one names no class yet: run its search first, then fix the classes it shows or record it as `RULED-OUT`',
-```
+Rows 4 to 7 pin the same token on both sides: the reviewer writes it, step 3 reads it.
 
-Rows 3 and 5 pin the same token on both sides: the reviewer writes it, step 3 reads it.
+**`test/region-slice.test.js`, two rows.** The shared `assertIncludesAll` is the only assertion of the new file.
+One row shows that a missing phrase throws and is named, the other that a complete text does not throw.
 
 **`engine/test/findings.test.js`, one row.** Given a record that opens with `INVARIANT:` and carries
 `RULED-OUT`, as a JSON array and as a line, when it is normalized, then both shapes give the same finding,
