@@ -4,7 +4,8 @@ Principles distilled from the owner's rulings. The decisions phase cites an entr
 `DOCTRINE(D-<n>)` when it adopts a recommendation the entry covers. It writes an entry with no
 dialog: at once when the owner rules against a recommendation, otherwise when independent rulings
 agree and the owner made one of them. To veto an entry, set its Rule to `withdrawn — <reason>`: it
-keeps its id and evidence, and covers nothing.
+keeps its id and evidence, and covers nothing. An entry is also withdrawn when it is an owner rule
+whose home is the owner's user doctrine.
 
 ## D-1 — An input the parser does not model fails closed
 - **Trigger:** A guard or parser meets an input, construct or failure it does not model.
@@ -20,13 +21,13 @@ keeps its id and evidence, and covers nothing.
 
 ## D-3 — A proven defect the change exposes is fixed in the change, not filed
 - **Trigger:** A change exposes a proven defect adjacent to its scope and the recommendation is to file a follow-up.
-- **Rule:** Fix it in the same change, with test cover.
+- **Rule:** withdrawn — an owner rule, not a rule of this repository; its home is the owner's user doctrine
 - **Evidence:** R-234, R-338, R-799
 - **Counter-cases:** R-325 — the defect is unreachable on every supported platform, so it is documented
 
 ## D-4 — Code that cannot change behaviour is deleted
 - **Trigger:** A guard or branch no caller can reach, or one that restates what the code below it does.
-- **Rule:** Delete it and document the contract, rather than keep it and defend its mutants.
+- **Rule:** withdrawn — an owner rule, not a rule of this repository; its home is the owner's user doctrine
 - **Evidence:** R-322
 - **Counter-cases:** none
 
@@ -68,7 +69,7 @@ keeps its id and evidence, and covers nothing.
 
 ## D-11 — One verdict, one implementation, shared by every caller
 - **Trigger:** The same verdict, predicate or procedure is composed in more than one place.
-- **Rule:** Give it one home that every caller uses, and delete the local copies.
+- **Rule:** withdrawn — an owner rule, not a rule of this repository; its home is the owner's user doctrine
 - **Evidence:** R-640, R-487, R-556, R-216, R-251, R-794
 - **Counter-cases:** none
 
@@ -86,7 +87,7 @@ keeps its id and evidence, and covers nothing.
 
 ## D-14 — Decide by measurement or probe, not assumption
 - **Trigger:** A choice turns on a fact about a tool, a corpus or a platform that nobody has measured.
-- **Rule:** Run the probe or the census first, let its outcome pick the route, and record the versions measured.
+- **Rule:** withdrawn — an owner rule, not a rule of this repository; its home is the owner's user doctrine
 - **Evidence:** R-399, R-686, R-324
 - **Counter-cases:** none
 

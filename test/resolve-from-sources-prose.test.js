@@ -96,6 +96,29 @@ test('Given the run skill assembly step, When read, Then the owner hint is bound
   assert.ok(sut.includes('never committed'));
 });
 
+const OWNER_HINT_RULES = [
+  ['the bin lines lead the owner hint', 'The lines the bin prints on stdout come first, unchanged.'],
+  ['a bin note is never a rule of the owner hint', 'A line that starts with `craft-owner-hint:` is a message on stderr for the owner, never a rule: keep it out of the hint.'],
+  ['an owner line is never composed', 'Never compose or rephrase an `OWNER` line.'],
+  ['a repeated rule is left out of the owner hint', 'leaves out an instruction or a note that an `OWNER` line already states'],
+  ['the user doctrine file is neither printed nor opened', 'Never print `CRAFT_USER_DOCTRINE` and never open the file it names'],
+  ['empty bin output leaves the session lines', 'With empty stdout, write the hint from the instructions and the notes alone.'],
+  ['the decisions phase runs the bin itself', 'that phase runs the bin itself'],
+];
+for (const [name, sentence] of OWNER_HINT_RULES) {
+  test(`Given the run skill assembly step, When read, Then ${name}`, () => {
+    const sut = assembleStep();
+
+    assert.ok(sut.includes(sentence));
+  });
+}
+
+test('Given the run skill assembly step, When read, Then nothing says the decisions phase needs no owner hint', () => {
+  const sut = assembleStep();
+
+  assert.ok(!sut.includes('`decisions` needs none'));
+});
+
 test('Given the run skill assembly step, When read, Then the rulings hint also reaches the requirements phase', () => {
   const sut = assembleStep();
 

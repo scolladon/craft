@@ -220,8 +220,78 @@ none can lower this floor. See [§2](#2-the-invariant-core--what-you-cannot-inje
 | **lessons** *(Tier 0)* | per-repo corpus of evidence-bound lessons (`paths.lessons`, default `docs/lessons/`) — the default-on `lessons` phase harvests them from the run ledger and `consult` injects the few matching a phase (`lessons.max_injected`, default 3). Advisory, never a gate; `pipeline.skip: [lessons]` turns the harvest off. See the [lessons guide](lessons.md). | a lesson without repo-path evidence is never drafted | [`lessons-corpus/`](../../examples/lessons-corpus/) |
 | **relay** *(Tier 0)* | `relay: slack` sends a background session's questions to Slack through your running relay daemon | only `.claude/workflow.md` at the main checkout's `HEAD` counts; the key names no channel, token or Slack id (those stay in your relay home) | [ask relay guide](ask-relay.md) |
 | **doctrine** *(Tier 0)* | per-repo principles distilled from your rulings (`paths.doctrine`, default `docs/DOCTRINE.md`) — the decisions phase adopts a recommendation an entry covers, and writes new entries with no dialog: at once when you rule against a recommendation, otherwise when independent rulings agree and you made one of them. An entry always follows your latest ruling on the trade-off. You veto in the PR: set the entry's Rule to `withdrawn — <reason>`. `doctrine-lint` keeps every citation pointing at a live ruling and refuses an entry with no ruling of yours behind it | an entry citing a superseded ruling fails the lint until re-pointed | — |
+| **user doctrine** *(Tier 0)* | your own rules, on your machine: set `CRAFT_USER_DOCTRINE` to the absolute path of a markdown file, and craft ranks choices with the lines you mark `PUBLIC: ` (see [below](#your-own-rules-on-your-machine)) | no default and no manifest key; only marked lines in a publishable form are read | — |
 | **rulings register** *(Tier 0)* | the register of ratified rulings (`paths.rulings`, default `docs/RULINGS.md`) — checked by `rulings-lint`, surfaced to phases by `rulings-hint` with an index of precedents by trade-off, and imported from an existing ADR corpus by `rulings-migrate`. Append ` Rejected: <reason>.` to an adopted line to veto it. Only a `Ruled:` line overturns a ruling: `rulings-lint` refuses an adopted line that supersedes a keyed line without keeping its key and pick | a ruling the register does not list is not a ruling | — |
 | **DoD artifact** (`docs/DOD.md` or `paths.dod`) *(Tier 1)* | per-criterion acceptance-criteria check in the `validation` phase (default-ON); absence warns, never blocks | you own and maintain the checklist | [`dod-artifact/`](../../examples/dod-artifact/) |
+
+#### Your own rules, on your machine
+
+Some rules are yours in every repository. Keep them in a markdown file you keep anywhere, outside
+the repository. Then set `CRAFT_USER_DOCTRINE` to its absolute path, in your shell profile or your
+harness's user settings. There is no default path and no manifest key. With the variable unset,
+craft behaves as before.
+
+Only a line that starts with `PUBLIC: `, at the very start of the line and outside a fenced block,
+is passed on. The rest of the file stays private. craft never prints the path and never writes the
+file.
+
+```markdown
+## Types first
+Learned on the billing work, see my notes.
+
+PUBLIC: types over runtime checks
+PUBLIC: measure or probe a fact before a choice rests on it
+```
+
+Here the two `PUBLIC: ` lines are rules. The heading and the note are not passed on.
+
+**Where a marked line counts.** At the top of the file, below a blank line, below the end of a
+fenced block, or below another rule. Right under a heading or a prose line it is left out. So leave
+a blank line above each rule or block of rules.
+
+**The form of a rule.** At most 80 characters. Words of letters and digits, with single spaces
+between them. `'` and `-` go only inside a word, before a letter. A line in another form is left out.
+At most the first 20 rules are read.
+
+**What stops the reading.** craft stops at the first line it cannot place the way a markdown reader
+would. It leaves out every marked line from there to the end of the file. Such a line is:
+
+- a fence that is indented, or that sits behind a list or quote marker;
+- a line that starts with `<`, at most three spaces in and outside a fenced block. It may open an
+  HTML block, a comment or a tag. An autolink at the start of a line counts too;
+- a line that holds a lone carriage return.
+
+To withdraw a rule, delete its mark or comment the line out.
+
+**Check your file.** From the plugin's root, with the variable set:
+
+```
+$ node engine/bin/owner-hint.js
+Owner principles (rank options with these):
+- OWNER(types over runtime checks)
+- OWNER(measure or probe a fact before a choice rests on it)
+```
+
+Standard output is exactly what craft reads from your file. Notes go to standard error, each
+prefixed `craft-owner-hint: `. A note about a line gives its number and a reason, never its text:
+
+| Note | Meaning |
+|---|---|
+| `CRAFT_USER_DOCTRINE is not an absolute path; ignored` | set an absolute path |
+| `CRAFT_USER_DOCTRINE names no readable file; ignored` | no file there, or it cannot be read; a read error adds its code, such as `(EACCES)`, before `; ignored` |
+| `the user doctrine holds no PUBLIC line` | nothing is marked |
+| `line <n>: not a publishable rule; left out` | reword the rule to the form above |
+| `line <n>: needs a blank line above it; left out` | add the blank line |
+| `line <n>: a markdown reader may hide or fence what follows; PUBLIC lines left out: <k>` | fix line `<n>`, or move your rules above it |
+| `<n> rules over the cap of 20; left out` | only the first 20 are read |
+
+**How craft uses the rules.** The `requirements` and `design` authors and the `decisions` phase get
+them as one more source that ranks options. They rank below the repository's own rulings, precedents
+and doctrine. A ruling that rests on one cites it as `OWNER(<public line>)`, so a reader needs no
+access to your file. `rulings-lint` accepts that basis only when its text has the publishable form.
+
+craft does not move a rule into your file. To move a repository rule there yourself, add the
+`PUBLIC: ` line by hand, then set the doctrine entry's Rule to `withdrawn — <reason>`.
 
 ### How Tier 2 works — the `extends:` block
 

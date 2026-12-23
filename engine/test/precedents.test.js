@@ -1,11 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { main as doctrineLint } from '../src/doctrine-lint-main.js';
 import { parseDoctrine } from '../src/doctrine.js';
 import {
   duePromotions, missingCounterCases, parseBasis, precedentFindings, precedentIndex, unqualifiedEntries,
 } from '../src/precedents.js';
-import { parseRegister } from '../src/rulings.js';
+import { MAX_PUBLIC_PHRASE_LENGTH } from '../src/public-phrase.js';
+import { formatRulingLine, parseRegister } from '../src/rulings.js';
+import { makeCaptureIo } from '../test-helpers/capture-io.js';
+import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 
 const parse = (...lines) => parseRegister('# Rulings\n\n' + lines.join('\n') + '\n').rulings;
 
@@ -22,6 +26,7 @@ describe('parseBasis', () => {
     ['a free text padded with spaces', 'BRIEF( x )', 'brief', ' x '],
     ['a reason holding a comma', 'no trade-off: same output, fewer lines', 'none', 'same output, fewer lines'],
     ['a reason of one character', 'no trade-off: x', 'none', 'x'],
+    ['an owner phrase', 'OWNER(types over runtime checks)', 'owner', 'types over runtime checks'],
   ];
   for (const [name, text, kind, ref] of single) {
     it(`Given ${name}, when the basis is parsed, then it is one ${kind} basis`, () => {
@@ -55,6 +60,14 @@ describe('parseBasis', () => {
     assert.deepEqual(result, [{ kind: 'ruling', ref: 936 }, { kind: 'doctrine', ref: 91 }]);
   });
 
+  it('Given an owner token and a doctrine token, when the basis is parsed, then both are returned in order', () => {
+    const sut = parseBasis;
+
+    const result = sut('OWNER(no-any), DOCTRINE(D-91)');
+
+    assert.deepEqual(result, [{ kind: 'owner', ref: 'no-any' }, { kind: 'doctrine', ref: 91 }]);
+  });
+
   const refused = [
     'PRINCIPLE(YAGNI, KISS)', 'PRINCIPLE(a (b))', 'PRINCIPLE()', 'PRINCIPLE( )', 'OTHER(x)', 'R-12',
     'xR-936', 'R-936x', 'xPRECEDENT(R-901)', 'PRECEDENT(R-901)x', 'PRECEDENT(R-12)', 'xDOCTRINE(D-91)',
@@ -64,6 +77,8 @@ describe('parseBasis', () => {
     'PATTERN(a/./x.js)', 'PATTERN(a x.js)', 'PATTERN(a[0].js)',
     'no trade-off:  ', 'so no trade-off: x', 'R-936, no trade-off: x',
     'r-936', 'PRECEDENT(r-901)', 'precedent(R-901)', 'doctrine(D-91)', 'principle(a)', 'no trade-off: x\ny',
+    'OWNER()', 'OWNER( )', 'OWNER( a)', 'OWNER(a )', 'OWNER(a, b)', 'OWNER(a (b))', 'OWNER(R-123 says)',
+    'OWNER(notes.md)', 'OWNER(a: b)', `OWNER(${'a'.repeat(81)})`, 'xOWNER(a)', 'OWNER(a)x', 'owner(a)',
   ];
   for (const text of refused) {
     it(`Given the text ${JSON.stringify(text)}, when the basis is parsed, then it is refused`, () => {
@@ -123,6 +138,7 @@ describe('precedentFindings, the new form', () => {
     ['a basis outside the grammar and a trade-off', 'Trade-off: a-key -> b-pick. Adopted: because.', OUTSIDE_GRAMMAR],
     ['no trade-off beside a trade-off', 'Trade-off: a-key -> b-pick. Adopted: no trade-off: same output.', NONE_WITH_TRADE_OFF],
     ['a basis without a trade-off', 'Adopted: BRIEF(a).', NEEDS_TRADE_OFF],
+    ['an owner basis holding a path', 'Trade-off: a-key -> b-pick. Adopted: OWNER(see /srv/x).', OUTSIDE_GRAMMAR],
   ];
   for (const [name, segments, message] of reported) {
     it(`Given a later line with ${name}, when checked, then it reports: ${message}`, () => {
@@ -212,6 +228,7 @@ describe('precedentFindings, a precedent citation', () => {
 
   const clean = [
     ['the target was ruled by the owner', [keyed(901), citing(901)]],
+    ['the target was adopted on an owner phrase', [keyed(901, 'Adopted: OWNER(types over runtime checks).'), citing(901)]],
     ['an opposing line carries the id of the citing line', [keyed(901), citing(901), opposing(905)]],
     ['the target rests on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(a).'), citing(902)]],
     ['the target is superseded only after the line', [keyed(901, `${OWNER} Superseded by R-906: all.`), citing(901)]],
@@ -370,6 +387,7 @@ const entryOn = (evidence, overrides = {}) =>
 const against = (id) => keyed(id, 'Ruled: against the recommendation.');
 const unrecommended = (id) => keyed(id, 'Ruled: no recommendation.');
 const onPrinciple = (id, status = '') => keyed(id, `Adopted: PRINCIPLE(YAGNI).${status}`);
+const onOwnerPhrase = (id) => keyed(id, 'Adopted: OWNER(types over runtime checks).');
 const idsIn = (lines) => parse(...lines).map(({ id }) => String(id));
 
 describe('unqualifiedEntries, lines on one key and pick', () => {
@@ -378,6 +396,7 @@ describe('unqualifiedEntries, lines on one key and pick', () => {
     ['one line ruled with no recommendation', [unrecommended(901)]],
     ['an owner line and a line adopted on a precedent only', [keyed(901), onPrecedent(902)]],
     ['five lines adopted on a principle', [901, 902, 903, 904, 905].map((id) => onPrinciple(id))],
+    ['five lines adopted on an owner phrase', [901, 902, 903, 904, 905].map((id) => onOwnerPhrase(id))],
   ];
   const backed = [
     ['one line ruled against the recommendation', [against(901)]],
@@ -504,6 +523,8 @@ describe('duePromotions, lines on one key', () => {
     ['a ruled line and five lines on a precedent only', [keyed(901), ...[902, 903, 904, 905, 906].map((id) => onPrecedent(id))], []],
     ['a ruled line and a line on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(YAGNI).')], due('x-pick', 901, 902)],
     ['five lines adopted on a principle', [901, 902, 903, 904, 905].map((id) => onPrinciple(id)), []],
+    ['five lines adopted on an owner phrase', [901, 902, 903, 904, 905].map((id) => onOwnerPhrase(id)), []],
+    ['a ruled line and a line on an owner phrase', [keyed(901), onOwnerPhrase(902)], due('x-pick', 901, 902)],
     ['two independent lines and a live line with another pick', [...backedByTwo, onYPick(903)], []],
     ['two independent lines and a vetoed line with the same pick', [...backedByTwo, onPrinciple(903, ' Rejected: no.')], []],
     ['two independent lines and a vetoed line with another pick', [...backedByTwo, onYPick(903, `${OWNER} Rejected: no.`)], due('x-pick', 901, 902)],
@@ -735,18 +756,8 @@ const EXTRA_LINES = 4;
 const KEYLESS_SHARE = 0.15;
 const SUPERSEDED_SHARE = 0.35;
 const VETOED_SHARE = 0.1;
-const RANDOM_DECIDERS = [OWNER, 'Ruled: against the recommendation.', 'Ruled: no recommendation.', 'Adopted: PRINCIPLE(YAGNI).', 'Adopted: PRINCIPLE(YAGNI).'];
+const RANDOM_DECIDERS = [OWNER, 'Ruled: against the recommendation.', 'Ruled: no recommendation.', 'Adopted: PRINCIPLE(YAGNI).', 'Adopted: OWNER(types over runtime checks).'];
 const RANDOM_TRADE_OFFS = ['a-key -> x-pick', 'a-key -> x-pick', 'a-key -> y-pick', 'a-key -> y-pick', 'b-key -> z-pick'];
-
-function seeded(seed) {
-  let state = seed;
-  return () => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return state / 2147483648;
-  };
-}
-
-const oneOf = (items, random) => items[Math.floor(random() * items.length)];
 
 function randomStatus(id, last, random) {
   const roll = random();
@@ -790,5 +801,184 @@ describe('duePromotions, on random registers', () => {
       .filter(({ ids }) => unqualifiedEntries(rulings, [entryOn(ids.map(String))]).length > 0));
 
     assert.deepEqual(result, []);
+  });
+});
+
+const RANDOM_SAMPLES = 500;
+const PHRASE_LETTERS = [...'abcdeXYZé'];
+const PHRASE_CHARS = [...PHRASE_LETTERS, ...'0123456789'];
+const MAX_RUN = 4;
+const MAX_TAILS = 2;
+const MAX_WORDS = 20;
+const MAX_BASES = 4;
+const MAX_ID = 99999;
+const FIRST_RULING_ID = 100;
+
+const upTo = (max, random) => Math.floor(random() * (max + 1));
+const drawn = (items, length, random) => Array.from({ length }, () => oneOf(items, random)).join('');
+
+function randomWord(random) {
+  const head = drawn(PHRASE_CHARS, 1 + upTo(MAX_RUN - 1, random), random);
+  const tail = () => oneOf(["'", '-'], random) + oneOf(PHRASE_LETTERS, random) + drawn(PHRASE_CHARS, upTo(MAX_RUN - 1, random), random);
+  return head + Array.from({ length: upTo(MAX_TAILS, random) }, tail).join('');
+}
+
+function randomPhrase(random) {
+  const words = Array.from({ length: 1 + upTo(MAX_WORDS - 1, random) }, () => randomWord(random));
+  return words.reduce((phrase, word) => {
+    const longer = `${phrase} ${word}`;
+    return longer.length > MAX_PUBLIC_PHRASE_LENGTH ? phrase : longer;
+  });
+}
+
+describe('parseBasis, on random owner phrases', () => {
+  it('Given random phrases of the public form, when each is cited by a register line, then the basis, the line and the findings hold', () => {
+    const random = seeded(SEED);
+    const phrases = Array.from({ length: RANDOM_SAMPLES }, () => randomPhrase(random));
+    const sut = parseBasis;
+
+    const result = phrases.map((phrase) => {
+      const rulings = parse(keyed(901, `Adopted: OWNER(${phrase}).`));
+      return { basis: sut(`OWNER(${phrase})`), written: rulings.map(formatRulingLine), findings: precedentFindings(rulings) };
+    });
+
+    assert.equal(result.length, RANDOM_SAMPLES);
+    assert.deepEqual(result, phrases.map((phrase) => ({
+      basis: [{ kind: 'owner', ref: phrase }],
+      written: [keyed(901, `Adopted: OWNER(${phrase}).`)],
+      findings: [],
+    })));
+  });
+});
+
+const randomId = (random) => FIRST_RULING_ID + upTo(MAX_ID - FIRST_RULING_ID, random);
+const basis = (text, kind, ref) => ({ text, expected: { kind, ref } });
+const numbered = (write, kind) => (random) => {
+  const id = randomId(random);
+  return basis(write(id), kind, id);
+};
+const quoted = (write, kind, draw) => (random) => {
+  const text = draw(random);
+  return basis(write(text), kind, text);
+};
+const randomPath = (random) => `engine/src/${randomWord(random)}.js`;
+
+const OLDER_BASES = [
+  numbered((id) => `R-${id}`, 'ruling'),
+  numbered((id) => `PRECEDENT(R-${id})`, 'precedent'),
+  numbered((id) => `DOCTRINE(D-${id})`, 'doctrine'),
+  quoted((text) => `PRINCIPLE(${text})`, 'principle', randomPhrase),
+  quoted((text) => `PATTERN(${text})`, 'pattern', randomPath),
+  quoted((text) => `BRIEF(${text})`, 'brief', randomPhrase),
+];
+
+const randomBasisList = (random) =>
+  Array.from({ length: 1 + upTo(MAX_BASES - 1, random) }, () => oneOf(OLDER_BASES, random)(random));
+
+describe('parseBasis, on random lists of the older bases', () => {
+  it('Given random lists of one to four bases, when each joined text is parsed, then it gives the bases in order', () => {
+    const random = seeded(SEED);
+    const lists = Array.from({ length: RANDOM_SAMPLES }, () => randomBasisList(random));
+    const sut = parseBasis;
+
+    const result = lists.map((list) => sut(list.map(({ text }) => text).join(', ')));
+
+    assert.equal(result.length, RANDOM_SAMPLES);
+    assert.deepEqual(result, lists.map((list) => list.map(({ expected }) => expected)));
+  });
+});
+
+const REWRITTEN_SHARE = 0.6;
+const WITHDRAWN_SHARE = 0.5;
+const CITED_ENTRY_IDS = ['D-1', 'D-2', 'D-3'];
+const WRITTEN_ENTRY_IDS = ['D-1', 'D-2'];
+const MAX_EVIDENCE = 3;
+const MAX_COUNTER_CASES = 2;
+const EXIT_WITH_FINDINGS = 2;
+
+const rewriteBasis = (line, random) => (random() < REWRITTEN_SHARE
+  ? line.replace('PRINCIPLE(YAGNI)', `DOCTRINE(${oneOf(CITED_ENTRY_IDS, random)})`)
+  : line);
+
+const drawnIds = (rulings, length, random) =>
+  [...new Set(Array.from({ length }, () => `R-${oneOf(rulings, random).id}`))];
+
+function randomEntry(id, rulings, random) {
+  const evidence = drawnIds(rulings, 1 + upTo(MAX_EVIDENCE - 1, random), random);
+  const counters = drawnIds(rulings, upTo(MAX_COUNTER_CASES, random), random).map((ref) => `${ref} — why`);
+  return {
+    id,
+    evidence: evidence.join(', '),
+    counters: counters.join('; ') || 'none',
+    withdrawn: random() < WITHDRAWN_SHARE,
+  };
+}
+
+const entryText = ({ id, evidence, counters }, rule) => [
+  `## ${id} — Fixture`,
+  '- **Trigger:** a trigger',
+  `- **Rule:** ${rule}`,
+  `- **Evidence:** ${evidence}`,
+  `- **Counter-cases:** ${counters}`,
+].join('\n');
+
+const doctrineText = (entries, ruleOf) => entries.map((entry) => entryText(entry, ruleOf(entry))).join('\n\n');
+
+const standingRule = () => 'a rule';
+const maybeWithdrawnRule = ({ withdrawn }) => (withdrawn ? 'withdrawn — a reason' : 'a rule');
+
+function findingLines(doctrine, register) {
+  const io = makeCaptureIo();
+  const deps = {
+    cwd: () => '/work',
+    isFile: () => true,
+    readFile: (path) => (path.endsWith('doctrine.md') ? doctrine : register),
+  };
+  const code = doctrineLint(['doctrine.md', 'register.md'], io, deps);
+  return code === EXIT_WITH_FINDINGS ? io.stdout.writes : [];
+}
+
+function lintOf(rulings, doctrine) {
+  const register = `# Rulings\n\n${rulings.map(({ raw }) => raw).join('\n')}\n`;
+  const { entries } = parseDoctrine(doctrine);
+  return {
+    findings: findingLines(doctrine, register),
+    due: duePromotions(rulings, entries),
+    counters: missingCounterCases(rulings, entries).map((note) => JSON.stringify(note)),
+  };
+}
+
+function withdrawalRuns() {
+  const random = seeded(SEED);
+  return randomRegisters().map((drawn) => {
+    const rulings = parse(...drawn.map(({ raw }) => rewriteBasis(raw, random)));
+    const entries = WRITTEN_ENTRY_IDS.map((id) => randomEntry(id, rulings, random));
+    return {
+      before: lintOf(rulings, doctrineText(entries, standingRule)),
+      after: lintOf(rulings, doctrineText(entries, maybeWithdrawnRule)),
+    };
+  });
+}
+
+const added = (before, after) => after.filter((item) => !before.includes(item));
+const countOf = (runs, holds) => runs.filter(holds).length;
+
+describe('withdrawal, on random registers and doctrines', () => {
+  it('Given random entries, when a random set of them is withdrawn, then no finding or counter-case is added and no promotion changes', () => {
+    const sut = withdrawalRuns;
+
+    const result = sut();
+
+    assert.deepEqual(result.flatMap(({ before, after }) => added(before.findings, after.findings)), []);
+    assert.deepEqual(result.flatMap(({ before, after }) => added(before.counters, after.counters)), []);
+    assert.deepEqual(result.map(({ after }) => after.due), result.map(({ before }) => before.due));
+    const reached = {
+      due: countOf(result, ({ before }) => before.due.length > 0),
+      fewerFindings: countOf(result, ({ before, after }) => after.findings.length < before.findings.length),
+      fewerCounters: countOf(result, ({ before, after }) => after.counters.length < before.counters.length),
+    };
+    assert.ok(reached.due > 0);
+    assert.ok(reached.fewerFindings > 0);
+    assert.ok(reached.fewerCounters > 0);
   });
 });

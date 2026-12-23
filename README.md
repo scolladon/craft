@@ -45,7 +45,7 @@ craft externalizes the delivery loop so it survives the transcript:
 - **Never commit on red.** The engine runs your repo's gate at every cadence boundary.
   Non-negotiable.
 - **Decisions are yours, captured as rulings.** craft settles a design choice from your rulings,
-  doctrine, instructions and code. It asks you when its pick conflicts with a ruling or a doctrine
+  doctrine, instructions, code and the rules you mark public in your own file. It asks you when its pick conflicts with a ruling or a doctrine
   entry, when the choice is irreversible or outward-facing, or when two values you hold collide.
   Every pick is recorded, and you can veto it in the PR.
 - **Review and validation are real phases**, not vibes — configurable dimensions,
@@ -226,8 +226,8 @@ in code where a silent regression is expensive to discover later.
 ## craft builds craft
 
 Every feature in this repo was delivered by a craft run, and the artifacts are the
-receipts: [108 design docs](docs/contributing/design/), [106 parted plans](docs/contributing/plan/),
-[801 rulings](docs/contributing/RULINGS.md), [26 lessons](docs/contributing/lessons/), and [raw telemetry for 25 runs](docs/contributing/metrics-baseline.report.json)
+receipts: [109 design docs](docs/contributing/design/), [107 parted plans](docs/contributing/plan/),
+[813 rulings](docs/contributing/RULINGS.md), [28 lessons](docs/contributing/lessons/), and [raw telemetry for 25 runs](docs/contributing/metrics-baseline.report.json)
 — plus an [instantiation record](docs/contributing/archive/SC5-second-instantiation-record.md)
 proving the zero-config pipeline on a second, unrelated Python/pytest repo.
 

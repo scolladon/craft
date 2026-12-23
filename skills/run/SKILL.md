@@ -441,19 +441,36 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    precedents by trade-off; it prints even when no path matches. A proposal that re-opens a
    listed ruling escalates.
 
-   **Owner hint (advisory).** For the `requirements` and `design` phases only, write down what the
-   session holds and a spawned agent may not: the owner's instructions and the notes the harness
-   keeps between sessions. Prepend it into the SAME slot-1 prepend:
+   **Owner hint (advisory).** For the `requirements` and `design` phases only, write down what a
+   spawned agent may not hold: the owner's public rules, the owner's instructions and the notes the
+   harness keeps between sessions. The public rules are those of the user doctrine file that
+   `CRAFT_USER_DOCTRINE` names. Print them with this call:
+
+   ```
+   node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"
+   ```
+
+   Then prepend this into the SAME slot-1 prepend:
 
    ```
    Owner principles (rank options with these):
+   - OWNER(<public line>)
    - instruction: <rule in a few words>
    - memory: <rule in a few words>
    ```
 
-   Keep only rules that could rank a design option, one per line, at most 20 lines. Name no file, no
-   path, no person and no private fact. The hint lives in the prompt and is never committed. With
-   nothing to list, omit it. `decisions` needs none: the session reads its own context.
+   The lines the bin prints on stdout come first, unchanged. Never compose or rephrase an `OWNER`
+   line. A line that starts with `craft-owner-hint:` is a message on stderr for the owner, never a
+   rule: keep it out of the hint. The session then leaves out an instruction or a note that an
+   `OWNER` line already states. Never print `CRAFT_USER_DOCTRINE` and never open the file it
+   names: a shell that reads the file stores private text in the transcript. With empty stdout,
+   write the hint from the instructions and the notes alone.
+
+   Of your own lines, keep only rules that could rank a design option, one per line. The whole
+   hint is at most 20 lines of rules: the bin's lines first, then yours in the room that is left.
+   Name no file, no path, no person and no private fact. The hint lives in the prompt and is never
+   committed. With nothing to list, omit it. The `decisions` phase gets no hint here: that phase
+   runs the bin itself.
 
    **Lessons hint (advisory).** At **every** phase entry, build the hint with one call
    (`<lessons-dir>` = `paths.lessons`, else `docs/lessons/`), the phase touched set on stdin:

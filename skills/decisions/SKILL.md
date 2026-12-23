@@ -22,6 +22,14 @@ description: Craft phase 3 - resolve every load-bearing design choice from the s
    `skills/run/SKILL.md` step 4 does), the doctrine file, the owner's instructions, the notes
    the harness keeps between sessions, and the code's own patterns. The instructions and the
    notes come from this session's own context. An absent source is never a reason to ask.
+   The owner's public rules are instructions too. They are those of the user doctrine file that
+   `CRAFT_USER_DOCTRINE` names. Print them with this call:
+   ```
+   node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"
+   ```
+   Empty stdout means there are none. A line that starts with `craft-owner-hint:` is a message on
+   stderr for the owner, never a rule. Never print `CRAFT_USER_DOCTRINE` and never open the file
+   it names: a shell that reads the file stores private text in the transcript.
 4. **Contract block.** Skip this item when the run already loaded the block. Standalone, run
    ```
    node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" \
@@ -55,10 +63,15 @@ ENTIRELY session-owned — never delegated.
      write that sentence, adopt.
    - When the other sources disagree, the owner's instructions beat the notes, which beat a code
      pattern. Two instructions that rank the options in opposite ways rank nothing: (c).
+   - An `OWNER` line ranks as an owner's instruction, below a ruling, a precedent or a doctrine
+     entry of the repository. A recommendation that follows an `OWNER` line against one of them is
+     a conflict (a). A recommendation that follows the repository is adopted, and cites the
+     repository source.
    - A row with no recommendation is not asked for that alone: pick one from the sources, or
      show (c).
    - The `Basis:` of a row is a proposal. Open the source it cites. A `PRINCIPLE` that matches no
-     instruction or note in this session does not count.
+     instruction or note in this session does not count. An `OWNER` text the bin did not print in
+     this session does not count.
    - Reuse a key only when the question is the same: open the cited line and compare. Else coin
      a new key that names the situation, not the values.
    ADOPT every other candidate and cite every source that ranks it, `, ` separated:
@@ -68,7 +81,8 @@ ENTIRELY session-owned — never delegated.
    | `R-NNN` | a ruling on the touched paths, with another key or none |
    | `PRECEDENT(R-NNN)` | an earlier line with the same key and pick |
    | `DOCTRINE(D-<n>)` | a doctrine entry |
-   | `PRINCIPLE(<rule in a few words>)` | an instruction or a note; never a path, a name or a private fact |
+   | `OWNER(<public line>)` | a line `owner-hint` printed, copied as it stands, never composed |
+   | `PRINCIPLE(<rule in a few words>)` | an instruction or a note that no `OWNER` line states; never a path, a name or a private fact |
    | `PATTERN(<repo path>)` | how the code already does it |
    | `BRIEF(<words>)` | what the resolved brief states |
    | `no trade-off: <reason>` | the options differ only in mechanics, or the pick loses on no value |
@@ -118,7 +132,12 @@ ENTIRELY session-owned — never delegated.
    and handle each note, again until no note remains:
    - `DUE(<key>)` — write an entry whose Evidence is the named lines (`<n>` = highest id + 1),
      its Trigger and Rule drawn from their statements and refused lists. When an existing entry
-     already covers that trade-off, add the lines to its Evidence instead.
+     already covers that trade-off, add the lines to its Evidence instead. When an `OWNER` line
+     already states the rule, add the lines to the Evidence of the withdrawn entry that states the
+     same rule, or write the entry with the Rule
+     `withdrawn — an owner rule; its home is the owner's user doctrine`. The note then stops,
+     because the evidence of a withdrawn entry counts. Never write the user doctrine file: the
+     owner adds a line there by hand.
    - `COUNTER(D-<n>)` — add the named ruling to that entry's Counter-cases, as `R-NNN — <why>`,
      and narrow the Rule when it no longer holds as written.
    An amendment edits in place; never delete or renumber an entry. For each entry, run the lint
