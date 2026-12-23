@@ -128,6 +128,8 @@ const OPEN_ROUND_CASES = [
   ['findings with no gate', inReview(findings(1))],
   ['another phase green gate after the findings', inReview(findings(1), 'GATE(design): green')],
   ['a note quoting the green gate', inReview(findings(1), `NOTE: saw ${GREEN_GATE}`)],
+  ['a green gate with trailing text', inReview(findings(1), `${GREEN_GATE} after a re-run`)],
+  ['a gate that is not green yet', inReview(findings(1), 'GATE(review): not green yet')],
   ['refactoring in flight after a closed round', [
     ...between('review'),
     'PHASE-START(review): 2026-10-27T09:00:00Z',
@@ -150,7 +152,9 @@ for (const [name, records] of OPEN_ROUND_CASES) {
 }
 
 const WITH_BENCH = IDS.toSpliced(IDS.indexOf('design'), 0, 'bench');
+const WITH_BENCH_BEFORE_REVIEW = IDS.toSpliced(IDS.indexOf('review'), 0, 'bench');
 const WITHOUT_DESIGN = IDS.filter((id) => id !== 'design');
+const WITHOUT_PLANNING = IDS.filter((id) => id !== 'planning');
 const WITHOUT_BRIEF_AFTER_WORKSPACE = IDS.filter((id) => id !== 'requirements' && id !== 'design');
 
 const DROPPED_KEY_CASES = [
@@ -159,6 +163,8 @@ const DROPPED_KEY_CASES = [
   ['the validation slot', between('validation'), IDS],
   ['planning, just before a slot', between('planning'), IDS],
   ['refactoring, just before a slot', between('refactoring'), IDS],
+  ['decisions, just before a slot with no planning', between('decisions', WITHOUT_PLANNING), WITHOUT_PLANNING],
+  ['an inserted phase just before a slot', between('bench', WITH_BENCH_BEFORE_REVIEW), WITH_BENCH_BEFORE_REVIEW],
   ['workspace, in the brief', between('workspace'), IDS],
   ['requirements, in the brief', between('requirements'), IDS],
   ['design, in the brief', between('design'), IDS],
@@ -167,7 +173,13 @@ const DROPPED_KEY_CASES = [
   ['workspace with no requirements and no design', between('workspace', WITHOUT_BRIEF_AFTER_WORKSPACE), WITHOUT_BRIEF_AFTER_WORKSPACE],
   ['lessons already crossed', [...between('lessons'), 'BOUNDARY-CROSSED(lessons): joined'], IDS],
   ['lessons already passed', [...between('lessons'), 'BOUNDARY-PASSED(lessons): no offer'], IDS],
+  ['lessons crossed, then started', [
+    ...between('lessons'), 'BOUNDARY-CROSSED(lessons): joined', 'PHASE-START(lessons): 2026-10-27T09:00:00Z',
+  ], IDS],
   ['review-c2 already crossed', inReview(findings(1), GREEN_GATE, 'BOUNDARY-CROSSED(review-c2): joined'), IDS],
+  ['review-c2 crossed, then a note', inReview(
+    findings(1), GREEN_GATE, 'BOUNDARY-CROSSED(review-c2): joined', 'NOTE: working',
+  ), IDS],
 ];
 
 for (const [name, records, ids] of DROPPED_KEY_CASES) {
@@ -181,6 +193,8 @@ for (const [name, records, ids] of DROPPED_KEY_CASES) {
 }
 
 const FROM_DECISIONS = IDS.slice(IDS.indexOf('decisions'));
+const ENDING_IN_IMPLEMENTATION = [...IDS.slice(0, IDS.indexOf('review')), 'bench', 'report'];
+const COMPACT_TO_THE_END = 'BOUNDARIES: compact before=implementation,end,end';
 
 const KEPT_KEY_CASES = [
   [
@@ -195,6 +209,12 @@ const KEPT_KEY_CASES = [
     [...between('decisions', FROM_DECISIONS), 'PHASE-START(decisions): 2026-10-27T09:00:00Z'],
     FROM_DECISIONS,
     'decisions',
+  ],
+  [
+    'slots with no phase left after them',
+    [COMPACT_TO_THE_END, ...doneBefore('bench', ENDING_IN_IMPLEMENTATION)],
+    ENDING_IN_IMPLEMENTATION,
+    'bench',
   ],
 ];
 
@@ -260,17 +280,26 @@ function highestCycle(records) {
   return Math.max(0, ...records.map((record) => Number(/^FINDINGS\(code\): c(\d+) /.exec(record)?.[1] ?? 0)));
 }
 
-function assertWellFormed(key, { ids, mode, slots, records }) {
-  const context = JSON.stringify({ key, records });
-  if (mode === 'split') assert.equal(key, null, context);
-  if (key === null) return;
-  assert.match(key, PHASE_KEY_RE, context);
-  const cycle = CYCLE_KEY_RE.exec(key);
-  if (cycle) assert.ok(Number(cycle[1]) > highestCycle(records), context);
-  else assert.ok(ids.includes(key) && !slots.includes(key), context);
+function isSettled(key, records) {
+  return records.some((record) => /^BOUNDARY-(?:CROSSED|PASSED)\(/.test(record) && record.includes(`(${key}):`));
 }
 
-test('Given seeded random ledgers, when cutCandidate runs, then every result is null, a phase outside the slots or a new cycle', () => {
+function isFreePhase(key, { ids, slots }) {
+  const isBeforeSlot = slots.includes(ids[ids.indexOf(key) + 1]);
+  return ids.includes(key) && !slots.includes(key) && !isBeforeSlot;
+}
+
+function assertWellFormed(key, ledger) {
+  const context = JSON.stringify({ key, records: ledger.records });
+  if (ledger.mode === 'split') assert.equal(key, null, context);
+  if (key === null) return;
+  assert.match(key, PHASE_KEY_RE, context);
+  assert.ok(!isSettled(key, ledger.records), context);
+  const cycle = CYCLE_KEY_RE.exec(key);
+  assert.ok(cycle ? Number(cycle[1]) > highestCycle(ledger.records) : isFreePhase(key, ledger), context);
+}
+
+test('Given seeded random ledgers, when cutCandidate runs, then every result is null, a free phase or a new cycle, never one already settled', () => {
   const sut = cutCandidate;
   const random = seeded(SAMPLE_SEED);
   const ledgers = Array.from({ length: SAMPLE_SIZE }, () => randomLedger(random));

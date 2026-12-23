@@ -138,13 +138,18 @@ async function crossAt(on: On, $: TestDollar, behaviour: Behaviour, lines: strin
 }
 
 const PENDING_AT_CYCLE = [
-  ...PENDING.filter(line => !line.includes('BOUNDARY(')),
+  '# craft run record (append-only)',
+  'demo resolve EFFECTIVE: workspace,planning,implementation,review,refactoring',
+  `demo resolve SESSION: ${SESSION}`,
+  ...['workspace', 'planning', 'implementation'].map(phase => `demo ${phase} PHASE-DONE(${phase}): done`),
   'demo review PHASE-START(review): 2026-10-27T09:10:00Z',
+  'demo review FINDINGS(code): c1 /f/code.c1.json n=2',
+  'demo review GATE(review): green',
   'demo review-c2 CYCLE(review): c2 dims=code,tests since=abc1234',
   'demo review-c2 BOUNDARY(review-c2): compact',
 ]
 
-test('Given a boundary waiting at a review cycle, when the turn completes, then the session compacts once and the prompt names that cycle', async ($, on) => {
+test('Given review in flight and a boundary waiting at its next cycle, when the turn completes, then the session compacts once and the prompt names that cycle', async ($, on) => {
   const sut = await crossAt(on, $, {}, PENDING_AT_CYCLE)
 
   expect(sut.compactCalls).toBe(1)
