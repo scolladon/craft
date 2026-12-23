@@ -298,11 +298,11 @@ Why a ruling was made is not stored: infer it from `DOCTRINE.md` and the code.
 - R-292 [] Example-dir coverage guard checks README only. Refused: README + guide §4 · README + §3 catalog.
 - R-293 [] New example dirs use point-descriptive kebab names. Refused: Story-descriptive · Bare-key.
 - R-294 [] Drop the bogus "#10" label on phases.required in guide §2. Refused: Leave §2 untouched (two-table scope only).
-- R-295 [] Slack poll timeout falls back to the in-session conversation. Refused: Record a blocker and stop · Keep polling indefinitely.
-- R-296 [] The example directory is named `decisions-remote`.
-- R-297 [] The Slack escalation context is scoped per-phase, not global.
-- R-298 [] Slack replies are interpreted, with re-ask on genuine ambiguity. Refused: Exact-token only · Interpret freely, best-effort pick.
-- R-299 [] The sample updates both catalog indexes. Refused: README row only.
+- R-295 [] Slack poll timeout falls back to the in-session conversation. Refused: Record a blocker and stop · Keep polling indefinitely. Superseded by R-835: the whole choice, as the example is removed.
+- R-296 [] The example directory is named `decisions-remote`. Superseded by R-835: the whole choice, as the example is removed.
+- R-297 [] The Slack escalation context is scoped per-phase, not global. Superseded by R-835: the whole choice, as the example is removed.
+- R-298 [] Slack replies are interpreted, with re-ask on genuine ambiguity. Refused: Exact-token only · Interpret freely, best-effort pick. Superseded by R-835: the whole choice, as the example is removed.
+- R-299 [] The sample updates both catalog indexes. Refused: README row only. Superseded by R-835: the whole choice, as the example is removed.
 - R-300 [] The run record is a single append-only ledger file. Refused: One file per run under `.claude/craft-runs/<run-id>.md` · Reuse `.claude/craft-metrics.md` with a per-line prefix. Superseded by R-384: one .claude/craft-run-record.md file in the working tree shared by every run.
 - R-301 [] The run-record ledger is run-local, not committed. Refused: Committed via a `.gitignore` re-include, beside memory and metrics · Committed from the documentation phase onward. Superseded by R-384: the ledger dies with the worktree, so the memory delta is derived before teardown.
 - R-302 [] The orchestrator is the ledger's only writer, one append per phase boundary. Refused: Orchestrator, additionally on every blocker and gate result within a phase · Each role agent appends its own outcome lines. Superseded by R-372: one append per phase boundary plus open and Done; resume granularity is the phase.
@@ -838,3 +838,4 @@ Why a ruling was made is not stored: infer it from `DOCTRINE.md` and the code.
 - R-832 [evals/reviewer-security-invariant/**, docs/contributing/maintainer-smokes.md] A prompt change that no free test can prove ships with an eval case that is written and not run. Refused: Wait for the first later run alone. Trade-off: prompt-behaviour-proof -> unrun-eval-case. Adopted: BRIEF(a new eval case may be written and is not run), PATTERN(evals/decisions-asks-real-antagonism).
 - R-833 [agents/reviewer.md, skills/review/SKILL.md] The security invariant rule is on in every review from the merge, with no knob, and no release is cut before one real run or its eval has passed on it. Refused: An opt-in knob until one real run passes. Trade-off: unproven-default -> on-before-release. Adopted: PRECEDENT(R-823).
 - R-834 [hooks/hooks.json, engine/src/manifest.js, engine/src/manifest-vocabulary.js, engine/src/relay/**, engine/bin/**, scripts/relay.sh, docs/guides/customizing.md] The ask relay is removed whole, with its hook, its launcher and its manifest key. Refused: Remove the Slack binding only. Trade-off: removal-extent -> whole-feature. Ruled: with the recommendation.
+- R-835 [examples/decisions-remote/**, examples/.claude/workflow/slack-escalation.md, examples/README.md, docs/guides/customizing.md] The `decisions-remote` example and its Slack escalation protocol are removed. Refused: Keep them, as they do not use the relay. Trade-off: sibling-example -> remove-too. Ruled: with the recommendation.
