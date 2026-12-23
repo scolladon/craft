@@ -7,6 +7,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Breaking
+- The ask relay is removed: `scripts/relay.sh`, its daemon, its Slack adapter and the `AskUserQuestion` hook. A background session's questions wait in the session's own prompt. A manifest that still holds `relay:` is refused: delete the key. Before you upgrade, stop the daemon with `scripts/relay.sh stop`. If you already upgraded, check that the pid in `<relay-home>/state/daemon.pid` is still `relay-daemon.js`, then kill it. Then revoke the Slack app's two tokens, delete the relay home (`<home>/.config/craft-relay`, or your `CRAFT_RELAY_HOME`) and unset `CRAFT_RELAY_HOME`. Restart the sessions that were open during the upgrade.
+
 ### Added
 - Rulings record their trade-off (`Trade-off: <key> -> <pick>.`) and how they were settled (`Ruled:` or `Adopted:`). `rulings-hint` lists them by trade-off, and `doctrine-lint` notes the doctrine entries that are due. A register without these segments lints as before.
 - The `escalation` contract bundle, usable in `extends.phases`.

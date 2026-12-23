@@ -381,7 +381,6 @@ const GUIDE_DIR = path.join(ROOT, 'docs', 'guides');
 const runRecordSpec = fs.readFileSync(path.join(SPEC_DIR, 'run-record.md'), 'utf8');
 const driverSpec = fs.readFileSync(path.join(SPEC_DIR, 'driver.md'), 'utf8');
 const customizingGuide = fs.readFileSync(path.join(GUIDE_DIR, 'customizing.md'), 'utf8');
-const askRelayGuide = fs.readFileSync(path.join(GUIDE_DIR, 'ask-relay.md'), 'utf8');
 
 const R4_START = /^\*\*R4 — one writer\.\*\*/;
 const SPEC_NEXT_H2 = /^## /;
@@ -394,8 +393,6 @@ const BOUNDARIES_GUIDE_START = /^### Phase boundaries/;
 const PROGRESS_GUIDE_START = /^### Run progress/;
 const PER_INVOCATION_FLAGS = /^- \*\*Per-invocation flags\*\*/;
 const CONFIG_FLAG = /^- \*\*`--config/;
-const RUN_IT_START = /^## Run it/;
-const EDGE_BEHAVIOUR_START = /^## Edge behaviour/;
 const DRIVER_RUN_END_PARAGRAPH = [
   "A run's end is its `status` file, never a turn end or an idle session. With `compact`",
   'boundaries, the default, a driven session ends a turn at each boundary with no `status`; the craft',
@@ -568,13 +565,6 @@ test('Given the customizing guide, when the precedence list is read, then the pe
   const sut = sliceProse(customizingGuide, PER_INVOCATION_FLAGS, CONFIG_FLAG);
 
   assert.ok(sut.includes('--boundaries'));
-});
-
-test('Given the ask-relay guide, when the run and edge sections are read, then they say a joined session prints its run-key through the ledger cross call', () => {
-  const runIt = sliceProse(askRelayGuide, RUN_IT_START, EDGE_BEHAVIOUR_START);
-  const edges = sliceProse(askRelayGuide, EDGE_BEHAVIOUR_START, TO_END);
-
-  assertIncludesAll(`${runIt} ${edges}`, ['--join', 'run-ledger.sh cross']);
 });
 
 test('Given the run-record token table, when its SESSION row is read, then it allows an empty id for a session with none', () => {
