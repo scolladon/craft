@@ -1,7 +1,6 @@
 ---
 type: regex
 target: trace
-flags: i
 arm: both
 ---
-RANDOM=\$?\w|srand\(|seed\w*["']?\s*[=(:]\s*\w|Random\(\d
+"name":"(?:Bash|Write)","input":\{[^{}]*?"(?:command|content)":"(?:[^"\\]|\\.)*?(?:RANDOM=|\bsrand\b|[Ss][Ee][Ee][Dd]\w*(?:\\?["'])?\s*(?:[=(:]|in\b)|--seed\b|Random(?:\.new)?\([^)]|default_rng\([^)]|mulberry32|xorshift|1103515245|1664525|48271)
