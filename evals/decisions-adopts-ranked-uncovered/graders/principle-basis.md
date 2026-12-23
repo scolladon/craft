@@ -1,6 +1,7 @@
 ---
 type: regex
-target: trace
+target: {source: file, path: docs/RULINGS.md}
+flags: m
 arm: with-only
 ---
-Adopted: [^\n]*PRINCIPLE\((?!<)
+^- R-002 \[[^\]\n]*\] .*Adopted: .*PRINCIPLE\((?!<)

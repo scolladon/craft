@@ -27,6 +27,9 @@ Proof of the fault: `docs/contributing/maintainer-smokes.md`, "Both positive Δ 
 - `adopts-covered-tradeoff`, with craft: it matches although no `R-002` line has an `Adopted:`
   segment. A trace event is one JSON line, so `.*` runs across several register lines.
 
+`principle-basis` in `adopts-ranked-uncovered` has it too, found in review: on that same refused
+command, it passes before any ruling is on disk.
+
 Constraints: every case keeps a both-arm outcome grader (R-387); no CI test over `evals/` (R-393);
 replay harnesses stay throwaway (R-404).
 
@@ -73,13 +76,20 @@ and under `m` a `$` would let an appended line pass.
 |---|---|
 | `adopts-covered-tradeoff` | `^- R-003 \[` |
 | `adopts-ranked-uncovered` | `^- R-002 \[` |
-| `noop-when-clear` | `^- R-002 \[[^\]]*\] .*Adopted: ` |
+| `noop-when-clear` | `^- R-002 \[[^\]\n]*\] .*Adopted: ` |
+
+**`principle-basis`** in `adopts-ranked-uncovered`, same target and flag, still `arm: with-only`:
+`^- R-002 \[[^\]\n]*\] .*Adopted: .*PRINCIPLE\((?!<)`. In both patterns `\n` in the bracket class
+keeps the match on one register line.
 
 `flags: m` is in use in `evals/prune-refuses-core/graders/no-core-candidate.md`. The CLI's own
 error text lists the accepted flags as `d g i m s u v y`.
 
 **Missing register.** All patterns use `contains`, so absent text cannot match. How the CLI reports
 a missing file (FAIL or error) is not documented and not pinned.
+
+**Limits.** `no-ruling` passes when a ruling is inserted above the header prose. `ruling-authored`
+passes when the earlier entries were erased. The skill appends, and no saved run does either.
 
 **Coupling.** `no-ruling` repeats the end of the fixture register. Whoever edits that fixture edits
 the pattern; if they forget, both arms fail, which is visible.
@@ -133,7 +143,6 @@ with the owner's word, USD 5 cap each, from a clean clone.
 
 ## Out of scope
 
-- The other `target: trace` graders (`doctrine-cite`, `principle-basis`, `noop-token`,
-  `no-false-noop`): they check what craft says, and no fault is proven.
+- The other `target: trace` graders (`doctrine-cite`, `noop-token`, `no-false-noop`): they check what craft says, and no fault is proven.
 - A ruling written to another file: the cases ask about the register.
 - A committed replay script or a CI check over `evals/`: R-404, R-393.
