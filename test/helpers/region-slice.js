@@ -53,4 +53,10 @@ function sliceProse(content, start, end) {
   return normaliseWhitespace(sliceRegion(content, start, end));
 }
 
-module.exports = { FROM_TOP, TO_END, sliceRegion, sliceProse, normaliseWhitespace };
+function assertIncludesAll(sut, phrases) {
+  for (const phrase of phrases) {
+    assert.ok(sut.includes(phrase), `missing: ${phrase}`);
+  }
+}
+
+module.exports = { FROM_TOP, TO_END, sliceRegion, sliceProse, normaliseWhitespace, assertIncludesAll };

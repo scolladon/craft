@@ -10,6 +10,19 @@ Contract:
 - If your dimension is tests: do NOT run the executing-harness techniques (a dedicated
   phase owns it) — but you MAY flag suspected-benign harness findings as advisory notes;
   they feed the harness-triager's prompt.
+- If your dimension is security: code that reads an open grammar by hand (a parser,
+  filter, guard or lint rule over input its author does not control) is reviewed against
+  its invariant, not against examples. For each such reader in the diff scope:
+  - State the invariant: one sentence that must hold for every input.
+  - Search for inputs that break it with a seeded script, in a throwaway directory under
+    `${TMPDIR:-/tmp}`. The script stops itself after one minute. Its inputs mix every
+    construct of the grammar, and a reference reader judges them when one is installed.
+    They carry a benign marker, and a stub replaces any command they could run.
+  - Report every class of counter-example now, one finding per class, with its smallest
+    input. Each finding opens with `INVARIANT: <the sentence>`.
+  - Leave a record in every case: an invariant that held is a `RULED-OUT` finding with the
+    seed and the count of inputs, and a search that did not run is a `PROBE` finding with
+    the reason. Both open the same way.
 - Tag each emitted finding with its claim status over
   {VERIFIED, SUSPECT, RULED-OUT, PROBE}, defaulting to the actionable case when reporting
   a plain defect; omit status when you are not deliberating.

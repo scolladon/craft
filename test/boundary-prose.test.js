@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { TO_END, sliceRegion, sliceProse } = require('./helpers/region-slice');
+const { TO_END, sliceRegion, sliceProse, assertIncludesAll } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const run = fs.readFileSync(path.join(ROOT, 'skills', 'run', 'SKILL.md'), 'utf8');
@@ -46,12 +46,6 @@ const YIELD_MESSAGE = [
 const SESSION_SUFFIX =
   `&& printf 'SESSION: %s\\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve`;
 const JOIN_CALL = `"$ledger" cross <run-id> <next> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' ${SESSION_SUFFIX}`;
-
-function assertIncludesAll(sut, phrases) {
-  for (const phrase of phrases) {
-    assert.ok(sut.includes(phrase), `missing: ${phrase}`);
-  }
-}
 
 function indexIn(text, phrase, from = 0) {
   const index = text.indexOf(phrase, from);
