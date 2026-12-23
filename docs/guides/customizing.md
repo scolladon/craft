@@ -527,11 +527,12 @@ configuration.
 
 ### Phase boundaries — --boundaries / pipeline.boundaries
 
-A run has three boundaries, where it can stop and start again with a smaller context. They
+A run has three fixed boundaries, where it can stop and start again with a smaller context. They
 sit before the first phase of the next block: before `implementation`, before `review` and
 before `validation`. When the run skips all the phases of a block, the boundary moves to the
 next phase that runs. Two boundaries that land on the same phase stop once. A boundary with no
-phase left after it does nothing.
+phase left after it does nothing. A `compact` run can also be cut elsewhere, where its context
+is large.
 
 | Mode | What happens at a boundary |
 |---|---|
@@ -557,8 +558,15 @@ When the manifest already has a `pipeline:` key, add `boundaries: continue` unde
 - At a `compact` boundary, an interactive or background session, driven or not, continues by
   itself after the compaction. Nobody has to type. While it compacts, the status line reads
   `waiting on you — <phase>`.
-- `compact` compacts from 120000 context tokens up. Below that the session still ends its turn,
-  then goes on uncompacted and the ledger records why.
+- At the three fixed boundaries, `compact` compacts from 120000 context tokens up. Below that the
+  session still ends its turn, then goes on uncompacted and the ledger records why.
+- Elsewhere, `compact` also cuts the run where it holds 250000 context tokens or more: at the
+  entry of a phase after `design`, or at the start of a review cycle after the first. The entry
+  of the phase just before a fixed boundary is left out, because that boundary compacts right
+  after the phase. Below that nothing shows: no pause and no line in the ledger. The size has no
+  setting. `continue` and `split` runs get no size cut.
+- With `autoCompactWindow: 233000`, Claude Code compacts the session at 200000 tokens, before a
+  size cut can be offered.
 - A `claude -p` or SDK session walks on uncompacted: no boundary mod answers there. A tool with
   no craft mod also walks on uncompacted.
 - The status line reads `boundary before <next> — type to continue` when a compact boundary
@@ -602,10 +610,11 @@ For more detail than the line gives, ask Claude in the chat.
 
 Mods must be turned on in Claude Code for the line to draw; with mods off, craft's command
 hooks keep working, the status line is missing, and a `compact` boundary walks on uncompacted.
-The mod reads the run ledger and never writes it. It acts on the session only at a `compact`
-boundary, where it compacts and submits the message that continues the run. It is fail-open:
-outside a craft run nothing is drawn, and a failure inside the mod is logged at debug level and
-skipped.
+The mod reads the run ledger and never writes it. In a `compact` run it adds one line to a tool
+result, to acknowledge a boundary or to offer a size cut. It acts on the session only at a
+`compact` boundary, where it compacts and submits the message that continues the run. It is
+fail-open: outside a craft run nothing is drawn, and a failure inside the mod is logged at debug
+level and skipped.
 
 ---
 

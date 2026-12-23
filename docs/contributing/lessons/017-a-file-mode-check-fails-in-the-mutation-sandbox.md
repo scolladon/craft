@@ -11,7 +11,7 @@ evidence:
 source: { run: ask-relay-v1, phase: validation, date: 2026-12-10 }
 status: active
 supersedes: []
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 # 017 — A file-mode check fails in the mutation sandbox
 

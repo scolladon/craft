@@ -7,6 +7,7 @@ const { TO_END, sliceRegion, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const run = fs.readFileSync(path.join(ROOT, 'skills', 'run', 'SKILL.md'), 'utf8');
+const review = fs.readFileSync(path.join(ROOT, 'skills', 'review', 'SKILL.md'), 'utf8');
 const reorient = fs.readFileSync(path.join(ROOT, 'hooks', 'reorient-after-compact.sh'), 'utf8');
 
 const STEP_0A = /^0a\. /;
@@ -25,6 +26,12 @@ const REBUILD_STEP_2 = /^2\. \*\*Re-derive the Resolution\.\*\*/;
 const REBUILD_STEP_3 = /^3\. \*\*Pipe that Resolution/;
 const REBUILD_STEP_4 = /^4\. \*\*Only a background run survives\.\*\*/;
 const DONE_START = /^## Done/;
+const REVIEW_STEP_2 = /^2\. \*\*Normalize findings:\*\*/;
+const REVIEW_STEP_3 = /^3\. \*\*Fixes — session-owned:\*\*/;
+const REVIEW_STEP_4 = /^4\. \*\*Converge per dimension/;
+const REVIEW_STEP_5 = /^5\. \*\*Security gate:\*\*/;
+const REVIEW_RESUME_ROW = /^\s*\| `review` \| The current cycle /;
+const VALIDATION_RESUME_ROW = /^\s*\| `validation` \/ `architecture` \|/;
 const JOIN_START = /^\*\*Join\.\*\*/;
 const NOT_FOUND = -1;
 
@@ -286,6 +293,95 @@ test('Given the Done section, when the metrics call is read, then it calls once 
   assertIncludesAll(sut, ['sessions[]', '--session <sid>', 'once per id']);
 });
 
+test('Given the phase walk, when step 0 is read, then it takes a size cut only for this run, the next work and no live agent', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assertIncludesAll(sut, [
+    '**Size cut, `compact` only.** Away from the slots you check nothing and you write nothing',
+    'the mod adds one line to a tool result, normally that of a ledger append: `BOUNDARY-DUE(<key>): run <run-id> — context <n>`',
+    '`review-c<N>`, the start of review cycle N',
+    'Take the offer when the line names this run, `<key>` is the work you start next, and no agent you spawned is still out: in the very next call, run the stop protocol of `compact` with `<key>` as `<q>`',
+    'Otherwise ignore the line',
+  ]);
+});
+
+test('Given the phase walk, when a size cut gets no acknowledgement, then the walk crosses and goes on with the work of that key', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assertIncludesAll(sut, [
+    'With no acknowledgement, cross as above, then go on with the work of `<key>`: for `review-c<N>`, the fan-out of cycle N.',
+  ]);
+});
+
+test('Given the phase walk, when step 0 is read, then a review cut first writes the cycle line', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assertIncludesAll(sut, [
+    'For `review-c<N>`, the same append first writes `CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`',
+    'the `HEAD` the reviewers of the previous cycle read',
+  ]);
+});
+
+test('Given the run-record tokens, when the list is read, then it names the cycle line and keeps the offer out of the ledger', () => {
+  const sut = sliceProse(run, TOKENS_START, WALK_START);
+
+  assertIncludesAll(sut, [
+    '| `CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>` |',
+    '`BOUNDARY-DUE(<key>):` is never one either: it appears only in a tool result, normally that of a ledger append',
+  ]);
+});
+
+test('Given the Boundary crossing section, when a size cut inside review is walked on from, then review re-enters at that cycle', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, [
+    'After a size cut inside `review`, `<next>` is `review-c<N>`',
+    're-enter the in-flight `review` phase at the fan-out of cycle N',
+  ]);
+});
+
+test('Given the resume table, when the review row is read, then it resumes the highest cycle from its cycle line', () => {
+  const sut = sliceProse(run, REVIEW_RESUME_ROW, VALIDATION_RESUME_ROW);
+
+  assertIncludesAll(sut, [
+    'the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line',
+    'the `dims` of its `CYCLE` line, or all of them when it has none',
+    'A dimension of that cycle with no `FINDINGS` line for it is re-spawned',
+    'With a trusted `since`, it reads `<since>..HEAD`, its last findings file and the `RULED-OUT` lines',
+    'For the others, reload `findings[]`, the fix commits of `git log` and the `RULED-OUT` lines',
+  ]);
+});
+
+test('Given the resume table, when the review row is read, then a cycle line it cannot trust re-spawns every dimension on the full scope', () => {
+  const sut = sliceProse(run, REVIEW_RESUME_ROW, VALIDATION_RESUME_ROW);
+
+  assertIncludesAll(sut, [
+    'Trust a `CYCLE` line only when `since` matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a commit, and `dims` names at least one dimension and only dimensions of `phase.harness`',
+    'Otherwise ignore the line: the dimensions of the cycle are all of them, and each one re-spawned reads the full scope of round 1',
+  ]);
+});
+
+test('Given the review skill, when step 2 is read, then a lost dimension of the current cycle is re-spawned from its cycle line', () => {
+  const sut = sliceProse(review, REVIEW_STEP_2, REVIEW_STEP_3);
+
+  assertIncludesAll(sut, [
+    'a dimension of the current cycle with no `FINDINGS` line for it is re-spawned',
+    'the `dims` of its `CYCLE(review):` line, or all of them when it has none or when the run skill\'s resume table does not trust it',
+  ]);
+});
+
+test('Given the review skill, when step 3 is read, then the round gate is ledgered at once', () => {
+  const sut = sliceProse(review, REVIEW_STEP_3, REVIEW_STEP_4);
+
+  assertIncludesAll(sut, ['`GATE(review):` line in the gate\'s own call or in the next one']);
+});
+
+test('Given the review skill, when step 4 is read, then a cycle offer is taken before the fan-out only when a cycle follows', () => {
+  const sut = sliceProse(review, REVIEW_STEP_4, REVIEW_STEP_5);
+
+  assertIncludesAll(sut, ['`BOUNDARY-DUE(review-c<N>):`', 'before the fan-out of cycle N', 'ignore it when no cycle follows']);
+});
+
 const SPEC_DIR = path.join(ROOT, 'docs', 'contributing', 'specs');
 const GUIDE_DIR = path.join(ROOT, 'docs', 'guides');
 const runRecordSpec = fs.readFileSync(path.join(SPEC_DIR, 'run-record.md'), 'utf8');
@@ -371,6 +467,76 @@ test('Given the customizing guide, when the boundaries section is read, then it 
     'continued in the yielding session',
     'Once another session has joined, the old one can no longer take the run back',
     'boundary before <next> — type to continue',
+  ]);
+});
+
+const TOKEN_VOCABULARY_START = /^## Token vocabulary/;
+const GREPPABLE_ONLY_START = /^The tokens below are greppable only/;
+
+test('Given the run-record spec, when the token vocabulary is read, then both tool-result tokens stay out of the ledger and a boundary may name a review cycle', () => {
+  const sut = sliceProse(runRecordSpec, TOKEN_VOCABULARY_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, [
+    '`BOUNDARY-ACK(<next>):` and `BOUNDARY-DUE(<key>):` live only in a tool result, never in the ledger.',
+    'In the `BOUNDARY` and `BOUNDARY-CROSSED` rows, `<next>` is a phase id of the run, or `review-c<N>`',
+  ]);
+});
+
+const FIELD_SHAPE_START = /^## Field shape/;
+
+test('Given the run-record spec, when the field shape is read, then a cut inside review puts its cycle key in the phase column', () => {
+  const sut = sliceProse(runRecordSpec, FIELD_SHAPE_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, ['On the lines of a size cut inside `review`, field 2 is `review-c<N>`']);
+});
+
+test('Given the run-record spec, when the greppable-only tokens are read, then they give the shape of the review cycle line', () => {
+  const sut = sliceProse(runRecordSpec, GREPPABLE_ONLY_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, [
+    '`CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`',
+    'the line just before that append\'s `BOUNDARY(review-c<N>): compact`, which stays the last record',
+    'the `HEAD` that the reviewers of cycle N−1 read, so the delta of cycle N is `<sha>..HEAD`',
+    'says when not to trust it: the dimensions of the cycle are then all of them, on the full scope',
+  ]);
+});
+
+const WRITE_CADENCE_START = /^## Write cadence/;
+
+test('Given the run-record spec, when the write cadence is read, then cross runs at a fixed slot or at a size cut', () => {
+  const sut = sliceProse(runRecordSpec, WRITE_CADENCE_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, [
+    '**`cross <run-id> <next>`, at a boundary.**',
+    'one of the three slots or a size cut',
+  ]);
+});
+
+test('Given the customizing guide, when the boundaries section is read, then it says when compact cuts away from the fixed boundaries', () => {
+  const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
+
+  assertIncludesAll(sut, [
+    'A run has three fixed boundaries',
+    'A `compact` run can also be cut elsewhere, where its context is large',
+    'At the three fixed boundaries, `compact` compacts from 120000 context tokens up',
+    'Elsewhere, `compact` also cuts the run where it holds 250000 context tokens or more',
+    'at the entry of a phase after `design`',
+    'at the start of a review cycle after the first',
+    'The entry of the phase just before a fixed boundary is left out',
+    'Below that nothing shows',
+    '`continue` and `split` runs get no size cut',
+    '`autoCompactWindow: 233000`',
+  ]);
+});
+
+const RUN_PROGRESS_END = /^---$/;
+
+test('Given the customizing guide, when the run progress section is read, then it says what the mod adds to a tool result and when it acts on the session', () => {
+  const sut = sliceProse(customizingGuide, PROGRESS_GUIDE_START, RUN_PROGRESS_END);
+
+  assertIncludesAll(sut, [
+    'adds one line to a tool result',
+    'It acts on the session only at a `compact` boundary',
   ]);
 });
 

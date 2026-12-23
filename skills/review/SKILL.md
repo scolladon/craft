@@ -55,8 +55,10 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      cycles: out of tree, the same throwaway discipline as validation's `$out`.
    - Append `FINDINGS(<dimension>): c<cycle> <path> n=<count>` via
      `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh" append <run-id> review`.
-   - After a compaction, a dimension with no `FINDINGS` line for the current cycle is
-     re-spawned, because its reviewer output may have been lost before it was persisted.
+   - After a compaction, a dimension of the current cycle with no `FINDINGS` line for it is
+     re-spawned, because its reviewer output may have been lost before it was persisted. The
+     dimensions of a cycle are the `dims` of its `CYCLE(review):` line, or all of them when it has
+     none or when the run skill's resume table does not trust it.
    - Standalone (no craft run): skip the append; the file still lands.
 3. **Fixes — session-owned:** the **actionable set** is `status ∈ {absent, VERIFIED,
    SUSPECT, PROBE}` — engage each of these (apply the fix, or
@@ -65,7 +67,8 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    from the fix set. Apply every accepted actionable finding yourself, batched per
    dimension; each batch gates on the targeted checks (`gates.part` over touched
    files) + `gates.review-batch` before its conventional commit (e.g.
-   `refactor(<scope>): apply code-review fixes`); `gates.phase` after the round. A finding
+   `refactor(<scope>): apply code-review fixes`); `gates.phase` after the round. In a craft run,
+   append the round's `GATE(review):` line in the gate's own call or in the next one. A finding
    whose locus is outside the review's diff scope is an impact, not an actionable finding:
    it gets its verdict under the run skill invariant **Impacts: fold or defer at
    discovery**.
@@ -84,6 +87,8 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    unless the fix diff reintroduces the condition. This threaded payload is a **bounded,
    status-tagged findings-state, never an accumulated transcript**. Fresh agent each
    cycle — never continue a reviewer.
+   A `BOUNDARY-DUE(review-c<N>):` line can follow the round's green gate. Take that offer before the
+   fan-out of cycle N, as step 0 of the run skill's phase walk says; ignore it when no cycle follows.
 5. **Security gate:** HIGH/CRITICAL security findings — show the user the fix diff
    BEFORE committing. Everything else: fix-all-then-converge, no user round-trip.
 6. Record per-dimension outcomes in the run record.

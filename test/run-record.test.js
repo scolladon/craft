@@ -32,6 +32,7 @@ const NEW_TOKENS = [
   'BOUNDARY-CROSSED(',
   'BOUNDARY-PASSED(',
   'SESSION:',
+  'CYCLE(review):',
 ];
 const RUN_SKILL_TOKENS = NEW_TOKENS.slice(0, 4);
 

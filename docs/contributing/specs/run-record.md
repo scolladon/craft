@@ -39,7 +39,8 @@ Field 1 is the run-id: the kebab-case topic slug already derived at `skills/run/
 brief with no extra state. Field 2 is the emitting phase: some tokens carry their own
 phase (`GATE(<phase>)`, `NO-OP(<phase>)`) and some do not (`auto-skip:`, `WAIVER:`,
 `INTENTION-DRIFT(<page>)`), so this column is what makes every line uniformly
-attributable regardless of which token family produced it.
+attributable regardless of which token family produced it. On the lines of a size cut inside
+`review`, field 2 is `review-c<N>`, not a phase id.
 
 **Path and secret discipline.** The ledger is run-local, but it is the derivation source
 for the memory delta, and the memory store IS committed. A line that would become a store
@@ -96,7 +97,9 @@ Thirteen more fixed, greppable tokens join the existing run-record family (`NO-O
 | `BOUNDARY-PASSED(<next>): <reason>` | the two reasons: `background <phase> running`, `nothing ran since the last boundary` | run skill walk step 0 |
 | `SESSION: <session-id, empty for a session with no id>` | `^SESSION: ([0-9a-f][0-9a-f-]{7,63})?$` | run skill §0 step 4 and the join step |
 
-`BOUNDARY-ACK(<next>):` lives only in a tool result, never in the ledger.
+In the `BOUNDARY` and `BOUNDARY-CROSSED` rows, `<next>` is a phase id of the run, or `review-c<N>`
+for the start of review cycle N. `BOUNDARY-ACK(<next>):` and `BOUNDARY-DUE(<key>):` live only in a tool result,
+never in the ledger.
 
 A record that starts with a new token's literal prefix but fails that token's full regex
 adds a `warnings[]` entry (`run-state`) instead of parsing.
@@ -169,6 +172,12 @@ The tokens below are greppable only: no regex row, and `run-state` does not cons
   preamble when no plan exists and the run record holds the first. The first is
   appended in one call with its `PHASE-DONE` line; the second joins its `PHASE-DONE` line only with a green gate (on red, `PHASE-DONE` follows the green re-run).
   `run-state` consumes only the generic prefix.
+- `CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>` — emitted by the run skill's walk step 0, only
+  when a size cut stops the run inside `review`. It is the line just before that append's
+  `BOUNDARY(review-c<N>): compact`, which stays the last record. `dims` are the dimensions that
+  cycle N relaunches. `<sha>` is the `HEAD` that the reviewers of cycle N−1 read, so the delta of
+  cycle N is `<sha>..HEAD`. The review row of the skill's resume table reads the line, and
+  says when not to trust it: the dimensions of the cycle are then all of them, on the full scope.
 
 ## Compaction survival
 
@@ -222,10 +231,10 @@ orchestrator's very next tool call — never held longer than that.
 4. **`verdict`**, in the `impact-triage` phase, one per entry. Records the judgement in
    the store and appends the `TRIAGED` line. The rationale is exactly one line with no
    control character.
-5. **`cross <run-id> <next>`, at a phase boundary.** Reads one outcome line on stdin, held to
-   the outcome grammar. It runs only when the ledger's last record is `BOUNDARY(<next>):` for
-   that same `<next>`, so a late call never takes a later boundary. The run belongs to the
-   session on its last `SESSION:` line: with `continued in the yielding session`, the caller's
+5. **`cross <run-id> <next>`, at a boundary.** A boundary is one of the three slots or a size cut.
+   Reads one outcome line on stdin, held to the outcome grammar. It runs only when the ledger's
+   last record is `BOUNDARY(<next>):` for that same `<next>`, so a late call never takes a later
+   boundary. The run belongs to the session on its last `SESSION:` line: with `continued in the yielding session`, the caller's
    `CLAUDE_CODE_SESSION_ID` must be that id. It then claims
    `<run-id>.crossings/<next>` with `set -C`, appends `BOUNDARY-CROSSED(<next>): <outcome>`,
    moves the pointer's date and prints the run-key and the ledger path. Of any concurrent

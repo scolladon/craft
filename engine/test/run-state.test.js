@@ -599,6 +599,27 @@ test('Given a last record BOUNDARY(review): continue, when deriveRunState runs, 
   assert.ok(result.state.warnings.includes('malformed BOUNDARY record: BOUNDARY(review): continue'));
 });
 
+test('Given a cut between two review cycles, when deriveRunState runs, then the cycle key is the pending boundary and review stays in flight', () => {
+  const sut = deriveRunState;
+  const beforeReview = DEFAULT_IDS.slice(0, DEFAULT_IDS.indexOf('review'));
+  const lines = [
+    'demo resolve AWAITING(propose): none',
+    ...beforeReview.map((id) => `demo ${id} PHASE-DONE(${id}): ok`),
+    'demo review PHASE-START(review): 2026-10-27T09:00:00Z',
+    'demo review FINDINGS(code): c1 /x/code.c1.json n=1',
+    'demo review GATE(review): green',
+    'demo review-c2 CYCLE(review): c2 dims=code since=abc1234',
+    'demo review-c2 BOUNDARY(review-c2): compact',
+  ];
+
+  const result = sut(lines, RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.pendingBoundary, { next: 'review-c2', mode: 'compact' });
+  assert.deepEqual(result.state.inFlight.map((entry) => entry.phase), ['review']);
+  assert.equal(result.state.next, 'refactoring');
+  assert.deepEqual(result.state.warnings, []);
+});
+
 const SESSION_8 = 'a1b2c3d4';
 const SESSION_64 = 'f'.repeat(64);
 

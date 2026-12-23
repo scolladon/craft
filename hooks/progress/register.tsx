@@ -14,18 +14,25 @@ import {
 } from './bind'
 import type { Host, Patch } from './bind'
 import {
+  ackLine,
   BOUNDARY_DELAY_MS,
+  CLI_ENTRYPOINT,
+  contextTokens,
   crossBoundary,
+  crossingKey,
+  dueLine,
   entrypointOf,
+  isCutWorthy,
   mayCompact,
   needsEntrypoint,
   stallIfPending,
-  withAck,
+  unjudgedCandidate,
+  withLine,
 } from './boundary'
-import type { BoundaryHost, ProgressStore } from './boundary'
+import type { BoundaryHost, ProgressStore, UsageHost } from './boundary'
 import type { ProgressState, ProgressView } from './state'
 
-const SHAPE = 'progress-4'
+const SHAPE = 'progress-5'
 const BASH_TOOL = 'Bash'
 const ASK_TOOL = 'AskUserQuestion'
 const EMPTY: ProgressState = {
@@ -37,6 +44,7 @@ const EMPTY: ProgressState = {
   view: null,
   attention: '',
   crossing: null,
+  judged: null,
   entrypoint: null,
 }
 
@@ -138,22 +146,41 @@ function onBash($: Ctx, e: MainLoopEnvelope & { agent_id?: string }) {
   return e.agent_id === undefined ? onMainLoop($, e) : refreshBound($)
 }
 
-async function acked<T extends { additionalContext?: string[] }>(
-  $: Ctx,
+async function outlivesTurn($: Ctx): Promise<boolean> {
+  const before = await read($, progress)
+  const entrypoint = await entrypointOf($, before)
+  if (before.entrypoint === null) await commit($, { entrypoint })
+  return entrypoint === CLI_ENTRYPOINT
+}
+
+async function ackFor($: Ctx): Promise<string | null> {
+  if (needsEntrypoint(await read($, progress))) await outlivesTurn($)
+  const state = await read($, progress)
+  const next = mayCompact(state)
+  if (next === null || state.view === null) return null
+  return ackLine(state.view.run, next)
+}
+
+async function dueFor($: Ctx & UsageHost): Promise<string | null> {
+  const state = await read($, progress)
+  const key = unjudgedCandidate(state)
+  if (key === null || state.view === null) return null
+  await commit($, { judged: crossingKey(state.view.run, key) })
+  const tokens = await contextTokens($)
+  if (!isCutWorthy(tokens) || !(await outlivesTurn($))) return null
+  return dueLine(state.view.run, key, tokens)
+}
+
+async function answered<T extends { additionalContext?: string[] }>(
+  $: Ctx & UsageHost,
   result: T,
 ): Promise<T> {
-  let acknowledged = result
+  let answer = result
   await failOpen($, 'boundary', async () => {
-    const before = await read($, progress)
-    if (needsEntrypoint(before)) {
-      await commit($, { entrypoint: await entrypointOf($, before) })
-    }
-    const state = await read($, progress)
-    const next = mayCompact(state)
-    if (next === null || state.view === null) return
-    acknowledged = withAck(result, state.view.run, next)
+    const line = (await ackFor($)) ?? (await dueFor($))
+    if (line !== null) answer = withLine(result, line)
   })
-  return acknowledged
+  return answer
 }
 
 // A crossing that throws after its guard is set would never be retried, so a failed ledger
@@ -186,7 +213,7 @@ export const register: Register = on => {
     await failOpen($, 'classic.PostToolUse', () => onBash($, e))
     const result = await next(e)
     if (e.agent_id !== undefined) return result
-    return acked($, result)
+    return answered($, result)
   })
 
   on('turn.start', async ($, e, next) => {

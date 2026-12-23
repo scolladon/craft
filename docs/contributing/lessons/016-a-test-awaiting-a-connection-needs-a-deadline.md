@@ -14,7 +14,7 @@ evidence:
 source: { run: ask-relay-v1, phase: review, date: 2026-12-10 }
 status: active
 supersedes: []
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 # 016 — A test that awaits a connection with no deadline hangs the gate
 
