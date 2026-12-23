@@ -375,3 +375,29 @@ test('Given a PHASE-DONE outcome holding a line separator, when projectProgress 
   assert.equal(result.items[0].status, 'completed');
   assert.equal(result.items[0].note, 'worktreeready');
 });
+
+function closedReviewRound(...extra) {
+  return [
+    ...linesBefore(readFixture('impacts-and-cycles.md'), 'PHASE-DONE(review)'),
+    'demo review GATE(review): green',
+    ...extra,
+  ];
+}
+
+test('Given a compact run with a closed review round, when projectProgress runs, then candidate is the next cycle', () => {
+  const sut = projectProgress;
+  const lines = closedReviewRound('demo resolve BOUNDARIES: compact before=implementation,review,impact-triage');
+
+  const result = sut(lines, RUN_ID);
+
+  assert.equal(result.candidate, 'review-c3');
+});
+
+test('Given a closed review round with no BOUNDARIES record, when projectProgress runs, then candidate is null', () => {
+  const sut = projectProgress;
+  const lines = closedReviewRound();
+
+  const result = sut(lines, RUN_ID);
+
+  assert.equal(result.candidate, null);
+});

@@ -3,7 +3,8 @@
  * item list a progress display renders. No I/O, no clock, no `process`.
  */
 
-import { autoSkipPhaseOfRecord } from './observability/skip-signals.js';
+import { cutCandidate } from './cut-candidate.js';
+import { autoSkipPhaseOfRecord }from './observability/skip-signals.js';
 import {
   PHASE_ID, PHASE_START_RE, PHASE_DONE_RE, NO_OP_RELEASE_RE, recordsForRun, lastAwaiting, deriveRunState,
 } from './run-state.js';
@@ -33,6 +34,7 @@ const REVIEW = 'review';
  * @property {string | null} next
  * @property {{ phase: string, pid: number }[]} background
  * @property {{ next: string, mode: 'compact'|'split' } | null} boundary
+ * @property {string | null} candidate the position where the run could be cut now
  * @property {string | null} lastSession
  * @property {string[]} warnings
  */
@@ -161,6 +163,7 @@ export function projectProgress(lines, runId) {
     next: state.next,
     background: runningBackground(state),
     boundary: state.pendingBoundary,
+    candidate: cutCandidate(ids, records, state),
     lastSession: state.lastSession,
     warnings: [...warnings, ...state.warnings],
   };
