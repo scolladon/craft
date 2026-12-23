@@ -39,8 +39,9 @@ test('Given the reviewer agent, when its security rule is read, then a reader th
 
   assertIncludesAll(sut, [
     'The inputs carry a benign marker',
-    'parses without running when that is enough',
-    'an empty environment, stubs as its only commands, and inputs that name no path outside the throwaway',
+    'A reader that runs its input, such as a shell, parses without running when that is enough',
+    'it starts by its full path with no startup file, in an environment that holds only a `PATH` of stubs',
+    'its inputs name no path outside the throwaway',
   ]);
 });
 
@@ -60,7 +61,8 @@ test('Given the reviewer agent, when its security rule is read, then a search th
   assertIncludesAll(sut, [
     'Leave a record in every case',
     'An invariant that held is a `RULED-OUT` finding with the seed, the count of inputs and the constructs they mixed, and it covers no other construct',
-    'A search that did not run is a `PROBE` finding with the reason',
+    'It held only if the same script finds a counter-example in a copy of the reader broken on purpose',
+    'A search that fails this check or did not run is a `PROBE` finding with the reason',
     'Both open the same way',
   ]);
 });
@@ -82,7 +84,8 @@ test('Given the review skill, when step 3 is read, then a search the session run
   const sut = sliceProse(reviewSkill, FIX_STEP_START, FIX_STEP_END);
 
   assertIncludesAll(sut, [
-    'agents/reviewer.md"`: every search and test you write for it keeps those bounds',
+    'First read the security rule in `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md"`',
+    'a search you run for it keeps those bounds, and a test you write keeps its containment',
     'A `PROBE` one names no class yet: run its search first',
     'Each class it shows becomes a finding of this cycle with its own severity, before any fix',
     'An invariant that holds is recorded as `RULED-OUT`, as the reviewer would',

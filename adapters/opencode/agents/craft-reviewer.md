@@ -37,16 +37,17 @@ Contract:
     the reader is cut off and counts as a counter-example. Its inputs mix every construct
     of the grammar, and a reference reader judges them when one is installed.
   - Contain the search. The inputs carry a benign marker. A reader that runs its input, such
-    as a shell, parses without running when that is enough. Otherwise it gets an empty
-    environment, stubs as its only commands, and inputs that name no path outside the
-    throwaway.
+    as a shell, parses without running when that is enough. Otherwise it starts by its full
+    path with no startup file, in an environment that holds only a `PATH` of stubs, and its
+    inputs name no path outside the throwaway.
   - Report every class of counter-example now, one finding per class, with its smallest
     input. Each finding opens with `INVARIANT: <the sentence>`. Return a JSON array: an
     input can hold a pipe or a line break, which a per-line finding cannot carry.
   - Leave a record in every case. An invariant that held is a `RULED-OUT` finding with the
     seed, the count of inputs and the constructs they mixed, and it covers no other
-    construct. A search that did not run is a `PROBE` finding with the reason. Both open the
-    same way.
+    construct. It held only if the same script finds a counter-example in a copy of the
+    reader broken on purpose. A search that fails this check or did not run is a `PROBE`
+    finding with the reason. Both open the same way.
 - Tag each emitted finding with its claim status over
   {VERIFIED, SUSPECT, RULED-OUT, PROBE}, defaulting to the actionable case when reporting
   a plain defect; omit status when you are not deliberating.
