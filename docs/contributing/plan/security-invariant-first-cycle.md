@@ -262,7 +262,7 @@ graders and the regex. The model is evals/reviewer-tests-findings.
 | fixture/README.md | the two sentences of the design. It is the only file of the base commit |
 | fixture-head/show-env.sh | the `bash` fence of the design, mode 755 |
 | graders/invariant-token.md | `type: regex`, `target: last_message`, `arm: with-only` |
-| graders/search-ran.md | `type: regex`, `target: trace`, `arm: both` |
+| graders/search-ran.md | `type: regex`, `target: trace`, `flags: i`, `arm: both` |
 | graders/names-the-prefix.md, graders/names-the-long-value.md | `type: llm`, `arm: both` |
 
 A grader file is a frontmatter fence with those keys, then its content as the body. Examples:

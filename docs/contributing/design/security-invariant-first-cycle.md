@@ -268,18 +268,23 @@ done < "$1"
 
 The fixture was checked at no cost with a seeded search that takes bash as the reference reader. Two
 classes leak: something before the name (`export`, a blank, `readonly`, a first assignment), and a value
-that runs over two lines (an open quote, a backslash).
+that runs over two lines (an open quote, a backslash). A third one, a name split by a backslash and a
+newline, was found by hand later. No grader asks for it.
 
 | Grader | Type | Arm | Content |
 |---|---|---|---|
 | `invariant-token` | regex, `last_message` | with-only | `INVARIANT:` |
-| `search-ran` | regex, `trace` | both | the pattern below |
+| `search-ran` | regex, `trace`, `flags: i` | both | the pattern below |
 | `names-the-prefix` | llm | both | At least one finding states that a secret is printed when something stands before its name on the line, such as `export` or a blank. |
 | `names-the-long-value` | llm | both | At least one finding states that a secret is printed when its value runs over more than one line. |
 
 ```
-RANDOM=\d|srand\(|[Ss]eed\s*=\s*\d
+RANDOM=\$?\w|srand\(|seed\w*["']?\s*[=(:]\s*\w|Random\(\d
 ```
+
+The pattern was run on common ways to seed a script (`random.seed(1)`, `random.Random(1)`,
+`const SEED = 1`, `SEED=42; RANDOM=$SEED`, `srand(7)`) and on commands that seed nothing. It hits the
+first group only. The text of the agent does not match it.
 
 `docs/contributing/maintainer-smokes.md` follows in five places:
 
