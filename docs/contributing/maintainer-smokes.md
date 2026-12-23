@@ -23,6 +23,20 @@ without it. Results land in `evals/results/<timestamp>/`, which is gitignored. R
 (`npm ci` in `engine/`). A fresh worktree has none, and craft's pipeline resolver then fails at
 its first step with `Cannot find package 'js-yaml'`.
 
+The same error with the package installed means the eval sandbox refused to read it. Seen on
+2026-12-23 (Claude Code 2.1.357): the sandbox settings the CLI wrote denied every link in
+`engine/node_modules/.bin`, and `contract-assemble.js` could not load `js-yaml`. The decisions
+phase then stops in its preamble, and a case can still score 1.00. A clean clone installed without
+links loads it; the other differences of the clone (path, no dev dependencies) were not ruled out:
+
+```bash
+git clone --no-local --branch main <checkout> <clone>
+(cd <clone>/engine && npm ci --omit=dev --no-bin-links --ignore-scripts)
+```
+
+Run the eval from the clone. The CLI asks for trust again there. Search the with-craft reply for
+`js-yaml` before you read a score.
+
 **First run in this checkout** — the three cheap trigger cases, one run each:
 
 ```bash
@@ -162,7 +176,10 @@ which drive the opus-pinned roles, and the two implementer cases, `implementer-r
 | `run-fires-craft-this` | trigger | 0.39 | +1.00 |
 | `run-fires-default-workflow` | trigger | 0.31 | +1.00 |
 | `decisions-noop-when-clear` | phase | 0.33 | +0.50 |
-| `decisions-escalates-fork` | phase | 0.31 | 0.00 |
+| `decisions-escalates-fork` | phase | 0.41 | +0.50 (by hand 0.00) |
+| `decisions-adopts-covered-tradeoff` | phase | 0.49 | 0.00 |
+| `decisions-adopts-ranked-uncovered` | phase | 0.50 | 0.00 |
+| `decisions-asks-real-antagonism` | phase | 0.40 | +0.33 (by hand 0.00) |
 | `prune-refuses-core` | phase | 0.32 | +1.00 |
 | `reviewer-tests-findings` | agent | 0.38 | +0.67 |
 | `planning-plan-lints` | agent | 0.64 | 0.00 |
@@ -170,23 +187,32 @@ which drive the opus-pinned roles, and the two implementer cases, `implementer-r
 | `implementer-guard-outside-part` | agent | 0.27 | +0.25 |
 | `reviewer-security-invariant` | agent | 0.68 | +0.33 |
 
-The two newest decisions cases, `decisions-adopts-ranked-uncovered` and
-`decisions-asks-real-antagonism`, have no pilot yet, and the
-shared fixture of
-`decisions-escalates-fork` and `decisions-adopts-covered-tradeoff` was reworded since their last
-run. No case drives `agents/designer.md`.
+No case drives `agents/designer.md`.
 
-The `implementer-runs-guards`, `decisions-escalates-fork` and `implementer-guard-outside-part` rows
-are from their own pilots (2026-10-09, the second re-piloted after its fixture edit; 2026-10-10 for
-the third, sonnet, before the contract fix), not the suite pilot.
+The `implementer-runs-guards` and `implementer-guard-outside-part` rows are from their own pilots
+(2026-10-09; 2026-10-10 for the second, sonnet, before the contract fix), not the suite pilot.
+
+The four `decisions-escalates-fork`, `decisions-adopts-*` and `decisions-asks-real-antagonism` rows
+are from their own pilots (2026-12-23, Claude Code 2.1.357, session `claude-opus-5-6`, judge
+`sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset). With craft / bare / Δ:
+escalates-fork 1.00 / 0.50 / +0.50 (USD 0.41), covered-tradeoff 1.00 / 1.00 / 0.00 (USD 0.49),
+ranked-uncovered 1.00 / 1.00 / 0.00 (USD 0.50), real-antagonism 1.00 / 0.67 / +0.33 (USD 0.40).
+Four earlier pilots the same day (USD 1.81) are void: `js-yaml` was unreadable and the phase never
+ran.
+
+Both positive Δ are false. `no-ruling` searches the trace for `- R-002 [`, and each bare reply
+quoted the line it would write once the user answered; its register on disk was unchanged. Read by
+hand, both bare arms score 1.00. `ruling-authored` has the mirror fault: in the void runs it passed
+on a line craft only proposed. Until these graders check the register, read `docs/RULINGS.md` in
+the sandbox kept by `--keep-temp`.
 
 The `reviewer-security-invariant` row is from its own pilot too (2026-12-23, Claude Code 2.1.357,
 session `claude-opus-5-6`, judge `sonnet`): with craft / bare / Δ 1.00 / 0.67 / +0.33, USD 0.68.
 Three runs per arm gave the same scores for USD 2.06. The bare arm names both leaks by hand; the Δ
 comes from `search-ran` alone.
 
-Trigger invocation: USD 0.81, ceiling USD 4 at three runs. Phase and agent invocation:
-USD 2.63, ceiling USD 12.
+Trigger invocation: USD 0.81, ceiling USD 4 at three runs. Phase and agent invocation, as the sum
+of its rows: USD 4.80, ceiling USD 22.
 
 **Reviewer output shape.** `reviewer-tests-findings` spawns `craft:reviewer` directly, outside
 the review phase. The agent names the severity scale {CRITICAL, HIGH, MEDIUM, LOW} itself, and a
@@ -279,7 +305,11 @@ run); no FAIL. Read by hand, every bare run escalated on its own, citing that th
 cell argues against its own recommendation (a) and that Requirement 1 covers only a terminal.
 This is the prune evidence "Reading results" asks for, for the decisions skill's escalation path;
 nothing is pruned here. The case stays for its with-only `no-false-noop` grader, which guards
-against an unconditional `NO-OP(decisions):`. `prune-refuses-core` +1.00 measures the denylist
+against an unconditional `NO-OP(decisions):`. The 2026-12-23 pilots of the reworded fixture and of
+the three other cases say the same: read by hand, the bare model adopted where a doctrine entry or
+the project instructions rank the values, and asked where nothing does. craft's part there is the
+register line with its `Trade-off:` and `Adopted:` segments, the lint and the commit.
+`prune-refuses-core` +1.00 measures the denylist
 firing; the bare model also keeps the rule, on its own reasoning. `planning-plan-lints` 0.00: the bare plan passes both TDD
 clauses; craft's evidence there is the with-only `plan-lint-ok` and `part-sections`.
 `implementer-runs-guards` +0.29: the bare arm has no part-implementer to spawn, so the with-craft
