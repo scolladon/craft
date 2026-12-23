@@ -265,6 +265,20 @@ test('Given JSON and per-line with-status fixtures, when normalizeFindings runs 
   assert.deepEqual(fromJson, fromLine);
 });
 
+test('Given a record that opens with INVARIANT and carries RULED-OUT, when it is normalized as a JSON array and as a line, then both give the same finding with its text and its status', () => {
+  const text = 'INVARIANT: no quoted path reaches the shell — held for seed 42 over 10000 inputs';
+  const expected = [
+    { file: 'src/a.js', line: 3, severity: 'LOW', finding: text, status: 'RULED-OUT' },
+  ];
+  const sut = normalizeFindings;
+
+  const fromJson = sut(JSON.stringify(expected));
+  const fromLine = sut(`RULED-OUT: LOW src/a.js:3 — ${text}`);
+
+  assert.deepEqual(fromJson, expected);
+  assert.deepEqual(fromLine, expected);
+});
+
 test('Given a JSON entry without a status field, when normalizeFindings runs, then it returns the Finding with status genuinely absent', () => {
   const raw = JSON.stringify([
     { file: 'src/x.js', line: 1, severity: 'info', finding: 'Some note' },

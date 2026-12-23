@@ -6,9 +6,12 @@ const { sliceProse, assertIncludesAll } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const reviewer = fs.readFileSync(path.join(ROOT, 'agents', 'reviewer.md'), 'utf8');
+const reviewSkill = fs.readFileSync(path.join(ROOT, 'skills', 'review', 'SKILL.md'), 'utf8');
 
 const SECURITY_RULE_START = /^- If your dimension is security:/;
 const SECURITY_RULE_END = /^- Tag each emitted finding/;
+const FIX_STEP_START = /^3\. \*\*Fixes — session-owned:\*\*/;
+const FIX_STEP_END = /^4\. \*\*Converge per dimension/;
 
 test('Given the reviewer agent, when its security rule is read, then a hand-written reader is reviewed against an invariant', () => {
   const sut = sliceProse(reviewer, SECURITY_RULE_START, SECURITY_RULE_END);
@@ -46,5 +49,18 @@ test('Given the reviewer agent, when its security rule is read, then a search th
   assertIncludesAll(sut, [
     'an invariant that held is a `RULED-OUT` finding with the seed and the count of inputs',
     'a search that did not run is a `PROBE` finding with the reason',
+  ]);
+});
+
+test('Given the review skill, when step 3 is read, then a failing property test pins the invariant before the fix and the next cycle', () => {
+  const sut = sliceProse(reviewSkill, FIX_STEP_START, FIX_STEP_END);
+
+  assertIncludesAll(sut, [
+    'An actionable security finding that opens with `INVARIANT:` is fixed by class, not by input',
+    'Before the fix, pin the invariant with a seeded property test beside one case row per reported class',
+    'It must fail: one that passes does not reach the class',
+    'prefer the rule that makes every bad shape harmless over one more refusal',
+    'gate runs the search before the next cycle',
+    'A `PROBE` one names no class yet: run its search first, then fix the classes it shows or record it as `RULED-OUT`',
   ]);
 });
