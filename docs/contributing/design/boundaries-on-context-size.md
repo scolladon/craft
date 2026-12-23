@@ -159,7 +159,8 @@ async function dueFor($: Ctx & UsageHost): Promise<string | null> {
 
 - **Judged once.** The atom field `judged: string | null` holds the last key looked at, offered or not.
   Without it the same key would be offered again by a later `Bash` call, when the reviewers are already
-  out. It is the in-memory guard of R-769, as `crossing` is. No file.
+  out. It is the in-memory guard of R-769, as `crossing` is. No file. It goes with the binding, because
+  a later run may reuse the id of a closed one.
 - **Order.** Ledger facts, then the size, then the entrypoint. A run that never gets large never spawns
   `printenv`.
 - **Who holds the run.** `unjudgedCandidate` shares two conjuncts with `mayCompact`: the run is not closed,
@@ -244,13 +245,18 @@ like `RULED-OUT`: run-state does not parse it.
 also holds when an automatic compaction lands in the middle of cycle N:
 
 > The current cycle is the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line. Its dimensions are
-> the `dims` of its `CYCLE` line, or all of them when it has none. A dimension of that cycle with no
+> the `dims` of its `CYCLE` line, or all of them when it has none. Trust a `CYCLE` line only when `since`
+> matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a
+> commit, and `dims` names at least one dimension and only dimensions of `phase.harness`. Otherwise
+> re-spawn every dimension on the full scope of round 1. A dimension of that cycle with no
 > `FINDINGS` line for it is re-spawned: the run was cut before the fan-out, or a compaction right after
 > the fan-out returned dropped the reviewer output before it was persisted. With a `since`, it reads
 > `<since>..HEAD`, its last findings file and the `RULED-OUT` lines. For the others, reload `findings[]`,
 > the fix commits of `git log` and the `RULED-OUT` lines.
 
-A cycle with no `CYCLE` line keeps today's behaviour.
+A cycle with no `CYCLE` line keeps today's behaviour. The trust test exists because the session writes
+the line from its memory, and a wrong `since` fails open: an empty range reads as zero findings, so the
+fixes of the previous cycle would converge unread.
 
 ### 7. The threshold, and what it is worth
 
@@ -355,14 +361,16 @@ less with the measured inputs. A simulation over two runs, again. Parts stay out
 
 Run skill, walk step 0, after the `split` protocol:
 
-> **Size cut, `compact` only.** Between the slots you check nothing and you write nothing. When the
-> context is large, the mod adds one line to the result of a ledger append:
+> **Size cut, `compact` only.** Away from the slots you check nothing and you write nothing. When the
+> context is large, the mod adds one line to a tool result, normally that of a ledger append:
 > `BOUNDARY-DUE(<key>): run <run-id> — context <n>`. `<key>` is a phase id of this run, also when its
 > `PHASE-START` line is already written, or `review-c<N>`, the start of review cycle N. Take the offer when
 > the line names this run, `<key>` is the work you start next, and no agent you spawned is still out: in
 > the very next call, run the stop protocol of `compact` with `<key>` as `<q>`. Otherwise ignore the line.
 > For `review-c<N>`, the same append first writes `CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`: the
-> dimensions cycle N relaunches, and the `HEAD` the reviewers of the previous cycle read.
+> dimensions cycle N relaunches, and the `HEAD` the reviewers of the previous cycle read. With no
+> acknowledgement, cross as above, then go on with the work of `<key>`: for `review-c<N>`, the fan-out of
+> cycle N.
 
 | File | Change |
 |---|---|

@@ -531,7 +531,7 @@ A run has three fixed boundaries, where it can stop and start again with a small
 sit before the first phase of the next block: before `implementation`, before `review` and
 before `validation`. When the run skips all the phases of a block, the boundary moves to the
 next phase that runs. Two boundaries that land on the same phase stop once. A boundary with no
-phase left after it does nothing. A `compact` run can also be cut between them, where its context
+phase left after it does nothing. A `compact` run can also be cut elsewhere, where its context
 is large.
 
 | Mode | What happens at a boundary |
@@ -560,7 +560,7 @@ When the manifest already has a `pipeline:` key, add `boundaries: continue` unde
   `waiting on you — <phase>`.
 - At the three fixed boundaries, `compact` compacts from 120000 context tokens up. Below that the
   session still ends its turn, then goes on uncompacted and the ledger records why.
-- Between them, `compact` also cuts the run where it holds 250000 context tokens or more: at the
+- Elsewhere, `compact` also cuts the run where it holds 250000 context tokens or more: at the
   entry of a phase after `design`, or at the start of a review cycle after the first. The entry
   of the phase just before a fixed boundary is left out, because that boundary compacts right
   after the phase. Below that nothing shows: no pause and no line in the ledger. The size has no

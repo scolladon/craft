@@ -8,7 +8,7 @@ const { TO_END, sliceRegion, sliceProse } = require('./helpers/region-slice');
 const ROOT = path.resolve(__dirname, '..');
 const run = fs.readFileSync(path.join(ROOT, 'skills', 'run', 'SKILL.md'), 'utf8');
 const review = fs.readFileSync(path.join(ROOT, 'skills', 'review', 'SKILL.md'), 'utf8');
-const reorient =fs.readFileSync(path.join(ROOT, 'hooks', 'reorient-after-compact.sh'), 'utf8');
+const reorient = fs.readFileSync(path.join(ROOT, 'hooks', 'reorient-after-compact.sh'), 'utf8');
 
 const STEP_0A = /^0a\. /;
 const STEP_0B = /^0b\. /;
@@ -297,15 +297,19 @@ test('Given the phase walk, when step 0 is read, then it takes a size cut only f
   const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
 
   assertIncludesAll(sut, [
-    '**Size cut, `compact` only.**',
-    'you check nothing and you write nothing',
+    '**Size cut, `compact` only.** Away from the slots you check nothing and you write nothing',
     '`BOUNDARY-DUE(<key>): run <run-id> — context <n>`',
     '`review-c<N>`, the start of review cycle N',
-    'the line names this run',
-    '`<key>` is the work you start next',
-    'no agent you spawned is still out',
-    'in the very next call, run the stop protocol of `compact` with `<key>` as `<q>`',
+    'Take the offer when the line names this run, `<key>` is the work you start next, and no agent you spawned is still out: in the very next call, run the stop protocol of `compact` with `<key>` as `<q>`',
     'Otherwise ignore the line',
+  ]);
+});
+
+test('Given the phase walk, when a size cut gets no acknowledgement, then the walk crosses and goes on with the work of that key', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assertIncludesAll(sut, [
+    'With no acknowledgement, cross as above, then go on with the work of `<key>`: for `review-c<N>`, the fan-out of cycle N',
   ]);
 });
 
@@ -323,7 +327,7 @@ test('Given the run-record tokens, when the list is read, then it names the cycl
 
   assertIncludesAll(sut, [
     '| `CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>` |',
-    '`BOUNDARY-DUE(<key>):` is never one either',
+    '`BOUNDARY-DUE(<key>):` is never one either: it appears only in a tool result, normally that of a ledger append',
   ]);
 });
 
@@ -343,15 +347,27 @@ test('Given the resume table, when the review row is read, then it resumes the h
     'the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line',
     'the `dims` of its `CYCLE` line, or all of them when it has none',
     'A dimension of that cycle with no `FINDINGS` line for it is re-spawned',
-    'With a `since`, it reads `<since>..HEAD`',
-    '`RULED-OUT` lines',
+    'With a `since`, it reads `<since>..HEAD`, its last findings file and the `RULED-OUT` lines',
+    'For the others, reload `findings[]`, the fix commits of `git log` and the `RULED-OUT` lines',
+  ]);
+});
+
+test('Given the resume table, when the review row is read, then a cycle line it cannot trust re-spawns every dimension on the full scope', () => {
+  const sut = sliceProse(run, REVIEW_RESUME_ROW, VALIDATION_RESUME_ROW);
+
+  assertIncludesAll(sut, [
+    'Trust a `CYCLE` line only when `since` matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a commit, and `dims` names at least one dimension and only dimensions of `phase.harness`',
+    'Otherwise re-spawn every dimension on the full scope of round 1',
   ]);
 });
 
 test('Given the review skill, when step 2 is read, then a lost dimension of the current cycle is re-spawned from its cycle line', () => {
   const sut = sliceProse(review, REVIEW_STEP_2, REVIEW_STEP_3);
 
-  assertIncludesAll(sut, ['`CYCLE(review):` line', 're-spawned']);
+  assertIncludesAll(sut, [
+    'a dimension of the current cycle with no `FINDINGS` line for it is re-spawned',
+    'the `dims` of its `CYCLE(review):` line, or all of them when it has none or when the run skill\'s resume table does not trust it',
+  ]);
 });
 
 test('Given the review skill, when step 3 is read, then the round gate is ledgered at once', () => {
@@ -462,14 +478,26 @@ test('Given the run-record spec, when the token vocabulary is read, then both to
 
   assertIncludesAll(sut, [
     '`BOUNDARY-ACK(<next>):` and `BOUNDARY-DUE(<key>):` live only in a tool result, never in the ledger.',
-    '`<next>` is a phase id of the run, or `review-c<N>`',
+    'In the `BOUNDARY` and `BOUNDARY-CROSSED` rows, `<next>` is a phase id of the run, or `review-c<N>`',
   ]);
+});
+
+const FIELD_SHAPE_START = /^## Field shape/;
+
+test('Given the run-record spec, when the field shape is read, then a cut inside review puts its cycle key in the phase column', () => {
+  const sut = sliceProse(runRecordSpec, FIELD_SHAPE_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, ['On the lines of a size cut inside `review`, field 2 is `review-c<N>`']);
 });
 
 test('Given the run-record spec, when the greppable-only tokens are read, then they give the shape of the review cycle line', () => {
   const sut = sliceProse(runRecordSpec, GREPPABLE_ONLY_START, SPEC_NEXT_H2);
 
-  assertIncludesAll(sut, ['`CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`', '`<sha>..HEAD`']);
+  assertIncludesAll(sut, [
+    '`CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`',
+    'the line just before that append\'s `BOUNDARY(review-c<N>): compact`, which stays the last record',
+    'the `HEAD` that the reviewers of cycle N−1 read, so the delta of cycle N is `<sha>..HEAD`',
+  ]);
 });
 
 const WRITE_CADENCE_START = /^## Write cadence/;
@@ -489,9 +517,10 @@ test('Given the customizing guide, when the boundaries section is read, then it 
   assertIncludesAll(sut, [
     'A run has three fixed boundaries',
     'At the three fixed boundaries, `compact` compacts from 120000 context tokens up',
-    '250000 context tokens or more',
+    'Elsewhere, `compact` also cuts the run where it holds 250000 context tokens or more',
     'at the entry of a phase after `design`',
     'at the start of a review cycle after the first',
+    'The entry of the phase just before a fixed boundary is left out',
     'Below that nothing shows',
     '`continue` and `split` runs get no size cut',
     '`autoCompactWindow: 233000`',

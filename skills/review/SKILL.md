@@ -58,7 +58,7 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    - After a compaction, a dimension of the current cycle with no `FINDINGS` line for it is
      re-spawned, because its reviewer output may have been lost before it was persisted. The
      dimensions of a cycle are the `dims` of its `CYCLE(review):` line, or all of them when it has
-     none.
+     none or when the run skill's resume table does not trust it.
    - Standalone (no craft run): skip the append; the file still lands.
 3. **Fixes — session-owned:** the **actionable set** is `status ∈ {absent, VERIFIED,
    SUSPECT, PROBE}` — engage each of these (apply the fix, or
