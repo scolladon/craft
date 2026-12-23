@@ -778,3 +778,7 @@ doctrine-user-level implementation turns=92 tool_calls=187 tokens=5201623 durati
 doctrine-user-level planning turns=12 tool_calls=26 tokens=1513832 duration_ms=387543 cache_read=1305552 cache_creation=168481 output=39775 avg_ctx=122838 equiv=540055
 doctrine-user-level review turns=46 tool_calls=74 tokens=2501487 duration_ms=1437855 cache_read=1897509 cache_creation=515245 output=88641 avg_ctx=52453 equiv=1277104
 doctrine-user-level validation turns=9 tool_calls=12 tokens=358894 duration_ms=123790 cache_read=309760 cache_creation=43434 output=5682 avg_ctx=39246 equiv=113697
+boundaries-on-context-size design turns=39 tool_calls=84 tokens=9349805 duration_ms=927186 cache_read=8805845 cache_creation=437048 output=106834 avg_ctx=236999 equiv=1961143
+boundaries-on-context-size implementation turns=77 tool_calls=187 tokens=4887139 duration_ms=867087 cache_read=4504284 cache_creation=316542 output=66159 avg_ctx=62610 equiv=1177055
+boundaries-on-context-size planning turns=39 tool_calls=78 tokens=8335148 duration_ms=1112096 cache_read=7690955 cache_creation=499426 output=144689 avg_ctx=210012 equiv=2116901
+boundaries-on-context-size review turns=61 tool_calls=123 tokens=5884166 duration_ms=1792490 cache_read=5012318 cache_creation=728129 output=143597 avg_ctx=94108 equiv=2129500
