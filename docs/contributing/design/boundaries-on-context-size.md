@@ -248,15 +248,18 @@ also holds when an automatic compaction lands in the middle of cycle N:
 > the `dims` of its `CYCLE` line, or all of them when it has none. Trust a `CYCLE` line only when `since`
 > matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a
 > commit, and `dims` names at least one dimension and only dimensions of `phase.harness`. Otherwise
-> re-spawn every dimension on the full scope of round 1. A dimension of that cycle with no
+> ignore the line: the dimensions of the cycle are all of them, and each one re-spawned reads the full
+> scope of round 1. A dimension of that cycle with no
 > `FINDINGS` line for it is re-spawned: the run was cut before the fan-out, or a compaction right after
-> the fan-out returned dropped the reviewer output before it was persisted. With a `since`, it reads
+> the fan-out returned dropped the reviewer output before it was persisted. With a trusted `since`, it reads
 > `<since>..HEAD`, its last findings file and the `RULED-OUT` lines. For the others, reload `findings[]`,
 > the fix commits of `git log` and the `RULED-OUT` lines.
 
 A cycle with no `CYCLE` line keeps today's behaviour. The trust test exists because the session writes
 the line from its memory, and a wrong `since` fails open: an empty range reads as zero findings, so the
-fixes of the previous cycle would converge unread.
+fixes of the previous cycle would converge unread. The test catches an empty range, not a short one: the
+sha of one of the round's own fix commits passes. The session writes the line while the previous
+fan-out is still in its context, so this is accepted.
 
 ### 7. The threshold, and what it is worth
 

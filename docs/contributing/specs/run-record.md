@@ -177,7 +177,7 @@ The tokens below are greppable only: no regex row, and `run-state` does not cons
   `BOUNDARY(review-c<N>): compact`, which stays the last record. `dims` are the dimensions that
   cycle N relaunches. `<sha>` is the `HEAD` that the reviewers of cycle N−1 read, so the delta of
   cycle N is `<sha>..HEAD`. The review row of the skill's resume table reads the line, and
-  says when not to trust it: every dimension is then re-spawned on the full scope.
+  says when not to trust it: the dimensions of the cycle are then all of them, on the full scope.
 
 ## Compaction survival
 

@@ -298,7 +298,7 @@ test('Given the phase walk, when step 0 is read, then it takes a size cut only f
 
   assertIncludesAll(sut, [
     '**Size cut, `compact` only.** Away from the slots you check nothing and you write nothing',
-    '`BOUNDARY-DUE(<key>): run <run-id> — context <n>`',
+    'the mod adds one line to a tool result, normally that of a ledger append: `BOUNDARY-DUE(<key>): run <run-id> — context <n>`',
     '`review-c<N>`, the start of review cycle N',
     'Take the offer when the line names this run, `<key>` is the work you start next, and no agent you spawned is still out: in the very next call, run the stop protocol of `compact` with `<key>` as `<q>`',
     'Otherwise ignore the line',
@@ -309,7 +309,7 @@ test('Given the phase walk, when a size cut gets no acknowledgement, then the wa
   const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
 
   assertIncludesAll(sut, [
-    'With no acknowledgement, cross as above, then go on with the work of `<key>`: for `review-c<N>`, the fan-out of cycle N',
+    'With no acknowledgement, cross as above, then go on with the work of `<key>`: for `review-c<N>`, the fan-out of cycle N.',
   ]);
 });
 
@@ -347,7 +347,7 @@ test('Given the resume table, when the review row is read, then it resumes the h
     'the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line',
     'the `dims` of its `CYCLE` line, or all of them when it has none',
     'A dimension of that cycle with no `FINDINGS` line for it is re-spawned',
-    'With a `since`, it reads `<since>..HEAD`, its last findings file and the `RULED-OUT` lines',
+    'With a trusted `since`, it reads `<since>..HEAD`, its last findings file and the `RULED-OUT` lines',
     'For the others, reload `findings[]`, the fix commits of `git log` and the `RULED-OUT` lines',
   ]);
 });
@@ -357,7 +357,7 @@ test('Given the resume table, when the review row is read, then a cycle line it 
 
   assertIncludesAll(sut, [
     'Trust a `CYCLE` line only when `since` matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a commit, and `dims` names at least one dimension and only dimensions of `phase.harness`',
-    'Otherwise re-spawn every dimension on the full scope of round 1',
+    'Otherwise ignore the line: the dimensions of the cycle are all of them, and each one re-spawned reads the full scope of round 1',
   ]);
 });
 
@@ -497,6 +497,7 @@ test('Given the run-record spec, when the greppable-only tokens are read, then t
     '`CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`',
     'the line just before that append\'s `BOUNDARY(review-c<N>): compact`, which stays the last record',
     'the `HEAD` that the reviewers of cycle N−1 read, so the delta of cycle N is `<sha>..HEAD`',
+    'says when not to trust it: the dimensions of the cycle are then all of them, on the full scope',
   ]);
 });
 
@@ -511,11 +512,12 @@ test('Given the run-record spec, when the write cadence is read, then cross runs
   ]);
 });
 
-test('Given the customizing guide, when the boundaries section is read, then it says when compact cuts between the fixed boundaries', () => {
+test('Given the customizing guide, when the boundaries section is read, then it says when compact cuts away from the fixed boundaries', () => {
   const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
 
   assertIncludesAll(sut, [
     'A run has three fixed boundaries',
+    'A `compact` run can also be cut elsewhere, where its context is large',
     'At the three fixed boundaries, `compact` compacts from 120000 context tokens up',
     'Elsewhere, `compact` also cuts the run where it holds 250000 context tokens or more',
     'at the entry of a phase after `design`',
