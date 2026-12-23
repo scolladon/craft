@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-23
+
 ### Breaking
 - The ask relay is removed: `scripts/relay.sh`, its daemon, its Slack adapter and the `AskUserQuestion` hook. A background session's questions wait in the session's own prompt. A manifest that still holds `relay:` is refused: delete the key. Before you upgrade, stop the daemon with `scripts/relay.sh stop`. If you already upgraded, check that the pid in `<relay-home>/state/daemon.pid` is still `relay-daemon.js`, then kill it. Then revoke the Slack app's two tokens, delete the relay home (`<home>/.config/craft-relay`, or your `CRAFT_RELAY_HOME`) and unset `CRAFT_RELAY_HOME`. Restart the sessions that were open during the upgrade.
 
@@ -142,7 +144,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/scolladon/craft/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/scolladon/craft/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/scolladon/craft/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/scolladon/craft/compare/v2.0.0...v2.1.0
