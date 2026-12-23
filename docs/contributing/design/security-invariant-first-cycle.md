@@ -149,12 +149,15 @@ Why each part is there:
    Before the fix, pin the invariant with a seeded property test beside one case row per reported
    class. It must fail: one that passes does not reach the class. Then prefer the rule that makes
    every bad shape harmless over one more refusal. The test lands in the fix commit, so the round's
-   gate runs the search before the next cycle.
+   gate runs the search before the next cycle. A `PROBE` one names no class yet: run its search
+   first, then fix the classes it shows or record it as `RULED-OUT`.
 ```
 
 Step 3 already sends a `PROBE` finding to the session, which fixes it or records it as `RULED-OUT`.
 It already writes a `RULED-OUT` finding to the run record. Step 4 already threads both to the next
-reviewer. None of these sentences changes.
+reviewer. None of these sentences changes. The last sentence of the new paragraph is there because a
+`PROBE` finding opens with the same token: without it, "it must fail" would ask the session for a
+failing test of an invariant that may hold.
 
 ### 4. The finding shape does not change
 
@@ -184,6 +187,7 @@ and `engine/src/findings.js` stay as they are.
 | One process per input | 1,000 inputs with two shells each took 22 s, so a minute still covers more than 2,000 |
 | No writable throwaway, or a host that refuses it | a `PROBE` record with the reason |
 | The property test passes before the fix | its inputs do not reach the class: widen them |
+| A `PROBE` record whose search then holds | the session records it as `RULED-OUT`, with no test and no fix |
 | A counter-example with a bare pipe, in the per-line shape | the normalizer refuses the whole input with exit 2, as today. The JSON array carries it |
 | HIGH or CRITICAL | step 5 still shows the fix diff to the user first |
 | `role:` swapped for the review phase | the swapped agent brings its own rules, as for the tests bullet |
@@ -381,6 +385,7 @@ The phrases each row pins:
 'It must fail: one that passes does not reach the class',
 'prefer the rule that makes every bad shape harmless over one more refusal',
 'gate runs the search before the next cycle',
+'A `PROBE` one names no class yet: run its search first, then fix the classes it shows or record it as `RULED-OUT`',
 ```
 
 Rows 3 and 5 pin the same token on both sides: the reviewer writes it, step 3 reads it.
