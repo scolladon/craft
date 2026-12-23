@@ -599,7 +599,7 @@ test('Given a last record BOUNDARY(review): continue, when deriveRunState runs, 
   assert.ok(result.state.warnings.includes('malformed BOUNDARY record: BOUNDARY(review): continue'));
 });
 
-test('GUARD Given a cut between two review cycles, when deriveRunState runs, then the cycle key is the pending boundary and review stays in flight', () => {
+test('Given a cut between two review cycles, when deriveRunState runs, then the cycle key is the pending boundary and review stays in flight', () => {
   const sut = deriveRunState;
   const beforeReview = DEFAULT_IDS.slice(0, DEFAULT_IDS.indexOf('review'));
   const lines = [

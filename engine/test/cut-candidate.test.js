@@ -83,7 +83,7 @@ const NOT_JUST_STARTED_CASES = [
 ];
 
 for (const [name, records] of NOT_JUST_STARTED_CASES) {
-  test(`GUARD Given ${name}, when cutCandidate runs, then there is no candidate`, () => {
+  test(`Given ${name}, when cutCandidate runs, then there is no candidate`, () => {
     const sut = cutCandidate;
 
     const result = candidateOf(sut, records);
@@ -140,7 +140,7 @@ const OPEN_ROUND_CASES = [
 ];
 
 for (const [name, records] of OPEN_ROUND_CASES) {
-  test(`GUARD Given ${name}, when cutCandidate runs, then there is no candidate`, () => {
+  test(`Given ${name}, when cutCandidate runs, then there is no candidate`, () => {
     const sut = cutCandidate;
 
     const result = candidateOf(sut, records);
@@ -199,7 +199,7 @@ const KEPT_KEY_CASES = [
 ];
 
 for (const [name, records, ids, expected] of KEPT_KEY_CASES) {
-  test(`GUARD Given ${name}, when cutCandidate runs, then the position stays the candidate`, () => {
+  test(`Given ${name}, when cutCandidate runs, then the position stays the candidate`, () => {
     const sut = cutCandidate;
 
     const result = candidateOf(sut, records, ids);
@@ -270,7 +270,7 @@ function assertWellFormed(key, { ids, mode, slots, records }) {
   else assert.ok(ids.includes(key) && !slots.includes(key), context);
 }
 
-test('GUARD Given seeded random ledgers, when cutCandidate runs, then every result is null, a phase outside the slots or a new cycle', () => {
+test('Given seeded random ledgers, when cutCandidate runs, then every result is null, a phase outside the slots or a new cycle', () => {
   const sut = cutCandidate;
   const random = seeded(SAMPLE_SEED);
   const ledgers = Array.from({ length: SAMPLE_SIZE }, () => randomLedger(random));

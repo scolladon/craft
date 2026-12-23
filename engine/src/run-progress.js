@@ -4,7 +4,7 @@
  */
 
 import { cutCandidate } from './cut-candidate.js';
-import { autoSkipPhaseOfRecord }from './observability/skip-signals.js';
+import { autoSkipPhaseOfRecord } from './observability/skip-signals.js';
 import {
   PHASE_ID, PHASE_START_RE, PHASE_DONE_RE, NO_OP_RELEASE_RE, recordsForRun, lastAwaiting, deriveRunState,
 } from './run-state.js';
