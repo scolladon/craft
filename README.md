@@ -226,7 +226,7 @@ in code where a silent regression is expensive to discover later.
 ## craft builds craft
 
 Every feature in this repo was delivered by a craft run, and the artifacts are the
-receipts: [111 design docs](docs/contributing/design/), [108 parted plans](docs/contributing/plan/),
+receipts: [111 design docs](docs/contributing/design/), [109 parted plans](docs/contributing/plan/),
 [833 rulings](docs/contributing/RULINGS.md), [29 lessons](docs/contributing/lessons/), and [raw telemetry for 25 runs](docs/contributing/metrics-baseline.report.json)
 — plus an [instantiation record](docs/contributing/archive/SC5-second-instantiation-record.md)
 proving the zero-config pipeline on a second, unrelated Python/pytest repo.
