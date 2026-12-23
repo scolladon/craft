@@ -18,6 +18,7 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Doctrine entries are written with no dialog; you veto one in the PR diff, as the PR body's Veto line says. `DOCTRINE-HARVEST` is gone from the run record.
 - `doctrine-lint` refuses an entry with no ruling the owner made behind it. It also reports what `rulings-lint` finds in the register, and computes no note from a register that lint refuses.
 - `rulings-lint` refuses an adopted line that supersedes a keyed line without keeping its key and pick: only a `Ruled:` line overturns a ruling. A promotion to doctrine always follows your latest ruling on the key, even after a line superseded it. It also refuses a `PATTERN(<path>)` basis whose path is not repo-relative.
+- In Claude Code with mods on, a `compact` run also compacts between its three fixed boundaries, where its context holds 250000 tokens or more: at the entry of a phase after `design`, or at the start of a review cycle after the first. Below that size nothing changes. `--boundaries continue` turns it off; see `docs/guides/customizing.md`.
 
 ### Fixed
 - `rulings-hint`, `rulings-lint` and `doctrine-lint` escape C1 controls, format and default-ignorable characters (bidi overrides, zero-width characters, variation selectors) and line separators in the findings, hints and labels they print, as `\xNN` or `\u{…}`. `rulings-migrate` does so in its messages, not in the register text it writes. They escaped only C0 controls and DEL, so a ruling line could carry a terminal sequence or hidden text into the output.

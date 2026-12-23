@@ -454,6 +454,61 @@ test('Given the customizing guide, when the boundaries section is read, then it 
   ]);
 });
 
+const TOKEN_VOCABULARY_START = /^## Token vocabulary/;
+const GREPPABLE_ONLY_START = /^The tokens below are greppable only/;
+
+test('Given the run-record spec, when the token vocabulary is read, then both tool-result tokens stay out of the ledger and a boundary may name a review cycle', () => {
+  const sut = sliceProse(runRecordSpec, TOKEN_VOCABULARY_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, [
+    '`BOUNDARY-ACK(<next>):` and `BOUNDARY-DUE(<key>):` live only in a tool result, never in the ledger.',
+    '`<next>` is a phase id of the run, or `review-c<N>`',
+  ]);
+});
+
+test('Given the run-record spec, when the greppable-only tokens are read, then they give the shape of the review cycle line', () => {
+  const sut = sliceProse(runRecordSpec, GREPPABLE_ONLY_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, ['`CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`', '`<sha>..HEAD`']);
+});
+
+const WRITE_CADENCE_START = /^## Write cadence/;
+
+test('Given the run-record spec, when the write cadence is read, then cross runs at a fixed slot or at a size cut', () => {
+  const sut = sliceProse(runRecordSpec, WRITE_CADENCE_START, SPEC_NEXT_H2);
+
+  assertIncludesAll(sut, [
+    '**`cross <run-id> <next>`, at a boundary.**',
+    'one of the three slots or a size cut',
+  ]);
+});
+
+test('Given the customizing guide, when the boundaries section is read, then it says when compact cuts between the fixed boundaries', () => {
+  const sut = sliceProse(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START);
+
+  assertIncludesAll(sut, [
+    'A run has three fixed boundaries',
+    'At the three fixed boundaries, `compact` compacts from 120000 context tokens up',
+    '250000 context tokens or more',
+    'at the entry of a phase after `design`',
+    'at the start of a review cycle after the first',
+    'Below that nothing shows',
+    '`continue` and `split` runs get no size cut',
+    '`autoCompactWindow: 233000`',
+  ]);
+});
+
+const RUN_PROGRESS_END = /^---$/;
+
+test('Given the customizing guide, when the run progress section is read, then it says what the mod adds to a tool result and when it acts on the session', () => {
+  const sut = sliceProse(customizingGuide, PROGRESS_GUIDE_START, RUN_PROGRESS_END);
+
+  assertIncludesAll(sut, [
+    'adds one line to a tool result',
+    'It acts on the session only at a `compact` boundary',
+  ]);
+});
+
 const boundaryModeRow = (mode) =>
   sliceRegion(customizingGuide, BOUNDARIES_GUIDE_START, PROGRESS_GUIDE_START)
     .split('\n')
