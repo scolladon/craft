@@ -184,8 +184,8 @@ touch the lessons. The table is the expected verdict; the phase re-checks each o
 | Lesson | Verdict | Edit |
 |---|---|---|
 | 011 | re-verified | the 2 relay subjects, the 2 relay evidence paths and the "A third time" paragraph go; the `hooks/progress` evidence stays |
-| 016 | re-verified | evidence becomes `scripts/ci.sh:43`, `adapters/pi/test/run.test.js:506-510` (a child raced against a deadline) and `test/run-ledger.test.js:669` (a deadline that kills the child); the Evidence section follows |
-| 017 | re-verified | evidence `test/relay-bins.test.js` becomes `test/hooks.test.js`, whose `assertExecutableFile` checks a mode in the root suite; `engine/stryker.conf.json:6` stays |
+| 016 | re-verified | evidence becomes `scripts/ci.sh:43`, `adapters/pi/test/run.test.js:506-516` (a child raced against a deadline and released in a `finally`) and `test/run-ledger.test.js:669` (a deadline that kills the child); the Evidence section follows |
+| 017 | re-verified | evidence `test/relay-bins.test.js` becomes `engine/bin/run-state.js`, an executable JavaScript file: a mode check on it under `engine/test` fails the mutation dry run. The same check on a shell hook passes there, so `test/hooks.test.js` does not reproduce the event; `engine/stryker.conf.json:6` stays |
 | 019, 021, 022 | retired | `status: retired`; body and evidence stay as the record. No surviving file reproduces the event |
 | 015 | re-verified | `engine/test/manifest.test.js:4019` is right today, and shifts because rows above it change: re-anchor it on the test "Given tool names 12x apart in length…", in the frontmatter and in the body |
 | 018 | re-verified | its evidence resolves; the README edit is below line 230, so the line holds |
