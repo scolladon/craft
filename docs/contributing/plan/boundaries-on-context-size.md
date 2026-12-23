@@ -625,10 +625,10 @@ gets no row there, so the count stays.
 > - At the three fixed boundaries, `compact` compacts from 120000 context tokens up. Below that the
 >   session still ends its turn, then goes on uncompacted and the ledger records why.
 > - Between them, `compact` also cuts the run where it holds 250000 context tokens or more: at the
->   entry of a phase after `design`, or at the start of a review cycle after the first. The phase
->   just before a fixed boundary is left out, because that boundary compacts right after it. Below
->   that nothing shows: no pause and no line in the ledger. The size has no setting. `continue` and
->   `split` runs get no size cut.
+>   entry of a phase after `design`, or at the start of a review cycle after the first. The entry of
+>   the phase just before a fixed boundary is left out, because that boundary compacts right after
+>   the phase. Below that nothing shows: no pause and no line in the ledger. The size has no
+>   setting. `continue` and `split` runs get no size cut.
 > - With `autoCompactWindow: 233000`, Claude Code compacts the session at 200000 tokens, before a
 >   size cut can be offered.
 
