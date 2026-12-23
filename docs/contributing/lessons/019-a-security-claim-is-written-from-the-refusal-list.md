@@ -10,7 +10,7 @@ evidence:
   - docs/guides/ask-relay.md:169-170
   - engine/test/relay/relay-sh.test.js:460
 source: { run: relay-driven-session, phase: review, date: 2026-12-11 }
-status: active
+status: retired
 supersedes: []
 last-verified: 2026-12-23
 ---

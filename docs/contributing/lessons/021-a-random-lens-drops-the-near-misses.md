@@ -9,7 +9,7 @@ evidence:
   - engine/test/relay-opt-in.test.js:62-66
   - engine/src/relay-opt-in.js
 source: { run: relay-project-optin, phase: review, date: 2026-12-15 }
-status: active
+status: retired
 supersedes: []
 last-verified: 2026-12-15
 ---
