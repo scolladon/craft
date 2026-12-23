@@ -616,6 +616,11 @@ result, to acknowledge a boundary or to offer a size cut. It acts on the session
 fail-open: outside a craft run nothing is drawn, and a failure inside the mod is logged at debug
 level and skipped.
 
+Claude Code loads the mod and craft's agents when it starts, and `/clear` keeps them. After an
+update of craft, run `/reload-plugins` or restart Claude Code before the next run. Otherwise the
+run follows the new skills with the old mod and the old agents: a mod older than the size cut, for
+example, never offers one.
+
 ---
 
 ## 5. Tailor in one sitting

@@ -99,8 +99,8 @@ sandbox it fails: `couldn't create cache file '…/T/xcrun_db-…'`, then `Faile
 `PATH` cannot route around it: a probe child (2026-10-07) kept the operator's `PATH` order,
 with a Homebrew git directory ahead of `/usr/bin`, yet `type -a git` listed only
 `/usr/bin/git`, and a `PATH` prepend inside the command still resolved `/usr/bin/git`. A
-scaffold runs outside the sandbox, where git works, so `reviewer-tests-findings` writes the
-reviewed range's diff into the git directory after its last commit, and its prompt names that
+scaffold runs outside the sandbox, where git works, so both reviewer cases write the
+reviewed range's diff into the git directory after their last commit, and their prompts name that
 file; both arms get it. The sandbox's repository root is the run's `HOME`, one level above the
 workspace, so the file is `../.git/review-range.diff` from the agent's working directory, and
 the scaffold locates it with `git rev-parse --git-dir` rather than a fixed `.git/`. `planning-plan-lints` keeps the failure: no grader depends on the
@@ -142,7 +142,7 @@ with-craft plans by hand against the rubric in
 |---|---|
 | `skills/run` | `run-fires-craft-this`, `run-fires-default-workflow`, `run-quiet-unrelated` |
 | `skills/planning`, `agents/planner.md` | `planning-plan-lints` |
-| `agents/reviewer.md` | `reviewer-tests-findings` |
+| `agents/reviewer.md` | `reviewer-tests-findings`, `reviewer-security-invariant` |
 | `agents/part-implementer.md`, `contracts/construction.md` | `implementer-runs-guards`, `implementer-guard-outside-part` |
 | `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff`, `decisions-adopts-ranked-uncovered`, `decisions-asks-real-antagonism` |
 | `skills/prune`, `contracts/core.md` | `prune-refuses-core` |
@@ -151,8 +151,8 @@ A unit missing from this table has no behavioural evidence. Say so in the propos
 implying coverage.
 
 **Tags and cost.** `trigger`: the three run cases, on the session model, run without a tool
-grant. `phase`: the five decisions cases and prune. `agent`: planning and reviewer, the
-opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
+grant. `phase`: the five decisions cases and prune. `agent`: planning and the two reviewer cases,
+which drive the opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 `implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. Measured
 `costUsd` per case, one run in each arm (suite pilot, 2026-10-06):
 
@@ -170,7 +170,8 @@ opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 | `implementer-guard-outside-part` | agent | 0.27 | +0.25 |
 
 The two newest decisions cases, `decisions-adopts-ranked-uncovered` and
-`decisions-asks-real-antagonism`, have no pilot yet, and the shared fixture of
+`decisions-asks-real-antagonism`, and `reviewer-security-invariant` have no pilot yet, and the
+shared fixture of
 `decisions-escalates-fork` and `decisions-adopts-covered-tradeoff` was reworded since their last
 run. No case drives `agents/designer.md`.
 
@@ -315,9 +316,10 @@ artifact template) and append a one-line entry to the run record under
 **Eval sweep (planner and structured-review rows).** The planner and structured-review cells can
 be filled from the behavioural eval suite instead: the `agent`-tagged cases
 (`planning-plan-lints` fills planner, `reviewer-tests-findings` fills structured-review), three
-runs per tier. `--tag agent` also runs `implementer-runs-guards` and
-`implementer-guard-outside-part`, which fill no cell: a one-part `GUARD` probe is not
-full-pipeline TDD. The session stays at sonnet in every column; only the agent tier
+runs per tier. `--tag agent` also runs `implementer-runs-guards`,
+`implementer-guard-outside-part` and `reviewer-security-invariant`, which fill no cell: a one-part
+`GUARD` probe is not full-pipeline TDD, and structured-review keeps the case its cells were
+measured with. The session stays at sonnet in every column; only the agent tier
 `<agent-id>` moves:
 
 ```bash
@@ -510,3 +512,9 @@ unset. Fixed in PR #100: `turn.complete` forgets the miss.
 
 The pane and `/craft-progress` named in this record were removed later; the status line now
 carries the bar and is the mod's only surface.
+
+A live check of a change under `hooks/` or `agents/` needs a new Claude Code process, or
+`/reload-plugins`, once the change is in the loaded plugin directory. `/clear` is not enough. Run
+2026-12-23: a session started before the size cut was merged reached the start of a review cycle
+with 257618 context tokens after a `/clear`, and the mod offered no cut. The merged
+`engine/src/cut-candidate.js`, run on the same ledger, names that cut.

@@ -26,7 +26,7 @@ const TARGET_FILES = [
   { file: 'skills/promote-config/SKILL.md', count: 4 },
   { file: 'skills/propose/SKILL.md', count: 2 },
   { file: 'skills/requirements/SKILL.md', count: 2 },
-  { file: 'skills/review/SKILL.md', count: 2 },
+  { file: 'skills/review/SKILL.md', count: 3 },
   { file: 'skills/run/SKILL.md', count: 19 },
   { file: 'skills/tune/SKILL.md', count: 5 },
   { file: 'skills/validation/SKILL.md', count: 4 },
