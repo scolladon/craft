@@ -139,7 +139,7 @@ The decisions phase writes them. The ids below assume that no other line lands f
 | Line | Statement | Refused | Trade-off |
 |---|---|---|---|
 | R-834 | The ask relay is removed whole, with its hook, its launcher and its manifest key. | Remove the Slack binding only | `removal-extent -> whole-feature` |
-| R-835 | The `decisions-remote` example and its Slack escalation protocol are removed. | Keep them: they do not use the relay | `sibling-example -> remove-too` |
+| R-835 | The `decisions-remote` example and its Slack escalation protocol are removed. | Keep them, as they do not use the relay | `sibling-example -> remove-too` |
 
 A line is superseded when its statement about the shipped tree is false after the change:
 
@@ -220,7 +220,7 @@ The scope (R-834, R-835) is settled by the owner and has no row.
 |---|---|---|---|---|
 | 1 | What a leftover `relay:` gets | (a) its own message naming the remedy; (b) the generic `unknown top-level key: relay`, as `adr` gets | **(a)** | (b) reads like a typo to someone whose manifest was valid in 3.0.1. Trade-off: leftover-key -> targeted-refusal. Basis: BRIEF(a clear refusal on the paths.adr precedent), PATTERN(engine/src/manifest.js). |
 | 2 | Which relay lines the removal supersedes | (a) those whose statement becomes false; (b) all 24; (c) only those whose paths survive | **(a)** | (b) marks three lines that stay true, and takes from D-15 the evidence that fits it. (c) leaves live lines that describe a deleted program. The last removal marked the lines whose subject went (R-735). Trade-off: removed-subject-ruling -> supersede-when-false. Basis: R-734, R-735, DOCTRINE(D-9). |
-| 3 | What D-7, D-16, D-17 and D-18 cite | (a) R-834, Rule kept; (b) withdraw the entries; (c) keep the old lines live so the citations hold | **(a)** | (b) drops principles the owner did not revoke. (c) contradicts row 2 for the lint's sake. The skill's table already gives (a). Trade-off: citation-of-a-superseded-line -> follow-the-table. Basis: R-734, PATTERN(skills/decisions/SKILL.md). |
+| 3 | What D-7, D-16, D-17 and D-18 cite | (a) R-834, Rule kept; (b) withdraw the entries; (c) keep the old lines live so the citations hold | **(a)** | (b) drops principles the owner did not revoke. (c) contradicts row 2 for the lint's sake. The skill's table already gives (a). Trade-off: citation-of-a-superseded-line -> cite-the-superseding-line. Basis: R-734, PATTERN(skills/decisions/SKILL.md). |
 | 4 | Lessons 019, 021 and 022, whose whole evidence goes | (a) retire them; (b) re-anchor them on other code that looks alike | **(a)** | A lesson is bound to a path that reproduces its event, and none is left. (b) would cite code where the trap never happened. The cost: three valid rules are no longer injected. Trade-off: lesson-without-evidence -> retire. Basis: PATTERN(skills/lessons/SKILL.md), PATTERN(docs/guides/lessons.md). |
 | 5 | Where the by-hand steps for a consumer live | (a) the changelog entry; (b) a stub guide in place of `ask-relay.md` | **(a)** | (b) keeps a page about a feature that is gone, and someone has to delete it later. Trade-off: removal-steps -> changelog-entry. Basis: R-740, PATTERN(CHANGELOG.md). |
 
