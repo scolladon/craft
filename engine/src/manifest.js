@@ -28,7 +28,6 @@ import {
   HYGIENE_GATES,
 } from './manifest-vocabulary.js';
 import { validateHarness } from './manifest-harness.js';
-import { relayProblem, RELAY_KEY } from './relay-opt-in.js';
 import { validatePipelineKeys } from './manifest-pipeline-edits.js';
 
 /** A plain tool name: an identifier, no MCP dunder-server-tool shape. */
@@ -128,6 +127,20 @@ function checkRenamedPaths(paths, errors) {
   for (const [key, remedy] of Object.entries(RENAMED_PATHS)) {
     if (Object.hasOwn(paths, key)) errors.push(`paths.${key} is renamed: ${remedy}`);
   }
+}
+
+const REMOVED_TOP_KEYS = Object.freeze({
+  relay: 'craft no longer ships the ask relay, delete the key',
+});
+
+/**
+ * Name the remedy for a removed top-level key: the generic message reads like a typo.
+ * @param {string} key
+ * @returns {string}
+ */
+function unknownTopKeyProblem(key) {
+  if (Object.hasOwn(REMOVED_TOP_KEYS, key)) return `${key} is removed: ${REMOVED_TOP_KEYS[key]}`;
+  return `unknown top-level key: ${key}`;
 }
 
 const SAFE_REPO_PATH = /^[A-Za-z0-9._/-]+$/;
@@ -380,16 +393,6 @@ function validateHygiene(hygiene, errors) {
   }
 }
 
-/**
- * Validate the `relay` opt-in value.
- * @param {unknown} value
- * @param {string[]} errors
- */
-function validateRelay(value, errors) {
-  const problem = relayProblem(value);
-  if (problem !== null) errors.push(problem);
-}
-
 const LESSONS_MAX_INJECTED = 'max_injected';
 
 /**
@@ -590,7 +593,7 @@ export function validateManifest(manifest, opts) {
 
   for (const [key, value] of Object.entries(manifest)) {
     if (!TOP_KEYS.has(key)) {
-      errors.push(`unknown top-level key: ${key}`);
+      errors.push(unknownTopKeyProblem(key));
       continue;
     }
 
@@ -633,9 +636,6 @@ export function validateManifest(manifest, opts) {
         break;
       case 'lessons':
         validateLessons(value, errors);
-        break;
-      case RELAY_KEY:
-        validateRelay(value, errors);
         break;
       case 'extends':
         validateExtends(value, fileExists, errors);

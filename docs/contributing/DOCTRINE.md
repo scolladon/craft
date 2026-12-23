@@ -47,7 +47,7 @@ whose home is the owner's user doctrine.
 - **Trigger:** A designer proposes deferring a protection until the failure is observed live.
 - **Rule:** Ship the protection for a known failure mode now, with the same bindings and silent no-op as its sibling.
 - **Evidence:** R-375, R-373
-- **Counter-cases:** R-599 — there is no launch boundary to attach the check to, so it stays on demand; R-747 — the protection could not be exercised in the change and would bring back the daemon but neither its sessions nor their questions, so the failure is listed as a limit
+- **Counter-cases:** R-599 — there is no launch boundary to attach the check to, so it stays on demand; R-834 — the protection could not be exercised in the change and would bring back the daemon but neither its sessions nor their questions, so the failure is listed as a limit
 
 ## D-8 — Ship on the confirmed contract; record the unconfirmed remainder as an open row instead of gating on it
 - **Trigger:** A feature rests on a confirmed contract while part of the surrounding shape is unconfirmed.
@@ -100,19 +100,19 @@ whose home is the owner's user doctrine.
 ## D-16 — An input a tool discards is named on stderr
 - **Trigger:** A tool drops or overrides an input the caller may have supplied on purpose, and a legitimate caller can hold that input without meaning it.
 - **Rule:** Drop it and say so in one stderr line; neither drop it silently nor refuse the call.
-- **Evidence:** R-755
+- **Evidence:** R-834
 - **Counter-cases:** none
 
 ## D-17 — The craft manifest holds consumer settings
 - **Trigger:** A new setting of a consumer repository could live in its own file or as a key of the craft manifest.
 - **Rule:** Put it in `.claude/workflow.md`, and reuse craft's manifest parser rather than add a file.
-- **Evidence:** R-757
+- **Evidence:** R-834
 - **Counter-cases:** none
 
 ## D-18 — The repository says yes, the machine owner says where and who
 - **Trigger:** A committed file of a repository could steer something that leaves the machine, such as a channel, a recipient or a credential.
 - **Rule:** The repository may only turn the feature on; destinations and recipients come from the machine owner's private config.
-- **Evidence:** R-761, R-760
+- **Evidence:** R-834
 - **Counter-cases:** none
 
 ## D-19 — A cost threshold sits at the estimated break-even plus a margin

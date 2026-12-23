@@ -27,9 +27,7 @@ dev-tool install and `npm --prefix engine ci` for you.
 bash scripts/ci.sh
 ```
 
-This is CI's main job, in about 10 seconds. Inside a sandbox the gate needs two things from it:
-a writable `$TMPDIR`, and permission to listen on a Unix socket and on a local port, which the
-relay tests do. Without the second, those tests fail with `listen EPERM`.
+This is CI's main job, in about 10 seconds. Inside a sandbox the gate needs a writable `$TMPDIR`.
 
 CI also runs two more gating jobs:
 

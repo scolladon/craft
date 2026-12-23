@@ -11,7 +11,7 @@ evidence:
   - engine/test/relay/hook-main.test.js:802
   - engine/test/ask-hook-main.test.js:232
 source: { run: relay-project-optin, phase: implementation, date: 2026-12-15 }
-status: active
+status: retired
 supersedes: []
 last-verified: 2026-12-15
 ---

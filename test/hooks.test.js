@@ -750,7 +750,7 @@ test('Given hooks/hooks.json, when parsed, then modules lists the progress modul
   assert.deepStrictEqual(Object.keys(sut.hooks).sort(), ['PreCompact', 'PreToolUse', 'SessionStart']);
 });
 
-test('Given hooks/hooks.json, when parsed, then PreToolUse binds Bash to the git hook and AskUserQuestion to the quoted ask-hook command with a one-day timeout', () => {
+test('Given hooks/hooks.json, when parsed, then PreToolUse binds Bash to the git hook and nothing else', () => {
   const sut = readHooksConfig();
 
   const result = sut.hooks.PreToolUse;
@@ -760,33 +760,7 @@ test('Given hooks/hooks.json, when parsed, then PreToolUse binds Bash to the git
       matcher: 'Bash',
       hooks: [{ type: 'command', command: '"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/git-no-ext-diff.sh"' }],
     },
-    {
-      matcher: 'AskUserQuestion',
-      hooks: [{ type: 'command', command: '"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/ask-hook.js"', timeout: 86400 }],
-    },
   ]);
-});
-
-const TOOL_EVENTS = ['PreToolUse', 'PostToolUse', 'PermissionRequest'];
-// A tool matcher is a regular expression over the tool name; an empty or missing one matches every tool.
-const bindsTool = (tool, { matcher }) => !matcher || new RegExp(`^(?:${matcher})$`).test(tool);
-
-test('Given hooks/hooks.json, when parsed, then exactly one tool event binding matches AskUserQuestion', () => {
-  const sut = readHooksConfig();
-
-  const result = TOOL_EVENTS.flatMap(event =>
-    (sut.hooks[event] ?? []).filter(binding => bindsTool('AskUserQuestion', binding)).map(binding => `${event}:${binding.matcher}`),
-  );
-
-  assert.deepStrictEqual(result, ['PreToolUse:AskUserQuestion']);
-});
-
-test('Given tool matchers, when checked against AskUserQuestion, then an alternation, a wildcard and an empty or missing matcher bind it and Bash does not', () => {
-  const sut = bindsTool;
-
-  const result = ['Bash|AskUserQuestion', '.*', '', undefined, 'Bash'].map(matcher => sut('AskUserQuestion', { matcher }));
-
-  assert.deepStrictEqual(result, [true, true, true, true, false]);
 });
 
 for (const { event, script } of REGISTERED_HOOKS) {
@@ -812,30 +786,6 @@ for (const { event, script } of REGISTERED_HOOKS) {
     });
   });
 }
-
-const askHookCommand = () => readHooksConfig().hooks.PreToolUse[1].hooks[0].command;
-
-test('Given a plugin root containing a space, when the AskUserQuestion command is expanded by sh, then it is one word naming the executable ask-hook bin under that root', () => {
-  withSpacedRoots(({ plugin }) => {
-    const sut = expandHookCommand;
-
-    const result = sut(askHookCommand(), { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: plugin });
-
-    assert.deepStrictEqual(result, [path.join(plugin, 'engine', 'bin', 'ask-hook.js')]);
-    assertExecutableFile(result[0]);
-  });
-});
-
-test('Given CRAFT_ROOT set to a root containing a space, when the AskUserQuestion command is expanded by sh, then CRAFT_ROOT wins', () => {
-  withSpacedRoots(({ plugin, override }) => {
-    const sut = expandHookCommand;
-
-    const result = sut(askHookCommand(), { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: plugin, CRAFT_ROOT: override });
-
-    assert.deepStrictEqual(result, [path.join(override, 'engine', 'bin', 'ask-hook.js')]);
-    assertExecutableFile(result[0]);
-  });
-});
 
 for (const hookName of COMPACTION_HOOKS) {
   test(`Given a non-git cwd, when ${hookName} runs, then it prints nothing and exits 0`, () => {
