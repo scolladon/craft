@@ -16,6 +16,7 @@ export type ProgressView = {
   background: { phase: string; pid: number }[]
   warnings: string[]
   boundary: { next: string; mode: 'compact' | 'split' } | null
+  candidate: string | null
   lastSession: string | null
 }
 
@@ -37,6 +38,7 @@ export type ProgressState = {
   view: ProgressView | null
   attention: string
   crossing: string | null
+  judged: string | null
   entrypoint: string | null
 }
 

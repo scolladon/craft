@@ -1,13 +1,15 @@
 import { CLOSED, WORKING, failOpen } from './bind'
 import type { Host, Patch } from './bind'
-import type { Envelope, ProgressState } from './state'
+import type { Envelope, ProgressState, ProgressView } from './state'
 
 export const BOUNDARY_DELAY_MS = 250
 export const MAX_COMPACT_TRIES = 40
 export const COMPACT_FLOOR_TOKENS = 120_000
+export const CUT_THRESHOLD_TOKENS = 250_000
 export const ENTRYPOINT_TIMEOUT_MS = 2_000
 export const CLI_ENTRYPOINT = 'cli'
 export const ACK_PREFIX = 'BOUNDARY-ACK'
+export const DUE_PREFIX = 'BOUNDARY-DUE'
 const UNREADABLE_ENTRYPOINT = 'unreadable'
 const ENTRYPOINT_ENV = 'CLAUDE_CODE_ENTRYPOINT'
 const COMPACT_MODE = 'compact'
@@ -20,13 +22,23 @@ export function sessionIdOf(envelope: Envelope | null): string | null {
   return name.slice(0, -TRANSCRIPT_SUFFIX.length)
 }
 
-function pendingCompactNext(state: ProgressState): string | null {
+function heldView(state: ProgressState): ProgressView | null {
   if (state.attention === CLOSED) return null
-  const boundary = state.view?.boundary ?? null
-  if (boundary === null || boundary.mode !== COMPACT_MODE) return null
   const lastSession = state.view?.lastSession ?? null
   if (lastSession === null || lastSession !== sessionIdOf(state.envelope)) return null
+  return state.view
+}
+
+function pendingCompactNext(state: ProgressState): string | null {
+  const boundary = heldView(state)?.boundary ?? null
+  if (boundary === null || boundary.mode !== COMPACT_MODE) return null
   return boundary.next
+}
+
+export function unjudgedCandidate(state: ProgressState): string | null {
+  const view = heldView(state)
+  if (view === null || view.candidate === null) return null
+  return state.judged === crossingKey(view.run, view.candidate) ? null : view.candidate
 }
 
 export function mayCompact(state: ProgressState): string | null {
@@ -54,12 +66,16 @@ export function ackLine(runId: string, next: string): string {
   return `${ACK_PREFIX}(${next}): run ${runId} — craft compacts this session when this turn ends, then continues the run`
 }
 
-export function withAck<T extends { additionalContext?: string[] }>(
-  result: T,
-  runId: string,
-  next: string,
-): T {
-  return { ...result, additionalContext: [...(result.additionalContext ?? []), ackLine(runId, next)] }
+export function isCutWorthy(tokens: number | undefined): tokens is number {
+  return tokens !== undefined && tokens >= CUT_THRESHOLD_TOKENS
+}
+
+export function dueLine(runId: string, key: string, tokens: number): string {
+  return `${DUE_PREFIX}(${key}): run ${runId} — context ${tokens}`
+}
+
+export function withLine<T extends { additionalContext?: string[] }>(result: T, line: string): T {
+  return { ...result, additionalContext: [...(result.additionalContext ?? []), line] }
 }
 
 type CompactResult = {
@@ -68,11 +84,12 @@ type CompactResult = {
   tokensAfter?: number
 }
 
-export type BoundaryHost = Host & {
-  session: {
-    compact: (init: { instructions: string }) => Promise<CompactResult>
-    usage: () => Promise<{ context: { tokens?: number } }>
-  }
+export type UsageHost = Host & {
+  session: { usage: () => Promise<{ context: { tokens?: number } }> }
+}
+
+export type BoundaryHost = UsageHost & {
+  session: { compact: (init: { instructions: string }) => Promise<CompactResult> }
   prompt: { submit: (init: { text: string }) => Promise<unknown> }
   clock: {
     after: (ms: number, callback: () => void) => unknown
@@ -160,7 +177,7 @@ function failureOutcome(state: ProgressState): string {
   return `not compacted: compaction ${reason}`
 }
 
-async function contextTokens($: BoundaryHost): Promise<number | undefined> {
+export async function contextTokens($: UsageHost): Promise<number | undefined> {
   let tokens: number | undefined
   await failOpen($, 'usage', async () => {
     tokens = (await $.session.usage()).context.tokens

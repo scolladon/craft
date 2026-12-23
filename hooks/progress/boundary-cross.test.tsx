@@ -137,6 +137,20 @@ async function crossAt(on: On, $: TestDollar, behaviour: Behaviour, lines: strin
   return sut.state
 }
 
+const PENDING_AT_CYCLE = [
+  ...PENDING.filter(line => !line.includes('BOUNDARY(')),
+  'demo review PHASE-START(review): 2026-10-27T09:10:00Z',
+  'demo review-c2 CYCLE(review): c2 dims=code,tests since=abc1234',
+  'demo review-c2 BOUNDARY(review-c2): compact',
+]
+
+test('Given a boundary waiting at a review cycle, when the turn completes, then the session compacts once and the prompt names that cycle', async ($, on) => {
+  const sut = await crossAt(on, $, {}, PENDING_AT_CYCLE)
+
+  expect(sut.compactCalls).toBe(1)
+  expect(sut.submitted).toEqual([prompt('demo', 'review-c2', 'compacted 412000->81000')])
+})
+
 const crossedBy = (ledger: Ledger) => {
   ledger.lines = CROSSED
   ledger.mtimeMs += 1
@@ -196,6 +210,7 @@ const pendingState = (): ProgressState => ({
   view: { run: 'demo', boundary: { next: 'implementation', mode: 'compact' }, lastSession: SESSION } as ProgressView,
   attention: '',
   crossing: null,
+  judged: null,
   entrypoint: 'cli',
 })
 const idleStore = (states: ProgressState[]): ProgressStore => ({
