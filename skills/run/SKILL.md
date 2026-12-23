@@ -267,9 +267,11 @@ these are emitted elsewhere — full definitions in
 | `BOUNDARIES: <mode> before=<s1>,<s2>,<s3>`, `SESSION: <session-id>` | §0 step 4 and the Join block, in a mode other than `continue`; `BOUNDARIES:` arrives through `record[]` |
 | `BOUNDARY(<next>): compact` or `split`, `BOUNDARY-PASSED(<next>): <reason>` | walk step 0, through `append` |
 | `BOUNDARY-CROSSED(<next>): <outcome>` | `run-ledger.sh cross`, the first act after a stop (**Boundary crossing**) |
+| `CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>` | walk step 0, first line of the append that cuts the run inside `review` |
 
 `BOUNDARY-ACK(<next>):` is never a ledger line: it appears only in the tool result of the
-`BOUNDARY(<next>): compact` append.
+`BOUNDARY(<next>): compact` append. `BOUNDARY-DUE(<key>):` is never one either: it appears only in
+the tool result of another ledger append.
 
 ## Phase walk (driven by Resolution.effective[])
 
@@ -325,6 +327,16 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
      driver="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/driver-state.sh"
      "$driver" yielded <run-id> <q> --prompt <tmp>/resume.prompt
      ```
+
+   **Size cut, `compact` only.** Between the slots you check nothing and you write nothing. When the
+   context is large, the mod adds one line to the result of a ledger append:
+   `BOUNDARY-DUE(<key>): run <run-id> — context <n>`. `<key>` is a phase id of this run, also when
+   its `PHASE-START` line is already written, or `review-c<N>`, the start of review cycle N. Take
+   the offer when the line names this run, `<key>` is the work you start next, and no agent you
+   spawned is still out: in the very next call, run the stop protocol of `compact` with `<key>` as
+   `<q>`. Otherwise ignore the line. For `review-c<N>`, the same append first writes
+   `CYCLE(review): c<N> dims=<d1>,<d2> since=<sha>`: the dimensions cycle N relaunches, and the
+   `HEAD` the reviewers of the previous cycle read.
 
 1. **Necessity probe (auto-skip).** If `phase.autoSkipEligible` is `true`, evaluate against the
    live change whether the phase has any work *before assembling the contract*. The per-phase
@@ -825,6 +837,9 @@ ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
 prompt, or the phase this session stopped before. It is never the boundary the ledger waits at
 now, because a late message would then take a later stop.
 
+After a size cut inside `review`, `<next>` is `review-c<N>`, not a phase id. To walk on from it is
+to re-enter the in-flight `review` phase at the fan-out of cycle N.
+
 The outcome is one line of the grammar below. Where it comes from depends on the message:
 
 - **The plugin's continue prompt.** The prompt opens `craft: continue run <run-id> at the
@@ -906,7 +921,7 @@ instead of trusting the summary it just produced.
    | `workspace` | `../<repo>-<slug>` exists on `<type>/<slug>` but setup may have failed part-way: re-run `worktree-setup.sh <abs-worktree-path> [manifest scripts.post-setup]`; escalate if it fails again. Never re-create the worktree, because the collision rule would STOP on the run's own tree. |
    | `decisions` | register lines are committed one at a time; the user's answers survive as verbatim user messages. |
    | `implementation` | `parts[]` + `git log` against the plan. A landed commit without a `PART` line is verified, then gets its line (with `size=?` if unknown). Continue at the first part with neither. No plan and the ledger holds `NO-OP(planning):`: append `NO-OP(implementation): no plan parts — planning recorded NO-OP(planning)` if absent, run `gates.phase` (fixing a red one first), and close the phase only on a green gate (`GATE(implementation): green` and `PHASE-DONE` in one append). |
-   | `review` | reload `findings[]` for the current cycle; `git log` fix commits; `RULED-OUT` lines. A dimension with no `FINDINGS` line for the cycle is re-spawned, because a compaction right after the fan-out returns can drop reviewer output before it is persisted. |
+   | `review` | The current cycle is the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line. Its dimensions are the `dims` of its `CYCLE` line, or all of them when it has none. A dimension of that cycle with no `FINDINGS` line for it is re-spawned: the run was cut before the fan-out, or a compaction right after the fan-out returned dropped the reviewer output before it was persisted. With a `since`, it reads `<since>..HEAD`, its last findings file and the `RULED-OUT` lines. For the others, reload `findings[]`, the fix commits of `git log` and the `RULED-OUT` lines. |
    | `validation` / `architecture` | `background[]`: pid alive (`kill -0`) → wait. Dead with non-empty `out` → triage. Dead with empty `out` → the existing empty-output blocker. |
    | `lessons` | a `LESSONS:` or `NO-OP(lessons):` line means done; otherwise re-run the harvest from step 1 (step 3 dedupes drafts already committed). |
    | `impact-triage` | every `DEFERRED` id has a `TRIAGED` line and a `FILED` line exists for each `backlog:*` verdict (or the `NO-OP(impact-triage):` line, or this phase's `POLICY(` line refusing `backlog-write`) → step 5. Some `TRIAGED` lines missing → re-spawn over the missing ids only. All triaged but the `docs(<slug>): file triaged impacts` commit absent from `git log` → step 4. The store is on disk beside the ledger, so a rebuild never loses a deferral. |

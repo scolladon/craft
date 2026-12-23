@@ -380,6 +380,49 @@ test('Given a crossed boundary, when close runs, then the crossings directory is
   });
 });
 
+const CYCLE_BOUNDARY_LINE = 'demo review-c2 BOUNDARY(review-c2): compact';
+const CROSS_CYCLE = ['cross', 'demo', 'review-c2'];
+
+test('Given a run cut inside review, when cross names the review phase, then it exits 3 and writes nothing', () => {
+  withRun({ ledgerLines: [CYCLE_BOUNDARY_LINE] }, (run) => {
+    const sut = runLedger;
+    const before = fs.readFileSync(run.ledgerPath, 'utf8');
+
+    const result = sut(run.main, ['cross', 'demo', 'review'], VALID_OUTCOME);
+
+    assert.strictEqual(result.status, 3);
+    assert.strictEqual(fs.readFileSync(run.ledgerPath, 'utf8'), before);
+    assert.strictEqual(fs.existsSync(crossingsOf(run.main)), false);
+  });
+});
+
+test('Given a run cut before a review cycle, when cross names that cycle twice, then only the first call takes it', () => {
+  withRun({ ledgerLines: [CYCLE_BOUNDARY_LINE] }, (run) => {
+    const sut = runLedger;
+    const first = sut(run.main, CROSS_CYCLE, VALID_OUTCOME);
+
+    const result = sut(run.main, CROSS_CYCLE, VALID_OUTCOME);
+
+    assert.strictEqual(first.status, 0);
+    assert.strictEqual(result.status, 3);
+    assert.strictEqual(crossingLines(run.ledgerPath).length, 1);
+    assert.deepStrictEqual(fs.readdirSync(crossingsOf(run.main)), ['review-c2']);
+  });
+});
+
+test('Given a later review cycle cut waiting, when a late cross names the earlier one, then it exits 3 and the later one still waits', () => {
+  withRun({ ledgerLines: [CYCLE_BOUNDARY_LINE] }, (run) => {
+    const sut = runLedger;
+    sut(run.main, CROSS_CYCLE, VALID_OUTCOME);
+    sut(run.main, ['append', 'demo', 'review-c3'], 'BOUNDARY(review-c3): compact');
+
+    const result = sut(run.main, CROSS_CYCLE, VALID_OUTCOME);
+
+    assert.strictEqual(result.status, 3);
+    assert.strictEqual(linesOf(run.ledgerPath).pop(), 'demo review-c3 BOUNDARY(review-c3): compact');
+  });
+});
+
 function crossAsync(cwd, outcome) {
   return new Promise((resolve) => {
     const child = spawn('bash', [LEDGER_SCRIPT, ...CROSS], { cwd, env: pinnedGitEnv() });
