@@ -70,6 +70,7 @@ function rig(on: On, run: Run) {
   on('session.usage', () => { state.usageCalls += 1; return usageOf(run) })
   on('classic.SessionStart', (_, e) => e)
   on('classic.PostToolUse', (_, e) => ({ ...e, ...run.fromOtherHook }))
+  on('turn.start', (_, e) => e)
   return state
 }
 
@@ -78,6 +79,7 @@ const bash = (extra: object = {}) => ({
 })
 const contextOf = (value: unknown) => (value as { additionalContext?: string[] }).additionalContext
 const startup = () => ({ ...ENVELOPE, source: 'startup' })
+const turnStart = () => ({ turnId: 't2', text: '' })
 
 test('Given a closed review round and 300000 context tokens, when a main-loop Bash PostToolUse runs, then the offer is the only additional context', async ($, on) => {
   rig(on, { lines: CLOSED_ROUND })
@@ -172,6 +174,62 @@ test('Given a key judged at 249999 tokens, when the context grows to 300000, the
   const result = await $.classic.PostToolUse(bash() as never)
 
   expect([contextOf(result), sut.usageCalls]).toEqual([undefined, 1])
+})
+
+test('Given an offer was made, when the ledger grows and the main loop runs Bash again, then there is no second offer', async ($, on) => {
+  const run: Run = { lines: CLOSED_ROUND }
+  rig(on, run)
+  await $.classic.PostToolUse(bash() as never)
+  run.lines = [...CLOSED_ROUND, 'demo review NOTE: the reviewers are out']
+
+  const result = await $.classic.PostToolUse(bash() as never)
+
+  expect(contextOf(result)).toBeUndefined()
+})
+
+test('Given an offer was made and a sub-agent ran Bash, when the main loop runs Bash again, then there is no second offer', async ($, on) => {
+  rig(on, { lines: CLOSED_ROUND })
+  await $.classic.PostToolUse(bash() as never)
+  await $.classic.PostToolUse(bash({ agent_id: 'a1' }) as never)
+
+  const result = await $.classic.PostToolUse(bash() as never)
+
+  expect(contextOf(result)).toBeUndefined()
+})
+
+test('Given an offer was made, when the next turn runs Bash at the same position, then there is no second offer', async ($, on) => {
+  rig(on, { lines: CLOSED_ROUND })
+  await $.classic.PostToolUse(bash() as never)
+  await $.turn.start(turnStart() as never)
+
+  const result = await $.classic.PostToolUse(bash() as never)
+
+  expect(contextOf(result)).toBeUndefined()
+})
+
+test('Given a key judged with no token count, when the count is readable again, then there is still no offer', async ($, on) => {
+  const run: Run = { lines: CLOSED_ROUND, usage: 'without tokens' }
+  rig(on, run)
+  await $.classic.PostToolUse(bash() as never)
+  run.usage = undefined
+
+  const result = await $.classic.PostToolUse(bash() as never)
+
+  expect(contextOf(result)).toBeUndefined()
+})
+
+test('Given an offer was made, when the run closes and a run of the same id reaches the same position, then the offer is made again', async ($, on) => {
+  const run: Run = { lines: CLOSED_ROUND }
+  rig(on, run)
+  await $.classic.PostToolUse(bash() as never)
+  run.listing = 'closed'
+  await $.classic.PostToolUse(bash() as never)
+  await $.turn.start(turnStart() as never)
+  run.listing = undefined
+
+  const result = await $.classic.PostToolUse(bash() as never)
+
+  expect(contextOf(result)).toEqual([OFFER])
 })
 
 test('Given an offer was made, when the next round closes green, then the offer names the next cycle', async ($, on) => {

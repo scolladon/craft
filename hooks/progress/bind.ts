@@ -33,6 +33,7 @@ export const UNBOUND: Patch = {
   gate: null,
   view: null,
   attention: '',
+  judged: null,
 }
 
 type Entry = { name: string; size: number; mtimeMs: number; isLink?: boolean }
