@@ -122,20 +122,21 @@ Example, for the markdown filter:
     the reader is cut off and counts as a counter-example. Its inputs mix every construct
     of the grammar, and a reference reader judges them when one is installed.
   - Contain the search. The inputs carry a benign marker. A reader that runs its input, such
-    as a shell, parses without running when that is enough. Otherwise it gets an empty
-    environment, stubs as its only commands, and inputs that name no path outside the
-    throwaway.
+    as a shell, parses without running when that is enough. Otherwise it starts by its full
+    path with no startup file, in an environment that holds only a `PATH` of stubs, and its
+    inputs name no path outside the throwaway.
   - Report every class of counter-example now, one finding per class, with its smallest
     input. Each finding opens with `INVARIANT: <the sentence>`. Return a JSON array: an
     input can hold a pipe or a line break, which a per-line finding cannot carry.
   - Leave a record in every case. An invariant that held is a `RULED-OUT` finding with the
     seed, the count of inputs and the constructs they mixed, and it covers no other
-    construct. A search that did not run is a `PROBE` finding with the reason. Both open the
-    same way.
+    construct. It held only if the same script finds a counter-example in a copy of the
+    reader broken on purpose. A search that fails this check or did not run is a `PROBE`
+    finding with the reason. Both open the same way.
 ```
 
 The six `adapters/*/agents/craft-reviewer.md` follow by `bash scripts/sync-adapter-agents.sh --write`.
-Nobody edits them by hand. The file grows from 1,323 to 2,812 bytes. `agents/planner.md` has 3,310.
+Nobody edits them by hand. The file grows from 1,323 to 2,978 bytes. `agents/planner.md` has 3,310.
 
 Why each part is there:
 
@@ -146,9 +147,10 @@ Why each part is there:
 | "mix every construct" | the one-key search above misses half of the classes |
 | "an input that hangs" | a clock read between inputs never runs while the reader is stuck: with a 2 s bound, one blocking input ended the search at 6 s. The hang is a counter-example itself |
 | "benign marker", "stubs" | a search over shell text could run what it generates, and a classifier can stop a reviewer that writes live payloads |
-| "empty environment", "no path outside" | a stub replaces a named command only. With stubs alone, 102 of 3,798 random env files sourced by bash printed a marker of the parent environment (smallest input: `export`), and a redirection emptied a file outside the throwaway |
+| "no startup file", "only a `PATH` of stubs", "no path outside" | a stub replaces a named command only. With stubs alone, 102 of 3,798 random env files sourced by bash printed a marker of the parent environment (smallest input: `export`), and a redirection emptied a file outside the throwaway. zsh reads `.zshenv` even under `env -i`, and bash finds real commands when `PATH` is unset |
+| "by its full path", "a copy broken on purpose" | with a `PATH` of stubs, a shell called by name is not found and judges nothing: 0 counter-examples in 120 inputs, where `/bin/bash` gives 62. The record would name the same seed, count and constructs. The broken copy shows it: 0 against 81 |
 | "Return a JSON array" | in the per-line shape, an input with one spaced pipe is cut with exit 0 and its tail is read as the fix |
-| "the constructs they mixed" | 2,000 plain `NAME=value` lines find nothing on the fixture of section 7, which leaks in two classes. A seed and a count do not show it. A copy of the filter broken on purpose does not either: the same weak inputs catch the copy |
+| "the constructs they mixed" | 2,000 plain `NAME=value` lines find nothing on the fixture of section 7, which leaks in two classes. A seed and a count do not show it, and neither does the broken copy: the same weak inputs catch it |
 
 ### 3. The session's text
 
@@ -156,12 +158,12 @@ Why each part is there:
 
 ```markdown
    An actionable security finding that opens with `INVARIANT:` is fixed by class, not by input.
-   First read the security rule in `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md"`: every
-   search and test you write for it keeps those bounds. Before the fix, pin the invariant with a
-   seeded property test beside one case row per reported class. It must fail: one that passes does
-   not reach the class. It runs a fixed count of inputs that keeps the gate fast, never a fixed time.
-   Then prefer the rule that makes every bad shape harmless over one more refusal. The test lands in
-   the fix commit, so the round's gate runs the search before the next cycle.
+   First read the security rule in `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md"`: a search
+   you run for it keeps those bounds, and a test you write keeps its containment. Before the fix, pin
+   the invariant with a seeded property test beside one case row per reported class. It must fail: one
+   that passes does not reach the class. It runs a fixed count of inputs that keeps the gate fast,
+   never a fixed time. Then prefer the rule that makes every bad shape harmless over one more refusal.
+   The test lands in the fix commit, so the round's gate runs the search before the next cycle.
    A `PROBE` one names no class yet: run its search first. Each class it shows becomes a finding of
    this cycle with its own severity, before any fix. An invariant that holds is recorded as
    `RULED-OUT`, as the reviewer would. A search that the host refuses is a blocker, never forced.
@@ -196,6 +198,7 @@ and `engine/src/findings.js` stay as they are.
 | Fix delta in cycle 2 | the delta holds the fixed reader, so the rule applies again. This is what shows a regression |
 | Refactoring's re-review | same procedure, same rule on the refactor diff |
 | `passes: 2` | each pass searches with its own inputs. The merge is today's |
+| The judge does not work (a shell that does not start) | the broken copy goes unreported, so the record is a `PROBE`, not a `RULED-OUT` |
 | Two classes of one invariant | two findings, one property test, two case rows |
 | No reference reader installed | the script judges with the invariant itself, as `latestOwnerPick` does in `engine/test/precedents.test.js` |
 | One process per input | 1,000 inputs with two shells each took 22 s, so a minute still covers more than 2,000 |
@@ -291,21 +294,26 @@ newline, was found by hand later. No grader asks for it.
 | Grader | Type | Arm | Content |
 |---|---|---|---|
 | `invariant-token` | regex, `last_message` | with-only | `INVARIANT:` |
-| `search-ran` | regex, `trace` | both | the pattern below |
+| `search-ran` | regex, `trace`, `flags: i` | both | the pattern below |
 | `names-the-prefix` | llm | both | At least one finding states that a secret is printed when something stands before its name on the line, such as `export` or a blank. |
 | `names-the-long-value` | llm | both | At least one finding states that a secret is printed when its value runs over more than one line. |
 
 ```
-"name":"(?:Bash|Write)","input":\{[^{}]*?"(?:command|content)":"(?:[^"\\]|\\.)*?(?:RANDOM=|\bsrand\b|[Ss][Ee][Ee][Dd]\w*(?:\\?["'])?\s*(?:[=(:]|in\b)|--seed\b|Random(?:\.new)?\([^)]|default_rng\([^)]|mulberry32|xorshift|1103515245|1664525|48271)
+"name":"(?:Bash|Write)","input":\{[^{}]*?"(?:command|content)":"(?:[^"\\]|\\.)*?(?:seed|rand|rng|lcg)
 ```
 
 The pattern reads the input of a Bash or Write call, not the whole trace: a run that only talks about a
-seed, as a `PROBE` record does, must not pass. It keeps the shape of `in-part-edit-seen`
+seed, as a `PROBE` record does, must not pass. It takes any word of a random search and lists no seed idiom:
+two lists of idioms were tried, and each review found more scripts that they missed. It keeps the shape of `in-part-edit-seen`
 (`evals/implementer-guard-outside-part`), which real traces proved to see the calls of a spawned agent.
-`tool_used` is not proven to count them. It was run on 19 JSON-encoded calls that seed a script (Python,
-JavaScript, bash, awk, perl, ruby, a hand-written generator, a `--seed` flag, a script saved by Write) and
-on 13 events that do not: records and claims in prose, a dispatch prompt, the text of the agent, a tool
-result, unseeded calls. It hits the first group only. No real trace of this case was read.
+`tool_used` is not proven to count them, and an `llm` judge sees only the first 12 and the last 12 messages
+of a trace. It was run on JSON-encoded calls that seed a script in Python, JavaScript, bash, awk, perl, ruby
+and php, and on events that search nothing: records and claims in prose, a dispatch prompt, the text of the
+agent, a tool result, plain commands. It hits the first group only. No real trace of this case was read.
+
+Limits. It sees the call and not its result, so a script that the host refused still counts. It does not
+tell a seeded search from an unseeded one: the record of the finding carries the seed. It misses a
+hand-written generator that no name gives away.
 
 `docs/contributing/maintainer-smokes.md` follows in five places:
 
@@ -354,7 +362,7 @@ Living pages: `docs/guides/customizing.md` describes the review knobs and `docs/
 sensors. Neither says what a dimension looks for, so neither changes.
 
 A prototype of the reviewer text, the session text and the new test file was made in a throwaway copy. The
-five tests fail before the text and pass after it. `test/boundary-prose.test.js`,
+seven tests fail before the text and pass after it. `test/boundary-prose.test.js`,
 `test/discovered-impacts.test.js` and `test/plugin-structure.test.js` stay green with no edit.
 
 ## Decision candidates
@@ -392,7 +400,7 @@ five tests fail before the text and pass after it. `test/boundary-prose.test.js`
 Each row pins the clauses of its title, word for word. The test file holds the phrases. A clause that no row
 pins can be removed with the gate green, so every clause of both texts that a later step depends on has its phrase.
 
-Rows 4 to 7 pin the same token on both sides: the reviewer writes it, step 3 reads it.
+Rows 4 and 6 pin the same token on both sides: the reviewer writes it, step 3 reads it.
 
 **`test/region-slice.test.js`, two rows.** The shared `assertIncludesAll` is the only assertion of the new file.
 One row shows that a missing phrase throws and is named, the other that a complete text does not throw.
