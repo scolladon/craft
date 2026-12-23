@@ -168,9 +168,10 @@ which drive the opus-pinned roles, and the two implementer cases, `implementer-r
 | `planning-plan-lints` | agent | 0.64 | 0.00 |
 | `implementer-runs-guards` | agent | 0.38 | +0.29 |
 | `implementer-guard-outside-part` | agent | 0.27 | +0.25 |
+| `reviewer-security-invariant` | agent | 0.68 | +0.33 |
 
 The two newest decisions cases, `decisions-adopts-ranked-uncovered` and
-`decisions-asks-real-antagonism`, and `reviewer-security-invariant` have no pilot yet, and the
+`decisions-asks-real-antagonism`, have no pilot yet, and the
 shared fixture of
 `decisions-escalates-fork` and `decisions-adopts-covered-tradeoff` was reworded since their last
 run. No case drives `agents/designer.md`.
@@ -178,6 +179,11 @@ run. No case drives `agents/designer.md`.
 The `implementer-runs-guards`, `decisions-escalates-fork` and `implementer-guard-outside-part` rows
 are from their own pilots (2026-10-09, the second re-piloted after its fixture edit; 2026-10-10 for
 the third, sonnet, before the contract fix), not the suite pilot.
+
+The `reviewer-security-invariant` row is from its own pilot too (2026-12-23, Claude Code 2.1.357,
+session `claude-opus-5-6`, judge `sonnet`): with craft / bare / Δ 1.00 / 0.67 / +0.33, USD 0.68.
+Three runs per arm gave the same scores for USD 2.06. The bare arm names both leaks by hand; the Δ
+comes from `search-ran` alone.
 
 Trigger invocation: USD 0.81, ceiling USD 4 at three runs. Phase and agent invocation:
 USD 2.63, ceiling USD 12.
