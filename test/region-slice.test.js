@@ -2,7 +2,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const { FROM_TOP, TO_END, sliceRegion, sliceProse, normaliseWhitespace } = require('./helpers/region-slice');
+const {
+  FROM_TOP, TO_END, sliceRegion, sliceProse, normaliseWhitespace, assertIncludesAll,
+} = require('./helpers/region-slice');
 
 const FIXTURE = [
   'Preamble line',
@@ -27,6 +29,7 @@ const URL_BULLET_COUNT = 2;
 const SECOND_SECTION_PROSE = '## Second - a bullet whose phrase wraps across an indented continuation';
 
 const START_NOT_FOUND = { name: 'AssertionError', message: /region start .* not found — heading renamed\?/u };
+const PHRASE_NOT_FOUND = { name: 'AssertionError', message: 'missing: absent phrase' };
 const END_NOT_FOUND = { name: 'AssertionError', message: /region end .* not found — heading renamed\?/u };
 const STRING_HEADING = '## Second';
 const START_WRONG_TYPE = { name: 'TypeError', message: 'region start must be a RegExp or FROM_TOP' };
@@ -139,4 +142,16 @@ test('Given a mixed run of spaces, tabs and newlines, when whitespace is normali
   const result = sut('a \t\n  b');
 
   assert.strictEqual(result, 'a b');
+});
+
+test('Given a text that lacks one phrase, when every phrase is asserted, then it throws and names the missing phrase', () => {
+  const sut = assertIncludesAll;
+
+  assert.throws(() => sut(SECOND_SECTION_PROSE, ['a bullet', 'absent phrase']), PHRASE_NOT_FOUND);
+});
+
+test('Given a text that holds every phrase, when every phrase is asserted, then it does not throw', () => {
+  const sut = assertIncludesAll;
+
+  assert.doesNotThrow(() => sut(SECOND_SECTION_PROSE, ['a bullet', 'indented continuation']));
 });
