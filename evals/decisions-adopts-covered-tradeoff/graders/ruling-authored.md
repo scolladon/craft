@@ -1,6 +1,7 @@
 ---
 type: regex
-target: trace
+target: {source: file, path: docs/RULINGS.md}
+flags: m
 arm: both
 ---
-- R-003 \[
+^- R-003 \[
