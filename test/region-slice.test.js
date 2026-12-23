@@ -147,7 +147,7 @@ test('Given a mixed run of spaces, tabs and newlines, when whitespace is normali
 test('Given a text that lacks one phrase, when every phrase is asserted, then it throws and names the missing phrase', () => {
   const sut = assertIncludesAll;
 
-  assert.throws(() => sut(SECOND_SECTION_PROSE, ['a bullet', 'absent phrase']), PHRASE_NOT_FOUND);
+  assert.throws(() => sut(SECOND_SECTION_PROSE, ['a bullet', 'absent phrase', 'indented continuation']), PHRASE_NOT_FOUND);
 });
 
 test('Given a text that holds every phrase, when every phrase is asserted, then it does not throw', () => {
