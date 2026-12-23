@@ -1396,16 +1396,3 @@ test('Given manifest pipeline.boundaries fast and a valid --boundaries flag, whe
   assert.equal(io.stderr.joined(), 'pipeline-resolve: boundaries must be one of continue, compact, split: "fast"\n');
   assert.equal(io.stdout.joined(), '');
 });
-
-test('Given the same manifest with and without relay: slack, when main runs, then both resolutions are identical', () => {
-  const sut = main;
-  const withRelay = makeCaptureIo();
-  const without = makeCaptureIo();
-
-  const withCode = sut([pipelinePath, writeTmp('with-relay.md', '---\nrelay: slack\n---\n# W\n')], withRelay);
-  const withoutCode = sut([pipelinePath, writeTmp('without-relay.md', '---\n---\n# W\n')], without);
-
-  assert.equal(withCode, 0);
-  assert.equal(withoutCode, 0);
-  assert.equal(withRelay.stdout.joined(), without.stdout.joined());
-});

@@ -290,7 +290,7 @@ test(
 );
 
 function lintText(text) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-lint-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'manifest-lint-'));
   try {
     const file = path.join(dir, 'workflow.md');
     fs.writeFileSync(file, text);
@@ -300,19 +300,8 @@ function lintText(text) {
   }
 }
 
-test('Given a manifest with relay: slack, when lint runs, then it exits 0', () => {
+test('Given a manifest with relay: slack, when lint runs, then it exits 2 and says the key is removed', () => {
   const r = lintText('---\nrelay: slack\n---\n# W\n');
-  assert.strictEqual(r.status, 0, r.output);
-});
-
-test('Given a manifest with relay: zulip, when lint runs, then it exits 2 and reports the unknown relay', () => {
-  const r = lintText('---\nrelay: zulip\n---\n');
   assert.strictEqual(r.status, 2);
-  assert.ok(r.output.includes('unknown relay: zulip (expected slack)'), r.output);
-});
-
-test('Given a manifest with a relay mapping, when lint runs, then it exits 2 and reports the string shape', () => {
-  const r = lintText('---\nrelay: { adapter: slack, channel: x }\n---\n');
-  assert.strictEqual(r.status, 2);
-  assert.ok(r.output.includes('relay must be the string slack'), r.output);
+  assert.ok(r.output.includes('relay is removed: craft no longer ships the ask relay, delete the key'), r.output);
 });
