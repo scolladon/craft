@@ -512,3 +512,9 @@ unset. Fixed in PR #100: `turn.complete` forgets the miss.
 
 The pane and `/craft-progress` named in this record were removed later; the status line now
 carries the bar and is the mod's only surface.
+
+A live check of a change under `hooks/` or `agents/` needs a new Claude Code process, or
+`/reload-plugins`, once the change is in the loaded plugin directory. `/clear` is not enough. Run
+2026-12-23: a session started before the size cut was merged reached the start of a review cycle
+with 257618 context tokens after a `/clear`, and the mod offered no cut. The merged
+`engine/src/cut-candidate.js`, run on the same ledger, names that cut.
