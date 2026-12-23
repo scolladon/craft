@@ -782,3 +782,8 @@ boundaries-on-context-size design turns=39 tool_calls=84 tokens=9349805 duration
 boundaries-on-context-size implementation turns=77 tool_calls=187 tokens=4887139 duration_ms=867087 cache_read=4504284 cache_creation=316542 output=66159 avg_ctx=62610 equiv=1177055
 boundaries-on-context-size planning turns=39 tool_calls=78 tokens=8335148 duration_ms=1112096 cache_read=7690955 cache_creation=499426 output=144689 avg_ctx=210012 equiv=2116901
 boundaries-on-context-size review turns=61 tool_calls=123 tokens=5884166 duration_ms=1792490 cache_read=5012318 cache_creation=728129 output=143597 avg_ctx=94108 equiv=2129500
+security-invariant-first-cycle design turns=33 tool_calls=61 tokens=5827792 duration_ms=819712 cache_read=5479821 cache_creation=266404 output=81501 avg_ctx=174130 equiv=1288558
+security-invariant-first-cycle impact-triage turns=10 tool_calls=15 tokens=437981 duration_ms=134036 cache_read=372692 cache_creation=54882 output=10387 avg_ctx=42759 equiv=157827
+security-invariant-first-cycle implementation turns=36 tool_calls=78 tokens=1637756 duration_ms=368356 cache_read=1465676 cache_creation=152296 output=19712 avg_ctx=44946 equiv=435570
+security-invariant-first-cycle planning turns=23 tool_calls=41 tokens=2448183 duration_ms=368127 cache_read=2262901 cache_creation=148567 output=36669 avg_ctx=104848 equiv=595390
+security-invariant-first-cycle review turns=62 tool_calls=123 tokens=3727123 duration_ms=1295663 cache_read=2991666 cache_creation=603543 output=131790 avg_ctx=57989 equiv=1712669
