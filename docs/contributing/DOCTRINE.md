@@ -125,4 +125,4 @@ whose home is the owner's user doctrine.
 - **Trigger:** A new behaviour is ready, but no real run has exercised its path end to end.
 - **Rule:** Ship it opt-in, and flip the default after one real run passes.
 - **Evidence:** R-775
-- **Counter-cases:** none
+- **Counter-cases:** R-823 — no release sits between the merge and the proof run, so only the next run on the default branch meets the new default
