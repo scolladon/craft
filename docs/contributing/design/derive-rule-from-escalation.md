@@ -107,7 +107,7 @@ session." `skills/impact-triage/SKILL.md` uses that form.
 2. **Draft.** Write a Trigger and a Rule, as an entry holds them. The Rule gives the reason, not the
    name of an option. When the owner gave a reason, quote it: `<rule>. The owner: "<words>".`
    - The quote is the reason only. Words that name an option are cut, or the replay proves nothing.
-   - The register and the doctrine may be public. The title, the Trigger and the Rule hold no name of
+   - The register and the doctrine may be public. The title, the Trigger, the Rule and the reason of each counter-case hold no name of
      a person or a client, no link, no absolute path, no path outside the repository and no private
      fact, quoted or not. When the owner's words hold one, state the reason without it and without
      quote marks. The register line holds to the same limit.
@@ -333,6 +333,7 @@ An entry that no longer qualifies is withdrawn. Today, when no evidence is left,
 silences the owner's new pick for ever: the probe shows no `DUE` after a second agreeing line, which
 breaks R6. So the withdrawn entry keeps R-N alone instead, and the lint allows it. Any other line there would
 silence its own pick. A cited line silences its pick until the owner rules for another one on the key.
+An entry that cites every line a note names always clears the note.
 So a vetoed promotion does not come back when its lines are only replaced by lines that agree, and an
 owner who goes from one pick to another and back is heard again. A one-ruling entry
 will be the usual shape after this change, so this path is not rare.

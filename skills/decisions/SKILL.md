@@ -121,9 +121,9 @@ and the doctrine writes live in the session.
    2. **Draft** a Trigger and a Rule, as a doctrine entry holds them. The Rule gives the reason,
       not the name of an option. When the user gave a reason, quote it:
       `<rule>. The owner: "<words>".` Cut the words that name an option, or the replay proves
-      nothing. The title, the Trigger and the Rule hold no name of a person or a client, no link,
-      no absolute path, no path outside the repository and no private fact, quoted or not. When the
-      user's words hold one, state the reason without it and without quote marks.
+      nothing. The title, the Trigger, the Rule and the reason of each counter-case hold no name
+      of a person or a client, no link, no absolute path, no path outside the repository and no
+      private fact, quoted or not. When the user's words hold one, state the reason without it and without quote marks.
    3. **Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.
       The prompt holds these fields and nothing else:
 

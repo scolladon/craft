@@ -189,7 +189,7 @@ const RULE_TEST_RULES = [
   ['the way the answer stands to the recommendation plays no part', 'How the answer stands to the recommendation plays no part.'],
   ['the reason of the user is quoted', 'When the user gave a reason, quote it:'],
   ['the reason names no option', 'Cut the words that name an option, or the replay proves nothing.'],
-  ['a rule holds no private fact, quoted or not', 'The title, the Trigger and the Rule hold no name of a person or a client, no link, no absolute path, no path outside the repository and no private fact, quoted or not.'],
+  ['a rule holds no private fact, quoted or not', 'The title, the Trigger, the Rule and the reason of each counter-case hold no name of a person or a client, no link, no absolute path, no path outside the repository and no private fact, quoted or not.'],
   ['a private fact is left out of the paraphrase too', "When the user's words hold one, state the reason without it and without quote marks."],
   ['the breaker is spawned once for the run', '**Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.'],
   ['the key hides the pick', 'The key is the trade-off key, without its pick.'],
