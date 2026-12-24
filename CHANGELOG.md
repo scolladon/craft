@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-24
+
 ### Added
 - When you answer a question of the decisions phase, craft drafts the general rule behind your answer and a new read-only agent, `rule-breaker`, tries to break it without seeing the answer. A rule that survives becomes a doctrine entry with no dialog, and its ruling is marked `(tested)`. The PR body lists each rejected rule. Set the agent's model with `models.rule-breaker`; it is pinned to `opus`.
 
@@ -157,7 +159,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/scolladon/craft/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/scolladon/craft/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/scolladon/craft/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/scolladon/craft/compare/v2.1.0...v3.0.0
