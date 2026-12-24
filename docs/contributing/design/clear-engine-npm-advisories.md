@@ -44,7 +44,8 @@ Rulings on these files:
 `node_modules/js-yaml` (4.2.0 → 4.3.3), nowhere else, and R1 holds.
 
 `CHANGELOG.md`, `[Unreleased]`, gains a `### Security` line: js-yaml moves to 4.3.3 and clears three
-advisories; a YAML file with more than 10000 merged keys, or with a binary mapping key, is now refused.
+advisories; a YAML file is now refused when its `<<` merges total
+more than 10000 steps (one per merged mapping, plus one per key in it), or when it has a binary mapping key.
 
 Pinned, 4.2.0 against 4.3.3, both loaded side by side in a temp copy:
 
@@ -55,7 +56,8 @@ Pinned, 4.2.0 against 4.3.3, both loaded side by side in a temp copy:
 | merge key, `<<: *a` | merged | identical |
 | merge sequence of 21 sources | throws (limit 20) | merged (limit 100) |
 | merge sequence of 101 sources | throws | throws, other message |
-| 10001 merged keys in one document | merged | throws (`maxTotalMergeKeys`) |
+| one merge of a 9999-key mapping | merged | merged |
+| one merge of a 10000-key mapping | merged | throws (`maxTotalMergeKeys`: 10001 steps) |
 | sequence as key, 21 items | full key | key cut after 20 items, then `...` |
 | `!!binary` as key | `"104,105"` | throws |
 | duplicate key, nested sequence key, empty input, `null` input | baseline | identical |
