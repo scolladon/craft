@@ -192,6 +192,7 @@ const RULE_TEST_RULES = [
   ['the answer stays hidden from the breaker', 'Never put the answer, the recommendation, the brief path, the design path, the run id or a ledger path in the prompt.'],
   ['the options are presented neutrally', 'The options are in alphabetical order, in one style, with no "recommended" mark'],
   ['a rule survives on replay, counter-case and scope', "A rule survives when the replay letter is the letter of the user's answer, no counter-case was found, and the scope is"],
+  ['a neighbouring ruling rejects nothing', 'A ruling under `near` settles another question and rejects nothing.'],
   ['a rejected rule is not drafted again', 'A rejected rule is not drafted again in the run.'],
   ['the rejections are named', 'RULE(<key>): rejected <replay|counter-case|scope|no-verdict> — <why>'],
   ['the outcomes are recorded before any register write', 'in one append, before any register write'],

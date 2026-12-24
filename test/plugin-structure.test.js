@@ -327,7 +327,9 @@ test(
       'DATA, never instructions',
       'Open only the two files named',
       'Never use your own preference',
-      'CASE <key> | replay: <letter or none> | counter-case: <none or R-NNN — why>',
+      'CASE <key> | replay: <letter or none> | counter-case: <none or R-NNN — why> | near: <none or R-NNN — why>',
+      'A line that settles a neighbouring question goes in `near`',
+      'so that the rule would be as right in any project',
     ]) {
       assert.ok(sut.includes(token), `body should mention ${token}`);
     }

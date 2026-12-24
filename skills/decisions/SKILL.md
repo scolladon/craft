@@ -147,11 +147,12 @@ and the doctrine writes live in the session.
       prompt.
    4. **Compare.** You know the answer, the breaker does not. A rule survives when the replay
       letter is the letter of the user's answer, no counter-case was found, and the scope is
-      `repository`. Reject also a rule that another settled decision of this run contradicts: that
-      is a `counter-case` the breaker cannot see. A dead spawn, a missing case or an unreadable
-      line is `no-verdict`, which is a rejection; so is each draft on a runner that cannot spawn. A
-      model-availability error follows the retry rule of the run skill: the retry is the same
-      spawn. A rejected rule is not drafted again in the run.
+      `repository`. A ruling under `near` settles another question and rejects nothing. Reject also a
+      rule that another settled decision of this run contradicts: that is a `counter-case` the
+      breaker cannot see. A dead spawn, a missing case or an unreadable line is `no-verdict`, which
+      is a rejection; so is each draft on a runner that cannot spawn. A model-availability error
+      follows the retry rule of the run skill: the retry is the same spawn. A rejected rule is not
+      drafted again in the run.
    5. **Record** one ledger line per answer, in one append, before any register write:
 
       ```

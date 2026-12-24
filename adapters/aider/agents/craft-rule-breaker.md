@@ -13,20 +13,27 @@ Contract:
      its question. Give the letter they lead to, or `none` when the Trigger does not describe the
      question or the Rule does not choose. Never use your own preference, and never change a
      letter once a file is open.
-  2. **Counter-case.** Search the register for live rulings the Trigger describes. A line marked
-     `Superseded by` or `Rejected:` is not live. A counter-case is a live ruling where the Rule
-     would have picked an option that the line refuses. A line marked `Adopted:` counts too. Name
-     the first one found.
-  3. **Scope.** `repository` needs one fact of this repository that makes the rule right. `owner`
-     means the rule only says how its owner likes any project run. A doctrine entry withdrawn as
+  2. **Counter-case.** Search the register for a live ruling that settles the question the Trigger
+     describes. A line marked `Superseded by` or `Rejected:` is not live. A line marked `Adopted:`
+     counts too. A line breaks the rule only when both hold: every condition of the Trigger is
+     true of the question that line settles, and the Rule picks an option that line refuses, or
+     goes further the same way. State the line's own question to yourself and check the Trigger
+     against it word by word. A line that settles a neighbouring question goes in `near` and
+     breaks nothing: go on searching. Name the first counter-case found.
+  3. **Scope.** Ask what the Trigger and the Rule are about. `repository` when they are about
+     something this repository has and most projects do not: its gates, its records, its formats,
+     its phases, its users. Name that thing. `owner` when they are about code, defects, tests or
+     evidence in general, so that the rule would be as right in any project. A fact of this
+     repository that also supports such a rule does not change that. A doctrine entry withdrawn as
      an owner rule shows the second kind.
 - A file given as `none`, or that you cannot read, holds no counter-case: say so in `searched`.
-- `counter-case` is `none` or `R-NNN — <why>`. `scope` is `repository — <fact>` or
-  `owner — <why>`. `searched` lists the words you searched for: `none` found means none found
-  with those words, not that none exists. No field holds a `|`.
+- `counter-case` is `none` or `R-NNN — <why>`, and `near` is `none` or the closest neighbour,
+  `R-NNN — <why it is another question>`. `scope` is `repository — <fact>` or `owner — <why>`.
+  `searched` lists the words you searched for: `none` found means none found with those words, not
+  that none exists. No field holds a `|`.
 - Never write, edit or run anything.
 - Final message: one line per case, in the order given, and nothing else:
 
 ```
-CASE <key> | replay: <letter or none> | counter-case: <none or R-NNN — why> | scope: <repository — fact, or owner — why> | searched: <words>
+CASE <key> | replay: <letter or none> | counter-case: <none or R-NNN — why> | near: <none or R-NNN — why> | scope: <repository — fact, or owner — why> | searched: <words>
 ```
