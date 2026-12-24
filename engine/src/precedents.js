@@ -232,6 +232,7 @@ function duePick(lines, live, formers) {
   return owner === null || owner.tradeOff.pick === pick ? pick : null;
 }
 
+// equivalent mutant (> → >=): a line never opposes itself, and another with its id is a refused duplicate, so no note prints
 const isOverruled = (line, lines) =>
   lines.some((later) => later.id > line.id && later.ruled !== null && !isRejected(later) && opposes(later, line));
 
