@@ -226,7 +226,7 @@ skim it first, then open the frame section above for the full mapping and its ow
 
 | External term | craft mechanism | Where configured |
 |---|---|---|
-| The loop, written down | the 12-phase pipeline walk | `skills/run` |
+| The loop, written down | the 13-phase pipeline walk | `skills/run` |
 | Roles (Planner / Generator / Evaluator) | per-phase role agents | `agents/` |
 | State on disk | artifact chain + Memory port | [../contributing/specs/memory.md](../contributing/specs/memory.md) |
 | Harness | the harness archetype | [customizing.md](customizing.md) §1 |
