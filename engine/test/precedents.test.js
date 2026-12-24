@@ -508,6 +508,7 @@ describe('unqualifiedEntries, the tested mark', () => {
     ['a marked adopted line that inherits from an owner ruling', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902)], [marked(1, '902')], []],
     ['a mark on an id with no line beside a with ruling', [keyed(901)], [entryOn(['901', '999'], { tested: ['999'] })], [1]],
     ['an unmarked with ruling beside a marked adopted line', [keyed(901), onPrecedent(902)], [entryOn(['901', '902'], { tested: ['902'] })], [1]],
+    ['an unmarked against ruling beside a marked adopted line, in the first marked entry', [against(901), onPrecedent(902)], [entryOn(['901', '902'], { tested: ['902'] })], [1]],
     ['an unmarked against entry after a marked one', [keyed(901), againstOnB(902)], [marked(1, '901'), unmarked(2, '902')], [2]],
     ['an unmarked against entry before a marked one', [keyed(901), againstOnB(902)], [unmarked(1, '902'), marked(2, '901')], []],
     ['an unmarked against entry after a withdrawn marked one', [keyed(901), againstOnB(902)], [marked(1, '901', { withdrawn: true }), unmarked(2, '902')], [2]],
@@ -576,6 +577,7 @@ describe('duePromotions, lines on one key', () => {
     ['a live against ruling, older than an against ruling the owner replaced by a ruling on another key', [against(901), keyed(902, `Ruled: against the recommendation.${supersededBy(903)}`), keyed(903, OWNER, 'b-key -> z-pick')], []],
     ['an against ruling retired by an adopted line of another key, its pick held by no live line', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), keyed(902, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick')], []],
     ['an against ruling inherited by a same-pick line, beside a live line with another pick', [formerAgainst(), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], []],
+    ['an owner line superseded by a same-pick line on a principle, beside a second line on a principle', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrinciple(902), onPrinciple(903)], due('x-pick', 902, 903)],
     ['an owner line reached through its heir and a second owner line', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902), keyed(903)], due('x-pick', 902, 903)],
   ];
   for (const [name, lines, expected] of cases) {
@@ -606,6 +608,15 @@ describe('duePromotions, lines on one key', () => {
       assert.deepEqual(result, expected);
     });
   }
+
+  it('Given an entry withdrawn by a reversal, when the owner returns to its pick with two agreeing lines, then the pick is due again', () => {
+    const rulings = parse(keyed(901, `${OWNER}${supersededBy(903)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903), onPrinciple(904));
+    const sut = duePromotions;
+
+    const result = sut(rulings, [entryOn(['901'], { withdrawn: true })]);
+
+    assert.deepEqual(result, due('x-pick', 903, 904));
+  });
 
   it('Given an against ruling and an agreeing line on each of two keys, when promotions are read, then both keys are due in register order', () => {
     const rulings = parse(

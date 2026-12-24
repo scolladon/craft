@@ -237,11 +237,12 @@ function toDue([key, lines], formers, cited) {
   const pick = duePick(lines, live, formers);
   const holders = live.filter((line) => line.tradeOff.pick === pick);
   if (holders.length === 0) return [];
-  const isHeard = lines.some((line) => line.tradeOff.pick === pick && cited.has(line.id));
+  const isHeard = lines.some((line) => line.tradeOff.pick === pick && cited.has(line.id) && !isSuperseded(line));
   return isHeard ? [] : [{ key, pick, ids: idsOf(holders) }];
 }
 
-// A withdrawn entry still silences its own picks, so a vetoed promotion does not come back.
+// A withdrawn entry still silences its own picks, so a vetoed promotion does not come back. A
+// superseded line silences nothing: the owner who returns to its pick is heard again.
 export function duePromotions(rulings, entries) {
   const cited = new Set(entries.flatMap(({ evidence }) => evidence.map(Number)));
   const formers = formersByHeir(rulings);

@@ -204,7 +204,7 @@ describe('doctrine-lint main', () => {
     const result = run(argv, { doctrine, registerText });
 
     assert.equal(result.code, EXIT_INVALID);
-    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: no ruling the owner made stands behind it\n`);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: needs an owner ruling marked (tested), or two independent rulings, one of them from the owner\n`);
   });
 
   it('Given a withdrawn entry resting on one adopted line, when main runs, then it returns 0', () => {
@@ -333,7 +333,7 @@ describe('doctrine-lint main, notes', () => {
     const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901' }), registerText });
 
     assert.equal(result.code, EXIT_INVALID);
-    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: no ruling the owner made stands behind it\n`);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: needs an owner ruling marked (tested), or two independent rulings, one of them from the owner\n`);
   });
 
   const withdrawnCiting = [
