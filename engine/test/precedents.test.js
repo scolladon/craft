@@ -609,6 +609,24 @@ describe('duePromotions, lines on one key', () => {
     });
   }
 
+  const silenced = [
+    ['superseded by lines with the same pick', [keyed(901, `${OWNER}${supersededBy(903)}`), onPrinciple(902, supersededBy(904)), keyed(903), onPrinciple(904)], ['901', '902'], []],
+    ['of the same pick, one superseded and one live', [keyed(901, `${OWNER}${supersededBy(903)}`), onPrinciple(902), keyed(903)], ['901', '902'], []],
+    ['older than a ruling on another pick, one superseded and one live', [keyed(901, `${OWNER}${supersededBy(904)}`), onPrinciple(902), onYPick(903, `${OWNER}${supersededBy(904)}`), keyed(904)], ['901', '902'], due('x-pick', 902, 904)],
+    ['older than a rejected ruling on another pick', [keyed(901), onYPick(902, `${OWNER} Rejected: no.`), onPrinciple(903)], ['901'], []],
+    ['of another pick, rejected', [onYPick(901, `${OWNER} Rejected: no.`), keyed(902), onPrinciple(903)], ['901'], due('x-pick', 902, 903)],
+  ];
+  for (const [name, lines, evidence, expected] of silenced) {
+    it(`Given a withdrawn entry on lines ${name}, when promotions are read, then ${expected.length} are due`, () => {
+      const rulings = parse(...lines);
+      const sut = duePromotions;
+
+      const result = sut(rulings, [entryOn(evidence, { withdrawn: true })]);
+
+      assert.deepEqual(result, expected);
+    });
+  }
+
   it('Given an entry withdrawn by a reversal, when the owner returns to its pick with two agreeing lines, then the pick is due again', () => {
     const rulings = parse(keyed(901, `${OWNER}${supersededBy(903)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903), onPrinciple(904));
     const sut = duePromotions;
@@ -851,6 +869,34 @@ describe('duePromotions, on random registers', () => {
       .filter(({ ids }) => unqualifiedEntries(rulings, [firstMarked, entryOn(ids.map(String), { id: 2 })]).length > 0));
 
     assert.deepEqual(result, []);
+  });
+});
+
+// Replays the register in order: a cited line silences its pick until the owner rules for another one.
+function silencedPicks(rulings, key, cited) {
+  const silent = new Set();
+  for (const line of rulings.filter((candidate) => candidate.tradeOff?.key === key)) {
+    const { pick } = line.tradeOff;
+    const kept = silent.has(pick);
+    if (line.ruled !== null && line.status?.kind !== 'rejected') silent.clear();
+    if (kept || cited.has(line.id)) silent.add(pick);
+  }
+  return silent;
+}
+
+describe('duePromotions, a withdrawn entry on random registers', () => {
+  it('Given random registers and random evidence, when promotions are read, then a cited pick stays silent until the owner rules for another one', () => {
+    const random = seeded(SEED);
+    const draws = randomRegisters().map((rulings) => ({ rulings, cited: new Set([oneOf(rulings, random).id, oneOf(rulings, random).id]) }));
+    const sut = duePromotions;
+
+    const result = draws.map(({ rulings, cited }) => sut(rulings, [entryOn([...cited].map(String), { withdrawn: true })]));
+
+    const uncited = draws.map(({ rulings }) => sut(rulings, []));
+    const expected = draws.map(({ rulings, cited }, index) =>
+      uncited[index].filter(({ key, pick }) => !silencedPicks(rulings, key, cited).has(pick)));
+    assert.deepEqual(result, expected);
+    assert.notDeepEqual(result, uncited);
   });
 });
 
