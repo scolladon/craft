@@ -11,7 +11,7 @@ evidence:
 source: { run: doctrine-user-level, phase: validation, date: 2026-12-22 }
 status: active
 supersedes: []
-last-verified: 2026-12-23
+last-verified: 2026-12-24
 ---
 # 028 — A sum compared with zero needs a case with equal terms
 

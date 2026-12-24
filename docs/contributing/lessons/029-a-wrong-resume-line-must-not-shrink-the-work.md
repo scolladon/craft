@@ -7,12 +7,12 @@ phases: [design, implementation, review]
 kind: trap
 trigger: a resume or rebuild step takes a commit range or a work list from a line the session wrote by hand
 evidence:
-  - skills/run/SKILL.md:925
+  - skills/run/SKILL.md:927
   - test/boundary-prose.test.js:353-354
 source: { run: boundaries-on-context-size, phase: review, date: 2026-12-23 }
 status: active
 supersedes: []
-last-verified: 2026-12-23
+last-verified: 2026-12-24
 ---
 # 029 — A wrong resume line must not shrink the work
 
@@ -34,4 +34,4 @@ A range or a list that is wrong often comes out empty, and empty reads as done. 
 
 ## Evidence
 
-`skills/run/SKILL.md:925` holds the trust test and its fallback to the full scope. `test/boundary-prose.test.js:353-354` pins both sentences: remove either one and the file fails.
+`skills/run/SKILL.md:927` holds the trust test and its fallback to the full scope. `test/boundary-prose.test.js:353-354` pins both sentences: remove either one and the file fails.
