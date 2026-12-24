@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { TO_END, sliceProse } = require('./helpers/region-slice');
+const { FROM_TOP, TO_END, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const PREAMBLE = /^## Preamble/;
@@ -181,6 +181,40 @@ test('Given the decisions skill step 4, when read, then an affected choice is tr
   assert.equal(result.includes('step 2b'), false);
 });
 
+const RULE_TEST_RULES = [
+  ['nothing is written before every outcome is recorded', 'Until every outcome is recorded, write nothing in the tree.'],
+  ['a one-off answer drafts nothing', 'Otherwise it is a one-off: draft nothing.'],
+  ['the way the answer stands to the recommendation plays no part', 'How the answer stands to the recommendation plays no part.'],
+  ['the reason of the user is quoted', 'When the user gave a reason, quote it:'],
+  ['a quote holds no private fact', 'A quote holds no name, path, link or private fact'],
+  ['the breaker is spawned once for the run', 'with every draft of the run. No draft means no spawn.'],
+  ['the prompt is closed', 'The prompt holds these fields and nothing else:'],
+  ['the answer stays hidden from the breaker', 'Never put the answer, the recommendation, the brief path, the design path, the run id or a ledger path in the prompt.'],
+  ['the options are presented neutrally', 'The options are in alphabetical order, in one style, with no "recommended" mark'],
+  ['a rule survives on replay, counter-case and scope', "A rule survives when the replay letter is the letter of the user's answer, no counter-case was found, and the scope is"],
+  ['a rejected rule is not drafted again', 'A rejected rule is not drafted again in the run.'],
+  ['the rejections are named', 'RULE(<key>): rejected <replay|counter-case|scope|no-verdict> — <why>'],
+  ['the outcomes are recorded before any register write', 'in one append, before any register write'],
+];
+for (const [name, sentence] of RULE_TEST_RULES) {
+  test(`Given the decisions skill step 4, when read, then ${name}`, () => {
+    const sut = skill();
+
+    const result = sliceProse(sut, STEP_4, STEP_5);
+
+    assert.ok(result.includes(sentence));
+  });
+}
+
+test('Given the decisions skill Procedure, when read, then it is session-owned but for the one spawn of step 4', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, PROCEDURE, STEP_1);
+
+  assert.ok(result.includes('Session-owned, never delegated, except the one spawn of step 4'));
+  assert.equal(result.includes('ENTIRELY'), false);
+});
+
 test('Given the decisions skill step 5, when read, then it records the trade-off and handles doctrine notes without a dialog', () => {
   const sut = skill();
 
@@ -229,10 +263,57 @@ test('Given the decisions skill step 5, when read, then the doctrine write lints
   assert.ok(result.includes('a finding that predates this write is fixed in the same commit or escalated'));
   assert.ok(result.includes('cited as doctrine evidence or counter-case'));
   assert.ok(result.includes('| R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |'));
-  assert.ok(result.includes('| same pick, or R-N has no key | R-N becomes R-M | — | kept |'));
-  assert.ok(result.includes('| other pick, ruled against the recommendation | R-N becomes R-M |'));
+  assert.ok(result.includes('| same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |'));
+  assert.ok(result.includes('| other pick, and its rule survived step 4 | kept | kept | `withdrawn — replaced by D-<n>` |'));
   assert.ok(result.includes('| other pick, otherwise | R-N removed | R-M added |'));
 });
+
+const TESTED_RULE_WRITES = [
+  ['each surviving rule gets its entry first', 'First write one entry per rule that survived step 4'],
+  ['an untested ruling is never marked', 'Never put the mark on a ruling whose rule was not tested.'],
+  ['a ruling a live entry already states joins it unmarked', "add the ruling to that entry's Evidence, without the mark"],
+  ['a due key never reuses a rejected text', 'When this run rejected a rule for that key, never reuse its text'],
+  ['a withdrawn entry keeps the superseded ruling as evidence', 'An entry that no longer qualifies is withdrawn, and keeps R-N as its Evidence'],
+];
+for (const [name, sentence] of TESTED_RULE_WRITES) {
+  test(`Given the decisions skill step 5, when read, then ${name}`, () => {
+    const sut = skill();
+
+    const result = sliceProse(sut, STEP_5, STEP_6);
+
+    assert.ok(result.includes(sentence));
+  });
+}
+
+test('Given the decisions skill step 5, when read, then a reversal never cites the new ruling in a withdrawn entry', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_5, STEP_6);
+
+  assert.equal(result.includes('R-M is cited there'), false);
+});
+
+const doctrineIntro = () =>
+  sliceProse(fs.readFileSync(path.join(ROOT, 'docs', 'contributing', 'DOCTRINE.md'), 'utf8'), FROM_TOP, /^## D-1 /);
+const customizingDoctrineRow = () =>
+  sliceProse(
+    fs.readFileSync(path.join(ROOT, 'docs', 'guides', 'customizing.md'), 'utf8'),
+    /^\| \*\*doctrine\*\*/,
+    /^(?!\| \*\*doctrine\*\*)/,
+  );
+const TESTED_RULE_DOCS = [
+  ['doctrine intro', doctrineIntro],
+  ['customizing guide doctrine row', customizingDoctrineRow],
+];
+for (const [name, read] of TESTED_RULE_DOCS) {
+  test(`Given the ${name}, when read, then a new entry waits for a tested rule or an agreement, never at once`, () => {
+    const sut = read();
+
+    const result = { tested: sut.includes('(tested)'), atOnce: sut.includes('at once') };
+
+    assert.deepEqual(result, { tested: true, atOnce: false });
+  });
+}
 
 test('Given the decisions skill, when scanned, then it holds no numbered ADR id and no numbered doctrine citation', () => {
   const sut = skill();

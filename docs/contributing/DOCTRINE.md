@@ -2,9 +2,10 @@
 
 Principles distilled from the owner's rulings. The decisions phase cites an entry as
 `DOCTRINE(D-<n>)` when it adopts a recommendation the entry covers. It writes an entry with no
-dialog: at once when the owner rules against a recommendation, otherwise when independent rulings
-agree and the owner made one of them. To veto an entry, set its Rule to `withdrawn — <reason>`: it
-keeps its id and evidence, and covers nothing. An entry is also withdrawn when it is an owner rule
+dialog. A rule drafted from one answer of the owner needs to survive a blind test, and its ruling is
+then marked `(tested)` in the Evidence. Otherwise an entry waits until independent rulings agree and
+the owner made one of them. To veto an entry, set its Rule to `withdrawn — <reason>`: it keeps its
+id and evidence, and covers nothing. An entry is also withdrawn when it is an owner rule
 whose home is the owner's user doctrine.
 
 ## D-1 — An input the parser does not model fails closed
