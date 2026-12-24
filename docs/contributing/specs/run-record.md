@@ -129,10 +129,12 @@ The tokens below are greppable only: no regex row, and `run-state` does not cons
   emits no token at all.
 - `RULE(<key>): none — <why>`, `RULE(<key>): survived — Trigger: <trigger> Rule: <rule>` or
   `RULE(<key>): rejected <replay|counter-case|scope|no-verdict> — <why>` — emitted by the
-  `decisions` phase step 4, one line per answered question, before its first register line.
+  `decisions` phase step 4, one line per key of the answered questions, before its first register line.
   `<key>` is the trade-off key of the ruling. A resumed run takes the outcome and the text of a
   survivor from it; the `documentation` phase copies each rejection into the PR body, so the line
-  carries no absolute path, no secret and no env assignment.
+  carries no name of a person or a client, no link, no path outside the repository, no private fact,
+  no secret and no env assignment. After a failed replay, `<why>` names the pick, never the words of
+  the user.
 - `MEMORY-RETRACT(<concern>): <merge-key>` — emitted by the phase that owns a concern's
   write surface, on a mechanical re-check that disproves a stored entry (never a
   judgment call). Derived at `skills/run/SKILL.md` `## Done` into

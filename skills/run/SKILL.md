@@ -257,7 +257,7 @@ these are emitted elsewhere — full definitions in
 | `INTENTION-DRIFT(<page>): <changed-path>`, `INTENTION-WAIVE(<page>): <reason>` | the `validation` phase's `assert-fresh` walk (`docs/contributing/specs/intention.md`) |
 | `STUB-FOUND(<file>): <marker>@L<n>`, `STUB-WAIVE(<file>): <reason>`, `SLOP-FOUND(<file>): <entry>`, `SLOP-WAIVE(<file>): <reason>` | the `ci.sh` hygiene cadence |
 | `DECISION-REVERSAL(R-NNN): <what changed> -> R-MMM` | the `decisions` phase, one line per reversal |
-| `RULE(<key>): none — <why>`, `RULE(<key>): survived — <rule text>`, `RULE(<key>): rejected <check> — <why>` | the `decisions` phase step 4, one line per answered question, before the first register line |
+| `RULE(<key>): none — <why>`, `RULE(<key>): survived — Trigger: <trigger> Rule: <rule>`, `RULE(<key>): rejected <check> — <why>` | the `decisions` phase step 4, one line per key of the answered questions, before the first register line |
 | `MEMORY-RETRACT(<concern>): <merge-key>` | the phase that owns a concern's write surface, on a mechanical re-check that disproves a stored entry |
 | `FOLDED(<file>): <finding> -> <sha>` | the phase that folds, under the invariant **Impacts: fold or defer at discovery**, one line per locus file |
 | `DEFERRED(<file>): I<n> <title>` | `run-ledger.sh defer`, phase column = the capturing phase, one line per entry |

@@ -121,8 +121,9 @@ and the doctrine writes live in the session.
    2. **Draft** a Trigger and a Rule, as a doctrine entry holds them. The Rule gives the reason,
       not the name of an option. When the user gave a reason, quote it:
       `<rule>. The owner: "<words>".` Cut the words that name an option, or the replay proves
-      nothing. A quote holds no name, path, link or private fact; when it would, state the reason
-      in your own words, without quote marks.
+      nothing. The Trigger and the Rule hold no name of a person or a client, no link, no path
+      outside the repository and no private fact, quoted or not. When the user's words hold one,
+      state the reason without it and without quote marks.
    3. **Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.
       The prompt holds these fields and nothing else:
 
@@ -140,20 +141,23 @@ and the doctrine writes live in the session.
       Rule: <rule>
       ```
 
-      The key is the trade-off key, without its pick. The options are in alphabetical order, in
+      The key is the trade-off key, without its pick. Answers that share a key and a pick make one
+      case and one ledger line. When their picks differ, spawn no case for that key: its outcome is
+      `rejected counter-case`. The options are in alphabetical order, in
       one style, with no "recommended" mark; an answer typed in the user's own words is one of
       them. The question does not say which test fired or what was proposed. Never put the answer,
       the recommendation, the brief path, the design path, the run id or a ledger path in the
       prompt.
    4. **Compare.** You know the answer, the breaker does not. A rule survives when the replay
-      letter is the letter of the user's answer, no counter-case was found, and the scope is
-      `repository`. A ruling under `near` settles another question and rejects nothing. Reject also a
+      letter is the letter of the user's answer, no counter-case stands, and the scope is
+      `repository`. A counter-case that this run reverses does not stand: the answer overturned it.
+      A ruling under `near` settles another question and rejects nothing. Reject also a
       rule that another settled decision of this run contradicts: that is a `counter-case` the
       breaker cannot see. A dead spawn, a missing case or an unreadable line is `no-verdict`, which
       is a rejection; so is each draft on a runner that cannot spawn. A model-availability error
       follows the retry rule of the run skill: the retry is the same spawn. A rejected rule is not
       drafted again in the run.
-   5. **Record** one ledger line per answer, in one append, before any register write:
+   5. **Record** one ledger line per key, in one append, before any register write:
 
       ```
       RULE(<key>): none — <why>
@@ -162,7 +166,8 @@ and the doctrine writes live in the session.
       ```
 
       When several checks fail, name the first in that order. The PR body shows a rejection, so
-      the line holds no absolute path and no secret. With no open run, list the outcomes in the
+      the line follows the limit of the draft and holds no secret. For a failed replay, `<why>`
+      names the pick, never the words of the user. With no open run, list the outcomes in the
       final output.
 5. Author each settled decision — ratified (escalated-and-decided) *and* adopted
    (taken-as-recommended) — as ONE register line, segments in this order:
@@ -188,7 +193,8 @@ and the doctrine writes live in the session.
    First write one entry per rule that survived step 4 (`<n>` = highest id + 1): the Trigger and the
    Rule as tested, and as Evidence the new ruling marked tested, `R-NNN (tested)`, plus the live
    lines with the same key and pick. Two survivors that state one rule share one entry. Never put
-   the mark on a ruling whose rule was not tested. When step 4 found a live entry that already
+   the mark on a ruling whose rule was not tested, except on the heir that takes over a marked
+   ruling with the same pick. When step 4 found a live entry that already
    states the rule, add the ruling to that entry's Evidence, without the mark.
 
    Then run
@@ -225,11 +231,12 @@ and the doctrine writes live in the session.
    | R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |
    |---|---|---|---|
    | same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |
-   | other pick, and its rule survived step 4 | kept | kept | `withdrawn — replaced by D-<n>` |
+   | other pick, its rule survived step 4, and the rest no longer qualifies | kept | kept | `withdrawn — replaced by D-<n>` |
    | other pick, otherwise | R-N removed | R-M added | kept while the rest still qualifies |
 
-   The survivor of the second row is a new entry, D-<n>, written as above. Never put its mark on the
-   old entry: the unmarked entries below it would then fail the lint. An entry that no longer
+   A rule that survived is always a new entry, D-<n>, written as above. Never put its mark on the
+   old entry: the unmarked entries below it would then fail the lint. When the old entry stays,
+   narrow its Rule to what its remaining lines settle. An entry that no longer
    qualifies is withdrawn, and keeps R-N as its Evidence: a withdrawn entry may cite a superseded
    line. Citing R-M there would silence the new pick for good.
    Then emit one `DECISION-REVERSAL(R-N): <scope> -> R-M` line per reversal this run, `<scope>`

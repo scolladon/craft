@@ -107,14 +107,18 @@ session." `skills/impact-triage/SKILL.md` uses that form.
 2. **Draft.** Write a Trigger and a Rule, as an entry holds them. The Rule gives the reason, not the
    name of an option. When the owner gave a reason, quote it: `<rule>. The owner: "<words>".`
    - The quote is the reason only. Words that name an option are cut, or the replay proves nothing.
-   - The register and the doctrine may be public. A quote holds no name, path, link or private fact.
-     When it would, state the reason in the session's own words, without quote marks.
+   - The register and the doctrine may be public. The Trigger and the Rule hold no name of a person or
+     a client, no link, no path outside the repository and no private fact, quoted or not. When the
+     owner's words hold one, state the reason without it and without quote marks.
 3. **Spawn** `craft:rule-breaker` once, with every draft. See "The prompt".
 4. **Compare.** The session, not the breaker, knows the answer. A rule survives when the replay
-   letter is the letter of the owner's answer, no counter-case was found, and the scope is the
-   repository. The session also rejects a rule that another settled decision of this run
+   letter is the letter of the owner's answer, no counter-case stands, and the scope is the
+   repository. A counter-case that this run reverses does not stand: at spawn time the old line is
+   still live, and the closed prompt cannot say that the answer overturns it. That is why the role
+   names every counter-case, not the first. The session also rejects a rule that another settled decision of this run
    contradicts: the breaker cannot see those.
-5. **Record** one ledger line per answer, before any register write.
+5. **Record** one ledger line per key, before any register write. Answers that share a key and a
+   pick are one case. When their picks differ, the outcome is `rejected counter-case`, with no case.
 
 A rejected rule is not drafted again in the run. One spawn is the budget, and a draft rewritten until
 it passes is fitted to the test. A dead spawn, a missing case or an unreadable line is `no-verdict`,
@@ -145,8 +149,8 @@ Rule: Fix it in the change instead of filing it.
 ```
 
 - The label is the trade-off key. The pick is not in it.
-- Options are in alphabetical order, in one style, with no "recommended" mark. An answer the owner
-  worded himself is one of them.
+- Options are in alphabetical order, in one style, with no "recommended" mark. An answer in the
+  owner's own words is one of them.
 - The question is neutral. It does not say which test fired, or what was proposed.
 - The prompt never holds the answer, the recommendation, the brief path, the design path, the run id
   or a ledger path.
@@ -181,8 +185,8 @@ Frontmatter: `model: opus`, `tools: ["Read", "Grep"]`. Its contract:
   lead to, or `none` when the Trigger does not describe the question or the Rule does not choose.
   Never use your own preference.
 - Then search the register for a live ruling that settles the question the Trigger describes. A line
-  marked `Superseded by` or `Rejected:` is not live. Rulings marked `Adopted:` count too. A line
-  breaks the rule when every condition of the Trigger is true of its question, and the Rule picks an
+  marked `Superseded by` or `Rejected:` is not live. Rulings marked `Adopted:` count too. Every
+  counter-case is named. A line breaks the rule when every condition of the Trigger is true of its question, and the Rule picks an
   option it refuses or goes further the same way. A line on a neighbouring question goes in `near` and
   breaks nothing (R-863).
 - Then judge the scope. `repository` when the Trigger and the Rule are about something this repository
@@ -312,10 +316,11 @@ known. Row 1 stays, and a mark moves with its id. Rows 2 and 3 become:
 
 | R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |
 |---|---|---|---|
-| other pick, and its rule survived | kept | kept | `withdrawn — replaced by D-<n>` |
+| other pick, its rule survived, and the rest no longer qualifies | kept | kept | `withdrawn — replaced by D-<n>` |
 | other pick, otherwise | R-N removed | R-M added | kept while the rest still qualifies |
 
-In the first case the survivor is a new entry, D-<n>, written in step 5 like any other. The entry is
+A rule that survived is always a new entry, D-<n>, written in step 5 like any other. An old entry that
+still qualifies on its other lines stays, with its Rule narrowed to what they settle. The entry is
 not rewritten in place: an old entry would then hold the first mark of the file, and every unmarked
 `against` entry below it would become a finding. A probe on D-1 and D-2, one `against` ruling each,
 shows it. It also keeps the meaning of the older rulings that cite the withdrawn entry. The old lines
@@ -323,7 +328,8 @@ that still oppose the new entry come back as `COUNTER` notes.
 
 An entry that no longer qualifies is withdrawn. Today, when no evidence is left, it cites R-M. That
 silences the owner's new pick for ever: the probe shows no `DUE` after a second agreeing line, which
-breaks R6. So the withdrawn entry keeps R-N instead, and the lint allows it. A one-ruling entry
+breaks R6. So the withdrawn entry keeps R-N instead, and the lint allows it. A superseded line silences
+nothing, so an owner who goes from one pick to another and back is heard again. A one-ruling entry
 will be the usual shape after this change, so this path is not rare.
 
 ### Files that change
@@ -383,7 +389,8 @@ Free tests, written first:
 One eval case, `evals/decisions-tests-drafted-rule/`, is written and not run. It copies the shape of
 `evals/decisions-asks-real-antagonism/`. Its prompt gives the owner's answer and reason beside the
 question. Its graders read the files after the run: the ruling line is there, and an entry exists only
-with the mark. One `tool_used` grader looks for the spawn. `docs/contributing/maintainer-smokes.md`
+with the mark. No grader ties that entry to the verdict: a run that gets a rejection and writes a
+marked entry all the same passes. One `tool_used` grader looks for the spawn. `docs/contributing/maintainer-smokes.md`
 lists the case with no score.
 
 The property search in `precedents.test.js` gains random marks. Its invariant for `DUE` becomes: the
@@ -467,6 +474,10 @@ Limits:
 - Seven cases show that the checks can fire. They do not give a reliable rate.
 - One verdict moved between spawns 2 and 3 with the same role text: `unproven-default` survived, then
   R-832 rejected it. A verdict of the breaker is a judgment, not a measure.
+- The register copy left out, or showed as superseded, every line an answer overturned. So no case
+  shows how the check treats a live ruling that the answer reverses.
+- After spawn 4 the role was changed once more: it names every counter-case, not the first. The set was
+  not run again.
 - The role text was changed on the same cases that then judge it. Only later runs can show that the
   last wording holds on new ones.
 - The contract block holds the escalation test, which is the answer to `uncovered-choice`. The replay

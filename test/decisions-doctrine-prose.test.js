@@ -183,18 +183,30 @@ test('Given the decisions skill step 4, when read, then an affected choice is tr
 
 const RULE_TEST_RULES = [
   ['nothing is written before every outcome is recorded', 'Until every outcome is recorded, write nothing in the tree.'],
+  ['an answer is general when the rule would decide another choice', 'An answer is general when you can name another choice in this repository that the rule would decide.'],
   ['a one-off answer drafts nothing', 'Otherwise it is a one-off: draft nothing.'],
+  ['a rule already stated drafts nothing', 'Draft nothing either when a live doctrine entry or an `OWNER` line already states the rule'],
   ['the way the answer stands to the recommendation plays no part', 'How the answer stands to the recommendation plays no part.'],
   ['the reason of the user is quoted', 'When the user gave a reason, quote it:'],
-  ['a quote holds no private fact', 'A quote holds no name, path, link or private fact'],
-  ['the breaker is spawned once for the run', 'with every draft of the run. No draft means no spawn.'],
+  ['the reason names no option', 'Cut the words that name an option, or the replay proves nothing.'],
+  ['a rule holds no private fact, quoted or not', 'The Trigger and the Rule hold no name of a person or a client, no link, no path outside the repository and no private fact, quoted or not.'],
+  ['the breaker is spawned once for the run', '**Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.'],
+  ['the key hides the pick', 'The key is the trade-off key, without its pick.'],
+  ['the question hides what was proposed', 'The question does not say which test fired or what was proposed.'],
+  ['answers that share a key and a pick are one case', 'Answers that share a key and a pick make one case and one ledger line.'],
+  ['answers that pick apart on one key are rejected', 'When their picks differ, spawn no case for that key: its outcome is `rejected counter-case`.'],
   ['the prompt is closed', 'The prompt holds these fields and nothing else:'],
   ['the answer stays hidden from the breaker', 'Never put the answer, the recommendation, the brief path, the design path, the run id or a ledger path in the prompt.'],
   ['the options are presented neutrally', 'The options are in alphabetical order, in one style, with no "recommended" mark'],
-  ['a rule survives on replay, counter-case and scope', "A rule survives when the replay letter is the letter of the user's answer, no counter-case was found, and the scope is"],
+  ['a rule survives on replay, counter-case and scope', "A rule survives when the replay letter is the letter of the user's answer, no counter-case stands, and the scope is `repository`."],
+  ['a ruling this run reverses rejects nothing', 'A counter-case that this run reverses does not stand: the answer overturned it.'],
+  ['a rule another decision of the run contradicts is rejected', 'Reject also a rule that another settled decision of this run contradicts'],
+  ['no verdict is a rejection', 'A dead spawn, a missing case or an unreadable line is `no-verdict`, which is a rejection; so is each draft on a runner that cannot spawn.'],
   ['a neighbouring ruling rejects nothing', 'A ruling under `near` settles another question and rejects nothing.'],
   ['a rejected rule is not drafted again', 'A rejected rule is not drafted again in the run.'],
   ['the rejections are named', 'RULE(<key>): rejected <replay|counter-case|scope|no-verdict> — <why>'],
+  ['the ledger line holds no private fact', 'The PR body shows a rejection, so the line follows the limit of the draft and holds no secret.'],
+  ['a failed replay is told by its pick', 'For a failed replay, `<why>` names the pick, never the words of the user.'],
   ['the outcomes are recorded before any register write', 'in one append, before any register write'],
 ];
 for (const [name, sentence] of RULE_TEST_RULES) {
@@ -265,13 +277,16 @@ test('Given the decisions skill step 5, when read, then the doctrine write lints
   assert.ok(result.includes('cited as doctrine evidence or counter-case'));
   assert.ok(result.includes('| R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |'));
   assert.ok(result.includes('| same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |'));
-  assert.ok(result.includes('| other pick, and its rule survived step 4 | kept | kept | `withdrawn — replaced by D-<n>` |'));
+  assert.ok(result.includes('| other pick, its rule survived step 4, and the rest no longer qualifies | kept | kept | `withdrawn — replaced by D-<n>` |'));
   assert.ok(result.includes('| other pick, otherwise | R-N removed | R-M added |'));
 });
 
 const TESTED_RULE_WRITES = [
   ['each surviving rule gets its entry first', 'First write one entry per rule that survived step 4'],
-  ['an untested ruling is never marked', 'Never put the mark on a ruling whose rule was not tested.'],
+  ['the ruling of a survivor carries the mark', 'as Evidence the new ruling marked tested, `R-NNN (tested)`'],
+  ['an untested ruling is never marked, but for the heir of a marked one', 'Never put the mark on a ruling whose rule was not tested, except on the heir that takes over a marked ruling with the same pick.'],
+  ['a survivor never marks the old entry', 'Never put its mark on the old entry'],
+  ['a kept entry no longer covers the reversed question', 'When the old entry stays, narrow its Rule to what its remaining lines settle.'],
   ['a ruling a live entry already states joins it unmarked', "add the ruling to that entry's Evidence, without the mark"],
   ['a due key never reuses a rejected text', 'When this run rejected a rule for that key, never reuse its text'],
   ['a withdrawn entry keeps the superseded ruling as evidence', 'An entry that no longer qualifies is withdrawn, and keeps R-N as its Evidence'],

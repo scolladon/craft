@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { TO_END, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -15,7 +16,14 @@ const DOCUMENTATION_SKILL_PATH = path.join('skills', 'documentation', 'SKILL.md'
 
 const NEW_TOKENS = ['DECISION-REVERSAL(', 'MEMORY-RETRACT('];
 const RULE_TOKEN = 'RULE(<key>):';
-const RULE_RESUME_PHRASE = 'is not tested again';
+const RULE_RESUME_PHRASE = "A key with a `RULE(<key>):` line is not tested again: take its outcome, and the text of a survivor, from that line.";
+const RULE_SURVIVOR_FORM = 'RULE(<key>): survived — Trigger: <trigger> Rule: <rule>';
+const RULE_FORM_HOMES = [
+  ['the token table of the run skill', RUN_SKILL_PATH, /^### Run-record tokens/, /^## Phase walk/],
+  ['the decisions skill', DECISIONS_SKILL_PATH, /^## Procedure/, TO_END],
+  ['the token vocabulary of the run-record spec', RUN_RECORD_SPEC_PATH, /^## Token vocabulary/, /^## Compaction survival/],
+];
+const readRegion = (file, start, end) => sliceProse(fs.readFileSync(path.join(ROOT, file), 'utf8'), start, end);
 
 function grepCount(pattern, file) {
   try {
@@ -57,22 +65,18 @@ test('Given skills/review/SKILL.md, when scanned, then it pins MEMORY-RETRACT(',
   assert.ok(count > 0, 'Expected literal MEMORY-RETRACT( in skills/review/SKILL.md');
 });
 
-test('Given skills/decisions/SKILL.md, when scanned, then it pins RULE(<key>):', () => {
-  const result = grepCount(RULE_TOKEN, DECISIONS_SKILL_PATH);
+for (const [name, file, start, end] of RULE_FORM_HOMES) {
+  test(`Given ${name}, when read, then a survivor line holds its Trigger and its Rule`, () => {
+    const sut = readRegion(file, start, end);
 
-  assert.ok(result > 0, 'Expected literal RULE(<key>): in skills/decisions/SKILL.md');
-});
+    assert.ok(sut.includes(RULE_SURVIVOR_FORM));
+  });
+}
 
-test('Given skills/run/SKILL.md, when scanned, then it pins RULE(<key>):', () => {
-  const result = grepCount(RULE_TOKEN, RUN_SKILL_PATH);
+test('Given the phase walk of the run skill, when read, then the decisions phase spawns the rule-breaker at most once', () => {
+  const sut = readRegion(RUN_SKILL_PATH, /^## Phase walk/, /^## Cross-phase invariants/);
 
-  assert.ok(result > 0, 'Expected literal RULE(<key>): in skills/run/SKILL.md');
-});
-
-test('Given the run-record spec, when scanned, then it pins RULE(<key>):', () => {
-  const result = grepCount(RULE_TOKEN, RUN_RECORD_SPEC_PATH);
-
-  assert.ok(result > 0, 'Expected literal RULE(<key>): in the run-record spec');
+  assert.ok(sut.includes('which spawns `craft:rule-breaker` at most once'));
 });
 
 test('Given skills/documentation/SKILL.md, when scanned, then it pins RULE(<key>):', () => {
@@ -82,9 +86,9 @@ test('Given skills/documentation/SKILL.md, when scanned, then it pins RULE(<key>
 });
 
 test('Given skills/run/SKILL.md, when its decisions resume row is read, then a key with a recorded outcome is not tested again', () => {
-  const result = grepCount(RULE_RESUME_PHRASE, RUN_SKILL_PATH);
+  const sut = readRegion(RUN_SKILL_PATH, /^## Rebuild after compaction/, /^## Done/);
 
-  assert.ok(result > 0, 'Expected the resume rule in skills/run/SKILL.md');
+  assert.ok(sut.includes(RULE_RESUME_PHRASE));
 });
 
 test('Given skills/run/SKILL.md, when its Done section is read, then it carries the MEMORY-RETRACT derivation rule', () => {

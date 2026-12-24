@@ -26,7 +26,7 @@ Contract:
      true of the question that line settles, and the Rule picks an option that line refuses, or
      goes further the same way. State the line's own question to yourself and check the Trigger
      against it word by word. A line that settles a neighbouring question goes in `near` and
-     breaks nothing: go on searching. Name the first counter-case found.
+     breaks nothing. Name every counter-case found.
   3. **Scope.** Ask what the Trigger and the Rule are about. `repository` when they are about
      something this repository has and most projects do not: its gates, its records, its formats,
      its phases, its users. Name that thing. `owner` when they are about code, defects, tests or
@@ -34,7 +34,7 @@ Contract:
      repository that also supports such a rule does not change that. A doctrine entry withdrawn as
      an owner rule shows the second kind.
 - A file given as `none`, or that you cannot read, holds no counter-case: say so in `searched`.
-- `counter-case` is `none` or `R-NNN — <why>`, and `near` is `none` or the closest neighbour,
+- `counter-case` is `none` or `R-NNN — <why>`, several joined by `; `, and `near` is `none` or the closest neighbour,
   `R-NNN — <why it is another question>`. `scope` is `repository — <fact>` or `owner — <why>`.
   `searched` lists the words you searched for: `none` found means none found with those words, not
   that none exists. No field holds a `|`.
