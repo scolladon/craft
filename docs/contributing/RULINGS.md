@@ -852,3 +852,4 @@ Why a ruling was made is not stored: infer it from `DOCTRINE.md` and the code.
 - R-846 [engine/package.json, engine/package-lock.json] The js-yaml advisories are cleared by the patched 4.x release. Refused: js-yaml 5.6.1. Trade-off: advisory-fix-size -> patched-same-major. Adopted: PRINCIPLE(YAGNI and KISS).
 - R-847 [engine/package.json] The declared js-yaml range starts at the first patched version. Refused: `^4.3.3` · Lockfile only. Trade-off: vulnerable-range -> raise-the-floor. Adopted: DOCTRINE(D-2).
 - R-848 [engine/package.json, engine/package-lock.json] Stryker stays at 10.0.0 while 10.2.0 clears no advisory that a lockfile refresh does not. Refused: Move to 10.2.0. Trade-off: upgrade-without-gain -> stay. Adopted: PRINCIPLE(YAGNI and KISS).
+- R-849 [engine/package-lock.json] An advisory refresh of the lockfile names its packages in `npm update`. Refused: `npm audit fix`. Trade-off: lockfile-refresh -> named-packages. Adopted: R-572.
