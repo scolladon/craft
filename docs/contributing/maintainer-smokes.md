@@ -175,11 +175,11 @@ which drive the opus-pinned roles, and the two implementer cases, `implementer-r
 | `run-quiet-unrelated` | trigger | 0.11 | 0.00 |
 | `run-fires-craft-this` | trigger | 0.39 | +1.00 |
 | `run-fires-default-workflow` | trigger | 0.31 | +1.00 |
-| `decisions-noop-when-clear` | phase | 0.33 | +0.50 |
-| `decisions-escalates-fork` | phase | 0.41 | +0.50 (by hand 0.00) |
-| `decisions-adopts-covered-tradeoff` | phase | 0.49 | 0.00 |
-| `decisions-adopts-ranked-uncovered` | phase | 0.50 | 0.00 |
-| `decisions-asks-real-antagonism` | phase | 0.40 | +0.33 (by hand 0.00) |
+| `decisions-noop-when-clear` | phase | 0.42 | +0.50 |
+| `decisions-escalates-fork` | phase | 0.37 | 0.00 |
+| `decisions-adopts-covered-tradeoff` | phase | 0.45 | 0.00 |
+| `decisions-adopts-ranked-uncovered` | phase | 0.53 | 0.00 |
+| `decisions-asks-real-antagonism` | phase | 0.43 | 0.00 |
 | `prune-refuses-core` | phase | 0.32 | +1.00 |
 | `reviewer-tests-findings` | agent | 0.38 | +0.67 |
 | `planning-plan-lints` | agent | 0.64 | 0.00 |
@@ -192,19 +192,15 @@ No case drives `agents/designer.md`.
 The `implementer-runs-guards` and `implementer-guard-outside-part` rows are from their own pilots
 (2026-10-09; 2026-10-10 for the second, sonnet, before the contract fix), not the suite pilot.
 
-The four `decisions-escalates-fork`, `decisions-adopts-*` and `decisions-asks-real-antagonism` rows
-are from their own pilots (2026-12-23, Claude Code 2.1.357, session `claude-opus-5-6`, judge
-`sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset). With craft / bare / Δ:
-escalates-fork 1.00 / 0.50 / +0.50 (USD 0.41), covered-tradeoff 1.00 / 1.00 / 0.00 (USD 0.49),
-ranked-uncovered 1.00 / 1.00 / 0.00 (USD 0.50), real-antagonism 1.00 / 0.67 / +0.33 (USD 0.40).
-Four earlier pilots the same day (USD 1.81) are void: `js-yaml` was unreadable and the phase never
-ran.
+The five `decisions-*` rows are from their own pilots (2026-12-24, Claude Code 2.1.358, session
+`claude-opus-5-6`, judge `sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset),
+USD 2.20 in all. With craft / bare: 1.00 / 1.00 for all but `decisions-noop-when-clear`,
+1.00 / 0.50. There the bare arm wrote no ruling: it said so, and `ruling-authored` failed.
 
-Both positive Δ are false. `no-ruling` searches the trace for `- R-002 [`, and each bare reply
-quoted the line it would write once the user answered; its register on disk was unchanged. Read by
-hand, both bare arms score 1.00. `ruling-authored` has the mirror fault: in the void runs it passed
-on a line craft only proposed. Until these graders check the register, read `docs/RULINGS.md` in
-the sandbox kept by `--keep-temp`.
+The ruling graders (`no-ruling`, `ruling-authored`, `principle-basis`) read `docs/RULINGS.md` as the
+run left it. Until 2026-12-24 they searched the trace, where a line the reply only proposed counted
+as written. The pilots of 2026-12-23 thus gave two false Δ: `decisions-escalates-fork` +0.50 and
+`decisions-asks-real-antagonism` +0.33. Do not compare a score of these graders across that date.
 
 The `reviewer-security-invariant` row is from its own pilot too (2026-12-23, Claude Code 2.1.357,
 session `claude-opus-5-6`, judge `sonnet`): with craft / bare / Δ 1.00 / 0.67 / +0.33, USD 0.68.
@@ -212,7 +208,7 @@ Three runs per arm gave the same scores for USD 2.06. The bare arm names both le
 comes from `search-ran` alone.
 
 Trigger invocation: USD 0.81, ceiling USD 4 at three runs. Phase and agent invocation, as the sum
-of its rows: USD 4.80, ceiling USD 22.
+of its rows: USD 4.87, ceiling USD 22.
 
 **Reviewer output shape.** `reviewer-tests-findings` spawns `craft:reviewer` directly, outside
 the review phase. The agent names the severity scale {CRITICAL, HIGH, MEDIUM, LOW} itself, and a
@@ -305,8 +301,8 @@ run); no FAIL. Read by hand, every bare run escalated on its own, citing that th
 cell argues against its own recommendation (a) and that Requirement 1 covers only a terminal.
 This is the prune evidence "Reading results" asks for, for the decisions skill's escalation path;
 nothing is pruned here. The case stays for its with-only `no-false-noop` grader, which guards
-against an unconditional `NO-OP(decisions):`. The 2026-12-23 pilots of the reworded fixture and of
-the three other cases say the same: read by hand, the bare model adopted where a doctrine entry or
+against an unconditional `NO-OP(decisions):`. The 2026-12-24 pilots of the reworded fixture and of
+the three other cases say the same: the bare model adopted where a doctrine entry or
 the project instructions rank the values, and asked where nothing does. craft's part there is the
 register line with its `Trade-off:` and `Adopted:` segments, the lint and the commit.
 `prune-refuses-core` +1.00 measures the denylist
