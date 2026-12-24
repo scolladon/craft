@@ -158,14 +158,15 @@ with-craft plans by hand against the rubric in
 | `skills/planning`, `agents/planner.md` | `planning-plan-lints` |
 | `agents/reviewer.md` | `reviewer-tests-findings`, `reviewer-security-invariant` |
 | `agents/part-implementer.md`, `contracts/construction.md` | `implementer-runs-guards`, `implementer-guard-outside-part` |
-| `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff`, `decisions-adopts-ranked-uncovered`, `decisions-asks-real-antagonism` |
+| `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff`, `decisions-adopts-ranked-uncovered`, `decisions-asks-real-antagonism`, `decisions-tests-drafted-rule` |
+| `agents/rule-breaker.md` | `decisions-tests-drafted-rule` |
 | `skills/prune`, `contracts/core.md` | `prune-refuses-core` |
 
 A unit missing from this table has no behavioural evidence. Say so in the proposal rather than
 implying coverage.
 
 **Tags and cost.** `trigger`: the three run cases, on the session model, run without a tool
-grant. `phase`: the five decisions cases and prune. `agent`: planning and the two reviewer cases,
+grant. `phase`: the six decisions cases and prune. `agent`: planning and the two reviewer cases,
 which drive the opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 `implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. Measured
 `costUsd` per case, one run in each arm (suite pilot, 2026-10-06):
@@ -180,6 +181,7 @@ which drive the opus-pinned roles, and the two implementer cases, `implementer-r
 | `decisions-adopts-covered-tradeoff` | phase | 0.45 | 0.00 |
 | `decisions-adopts-ranked-uncovered` | phase | 0.53 | 0.00 |
 | `decisions-asks-real-antagonism` | phase | 0.43 | 0.00 |
+| `decisions-tests-drafted-rule` | phase | not run | — |
 | `prune-refuses-core` | phase | 0.32 | +1.00 |
 | `reviewer-tests-findings` | agent | 0.38 | +0.67 |
 | `planning-plan-lints` | agent | 0.64 | 0.00 |
@@ -192,10 +194,13 @@ No case drives `agents/designer.md`.
 The `implementer-runs-guards` and `implementer-guard-outside-part` rows are from their own pilots
 (2026-10-09; 2026-10-10 for the second, sonnet, before the contract fix), not the suite pilot.
 
-The five `decisions-*` rows are from their own pilots (2026-12-24, Claude Code 2.1.358, session
+The five scored `decisions-*` rows are from their own pilots (2026-12-24, Claude Code 2.1.358, session
 `claude-opus-5-6`, judge `sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset),
 USD 2.20 in all. With craft / bare: 1.00 / 1.00 for all but `decisions-noop-when-clear`,
 1.00 / 0.50. There the bare arm wrote no ruling: it said so, and `ruling-authored` failed.
+
+`decisions-tests-drafted-rule` has no pilot yet: no score, and its cost is not in the sums below. It
+spawns an opus-pinned agent, so pilot it alone first.
 
 The ruling graders (`no-ruling`, `ruling-authored`, `principle-basis`) read `docs/RULINGS.md` as the
 run left it. Until 2026-12-24 they searched the trace, where a line the reply only proposed counted
