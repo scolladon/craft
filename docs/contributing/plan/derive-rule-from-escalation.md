@@ -555,7 +555,7 @@ Traps:
    sentence stand.
    - the row `same pick` becomes `| same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |`
    - the row `other pick, ruled against the recommendation` becomes
-     ``| other pick, and its rule survived step 4 | R-N becomes `R-M (tested)` |``
+     ``| other pick, and its rule survived step 4 | kept | kept | `withdrawn — replaced by D-<n>` |``
    - `First write one entry per rule that survived step 4`
    - `Never put the mark on a ruling whose rule was not tested.`
    - `add the ruling to that entry's Evidence, without the mark`
@@ -585,11 +585,12 @@ Traps:
    In the reversal table, the first two rows become:
 
         | same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |
-        | other pick, and its rule survived step 4 | R-N becomes `R-M (tested)` | the remaining lines with the old pick | the tested rule |
+        | other pick, and its rule survived step 4 | kept | kept | `withdrawn — replaced by D-<n>` |
 
    The sentence under the table becomes:
 
-        An entry that no longer qualifies is withdrawn, and keeps R-N as its Evidence: a withdrawn entry
+        The survivor of the second row is a new entry, D-<n>, written as above. Never put its mark on the
+        old entry: the unmarked entries below it would then fail the lint. An entry that no longer qualifies is withdrawn, and keeps R-N as its Evidence: a withdrawn entry
         may cite a superseded line. Citing R-M there would silence the new pick for good.
 
 3. **RED** — two tests: the doctrine intro (the text before `## D-1`) and the customizing row (the line

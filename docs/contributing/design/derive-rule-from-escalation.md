@@ -309,8 +309,14 @@ known. Row 1 stays, and a mark moves with its id. Rows 2 and 3 become:
 
 | R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |
 |---|---|---|---|
-| other pick, and its rule survived | R-N becomes `R-M (tested)` | the remaining lines with the old pick | the tested rule |
+| other pick, and its rule survived | kept | kept | `withdrawn — replaced by D-<n>` |
 | other pick, otherwise | R-N removed | R-M added | kept while the rest still qualifies |
+
+In the first case the survivor is a new entry, D-<n>, written in step 5 like any other. The entry is
+not rewritten in place: an old entry would then hold the first mark of the file, and every unmarked
+`against` entry below it would become a finding. A probe on D-1 and D-2, one `against` ruling each,
+shows it. It also keeps the meaning of the older rulings that cite the withdrawn entry. The old lines
+that still oppose the new entry come back as `COUNTER` notes.
 
 An entry that no longer qualifies is withdrawn. Today, when no evidence is left, it cites R-M. That
 silences the owner's new pick for ever: the probe shows no `DUE` after a second agreeing line, which
