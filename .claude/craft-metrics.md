@@ -792,3 +792,7 @@ remove-slack-port implementation turns=58 tool_calls=110 tokens=2535833 duration
 remove-slack-port planning turns=21 tool_calls=39 tokens=2890373 duration_ms=920129 cache_read=2688512 cache_creation=170839 output=30980 avg_ctx=136162 equiv=637342
 remove-slack-port review turns=19 tool_calls=37 tokens=1050047 duration_ms=222113 cache_read=780761 cache_creation=249892 output=19356 avg_ctx=54247 equiv=487259
 remove-slack-port validation turns=4 tool_calls=5 tokens=136252 duration_ms=24855 cache_read=93370 cache_creation=38747 output=4127 avg_ctx=33031 equiv=78414
+eval-ruling-graders design turns=12 tool_calls=22 tokens=806999 duration_ms=392606 cache_read=697465 cache_creation=89333 output=20175 avg_ctx=65569 equiv=282314
+eval-ruling-graders implementation turns=12 tool_calls=22 tokens=593709 duration_ms=263444 cache_read=521357 cache_creation=59666 output=12662 avg_ctx=48421 equiv=190052
+eval-ruling-graders planning turns=8 tool_calls=11 tokens=424320 duration_ms=254061 cache_read=346160 cache_creation=65807 output=12337 avg_ctx=51498 equiv=178576
+eval-ruling-graders review turns=21 tool_calls=30 tokens=820571 duration_ms=212388 cache_read=569465 cache_creation=226552 output=24512 avg_ctx=37908 equiv=462739
