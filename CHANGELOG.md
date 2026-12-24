@@ -14,6 +14,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - An answer against the recommendation no longer writes a doctrine entry at once: its rule passes the same test. `doctrine-lint` therefore refuses an entry that rests on one such ruling without the `(tested)` mark. Entries above the first marked one, or every entry when none is marked, keep the old rule.
 - `doctrine-lint` prints a `DUE` note only when two independent rulings agree and you made one of them. It prints the note again once you go back to an earlier pick.
 
+### Fixed
+- A run that observes the same new memory key twice stores one entry instead of two. The last observation wins.
+
 ### Security
 - `js-yaml`, the production YAML parser, moves from 4.2.0 to 4.3.3. This clears GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj and GHSA-2883-xcg3-v3hh. A YAML file is now refused when its `<<` merges total more than 10000 steps (one per merged mapping, plus one per key in it), or when it has a binary mapping key.
 

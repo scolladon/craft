@@ -1876,6 +1876,52 @@ test('Given a gate-cmd and toolchain observation whose raw key text would collid
   assert.equal(reparsed.entries['gate-cmd'].length, 1, 'gate-cmd entry must be stored');
 });
 
+// ─── one entry per key when a save observes a new key twice ──────────────────
+
+function saveToEmptyStore(delta) {
+  const captured = [];
+  save('/repo', makeLoadedView([]), delta, makeSaveDeps({ writeStore: (_path, content) => captured.push(content) }));
+  return captured[0];
+}
+
+for (const { concern, payload } of [
+  { concern: 'part-sizing', payload: { size: 'skill-prose', outcome: 'pass' } },
+  { concern: 'toolchain', payload: { ecosystem: 'node', lockfileFingerprint: 'abc123' } },
+]) {
+  test(`Given a delta observing the same new ${concern} key twice, when save runs, then one entry is stored at confidence FLOOR+STEP`, () => {
+    const sut = saveToEmptyStore;
+
+    const stored = parseStore(sut([{ concern, payload }, { concern, payload: { ...payload } }])).entries[concern];
+
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].confidence, FLOOR + STEP);
+  });
+}
+
+test('Given a delta observing one new size as pass then blocked, when save runs, then the last outcome is the one stored', () => {
+  const sut = saveToEmptyStore;
+
+  const stored = parseStore(sut([
+    { concern: 'part-sizing', payload: { size: 8, outcome: 'pass' } },
+    { concern: 'part-sizing', payload: { size: 8, outcome: 'blocked' } },
+  ])).entries['part-sizing'];
+
+  assert.deepEqual(stored.map(entry => entry.outcome), ['blocked']);
+});
+
+test('Given a store saved from a delta that repeats a new key, when it is loaded and re-serialized, then the bytes are identical', () => {
+  const sut = saveToEmptyStore;
+
+  const content = sut([
+    { concern: 'part-sizing', payload: { size: 8, outcome: 'pass' } },
+    { concern: 'part-sizing', payload: { size: 4, outcome: 'pass' } },
+    { concern: 'part-sizing', payload: { size: 8, outcome: 'blocked' } },
+  ]);
+  const reloaded = load('/repo', { readStore: () => content, validators: ALL_PASS_VALIDATORS });
+
+  assert.equal(serializeStore(reloaded), content);
+});
+
 // ─── KILL: addedEntries concern filter (L378) ────────────────────────────────
 
 test('Given delta with observations for multiple concerns, when save runs, then each observation ends up in its correct concern bucket only', () => {
