@@ -321,9 +321,9 @@ test('Given an event whose time exactly equals the since cutoff, when parseLines
   assert.equal(result.events.length, 1, 'ts equal to since must survive; filter is strictly < not <=');
 });
 
-// ── 11. parseLines — role→phase mapping for all 9 craft roles ───────────────────
+// ── 11. parseLines — role→phase mapping for the craft roles ─────────────────────
 
-test('Given each of the 10 craft-<role> agent names, when parseLines runs, then phase maps to the correct vendor-neutral label', async () => {
+test('Given each craft-<role> agent name, when parseLines runs, then phase maps to the correct vendor-neutral label', async () => {
   const ROLE_PHASE_MAP = {
     'craft-designer': 'design',
     'craft-planner': 'planning',
@@ -335,6 +335,7 @@ test('Given each of the 10 craft-<role> agent names, when parseLines runs, then 
     'craft-requirements-writer': 'requirements',
     'craft-refactor-executor': 'refactoring',
     'craft-impact-triager': 'impact-triage',
+    'craft-rule-breaker': 'decisions',
   };
   const sut = parseLines;
 

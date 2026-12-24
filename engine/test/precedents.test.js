@@ -383,7 +383,7 @@ describe('precedentIndex, key order and cap', () => {
 });
 
 const entryOn = (evidence, overrides = {}) =>
-  ({ id: 1, evidence, counterCases: [], withdrawn: false, ...overrides });
+  ({ id: 1, evidence, tested: [], counterCases: [], withdrawn: false, ...overrides });
 const against = (id) => keyed(id, 'Ruled: against the recommendation.');
 const unrecommended = (id) => keyed(id, 'Ruled: no recommendation.');
 const onPrinciple = (id, status = '') => keyed(id, `Adopted: PRINCIPLE(YAGNI).${status}`);
@@ -496,6 +496,37 @@ describe('unqualifiedEntries, mixed evidence and inherited lines', () => {
   }
 });
 
+const marked = (id, ref, overrides = {}) => entryOn([ref], { id, tested: [ref], ...overrides });
+const unmarked = (id, ref) => entryOn([ref], { id });
+const againstOnB = (id) => keyed(id, 'Ruled: against the recommendation.', 'b-key -> x-pick');
+
+describe('unqualifiedEntries, the tested mark', () => {
+  const cases = [
+    ['a with ruling marked tested', [keyed(901)], [marked(1, '901')], []],
+    ['a ruling with no recommendation marked tested', [unrecommended(901)], [marked(1, '901')], []],
+    ['an adopted line marked tested', [onPrinciple(901)], [marked(1, '901')], [1]],
+    ['a marked adopted line that inherits from an owner ruling', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902)], [marked(1, '902')], []],
+    ['a mark on an id with no line beside a with ruling', [keyed(901)], [entryOn(['901', '999'], { tested: ['999'] })], [1]],
+    ['an unmarked with ruling beside a marked adopted line', [keyed(901), onPrecedent(902)], [entryOn(['901', '902'], { tested: ['902'] })], [1]],
+    ['an unmarked against ruling beside a marked adopted line, in the first marked entry', [against(901), onPrecedent(902)], [entryOn(['901', '902'], { tested: ['902'] })], [1]],
+    ['an unmarked against entry after a marked one', [keyed(901), againstOnB(902)], [marked(1, '901'), unmarked(2, '902')], [2]],
+    ['an unmarked against entry before a marked one', [keyed(901), againstOnB(902)], [unmarked(1, '902'), marked(2, '901')], []],
+    ['an unmarked against entry after a withdrawn marked one', [keyed(901), againstOnB(902)], [marked(1, '901', { withdrawn: true }), unmarked(2, '902')], [2]],
+    ['an unmarked entry on two agreeing lines after a marked one', [against(901), onPrinciple(902), keyed(903, OWNER, 'b-key -> x-pick')], [marked(1, '903'), entryOn(['901', '902'], { id: 2 })], []],
+    ['an unmarked entry on an old owner line after a marked one', [keyed(901), oldOwner(902)], [marked(1, '901'), unmarked(2, '902')], []],
+  ];
+  for (const [name, lines, entries, expected] of cases) {
+    it(`Given ${name}, when the entries are judged, then ${expected.length} are reported`, () => {
+      const rulings = parse(...lines);
+      const sut = unqualifiedEntries;
+
+      const result = sut(rulings, entries);
+
+      assert.deepEqual(result.map(({ id }) => id), expected);
+    });
+  }
+});
+
 describe('unqualifiedEntries, the committed files', () => {
   const committed = (name) => readFileSync(new URL(`../../docs/contributing/${name}`, import.meta.url), 'utf8');
 
@@ -518,7 +549,9 @@ const onYPick = (id, tail = OWNER) => keyed(id, tail, Y_PICK);
 describe('duePromotions, lines on one key', () => {
   const backedByTwo = [keyed(901), onPrinciple(902)];
   const cases = [
-    ['one line ruled against the recommendation', [against(901)], due('x-pick', 901)],
+    ['one line ruled against the recommendation', [against(901)], []],
+    ['an against ruling and an agreeing line on a principle', [against(901), onPrinciple(902)], due('x-pick', 901, 902)],
+    ['an against ruling and an agreeing with ruling', [against(901), keyed(902)], due('x-pick', 901, 902)],
     ['one line ruled with the recommendation', [keyed(901)], []],
     ['a ruled line and five lines on a precedent only', [keyed(901), ...[902, 903, 904, 905, 906].map((id) => onPrecedent(id))], []],
     ['a ruled line and a line on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(YAGNI).')], due('x-pick', 901, 902)],
@@ -528,22 +561,23 @@ describe('duePromotions, lines on one key', () => {
     ['two independent lines and a live line with another pick', [...backedByTwo, onYPick(903)], []],
     ['two independent lines and a vetoed line with the same pick', [...backedByTwo, onPrinciple(903, ' Rejected: no.')], []],
     ['two independent lines and a vetoed line with another pick', [...backedByTwo, onYPick(903, `${OWNER} Rejected: no.`)], due('x-pick', 901, 902)],
-    ['a live line with another pick, then an against ruling', [onYPick(901), against(902)], due('x-pick', 902)],
+    ['a live line with another pick, then an against ruling', [onYPick(901), against(902)], []],
     ['an against ruling, then a with ruling on another pick', [against(901), onYPick(902)], []],
     ['a rejected against ruling', [keyed(901, 'Ruled: against the recommendation. Rejected: no.')], []],
     ['a ruled line superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), unrecommended(902)], []],
     ['two lines on a principle, one superseding an old owner line with no key', [oldOwner(901, supersededBy(902)), onPrinciple(902), onPrinciple(903)], []],
     ['a keyed line with neither a ruling nor an adoption and a line on a principle', [undecided(901), onPrinciple(902)], []],
-    ['an against ruling superseded by a same-pick line on a principle', [formerAgainst(), onPrinciple(902)], due('x-pick', 902)],
+    ['an against ruling superseded by a same-pick line on a principle', [formerAgainst(), onPrinciple(902)], []],
     ['an owner ruling retired by an adopted line of another key, beside two agreeing lines with another pick', [unrecommended(901), onPrinciple(902), onYPick(903, `Ruled: no recommendation.${supersededBy(904)}`), keyed(904, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick')], []],
     ['an older against ruling, after the latest owner ruling was retired by an adopted line of another key', [keyed(901, `Ruled: against the recommendation.${supersededBy(904)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick'), onPrinciple(904)], []],
     ['an older against ruling, after the latest owner ruling was retired by a line adopted with no trade-off', [keyed(901, `Ruled: against the recommendation.${supersededBy(904)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), '- R-903 [] Line. Adopted: no trade-off: mechanics only.', onPrinciple(904)], []],
-    ['an against ruling, a later with ruling for its pick, and a live line with another pick', [against(901), keyed(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], due('x-pick', 901, 902)],
+    ['an against ruling, a later with ruling for its pick, and a live line with another pick', [against(901), keyed(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], []],
     ['an against ruling whose adopted heir was vetoed, beside a fresh adopted line of its pick', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), onPrinciple(902, ' Rejected: no.'), onPrinciple(903)], []],
     ['an against ruling the owner replaced by a ruling on another key, beside a fresh adopted line of its pick', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), keyed(902, OWNER, 'b-key -> z-pick'), onPrinciple(903)], []],
-    ['a live against ruling, older than an against ruling the owner replaced by a ruling on another key', [against(901), keyed(902, `Ruled: against the recommendation.${supersededBy(903)}`), keyed(903, OWNER, 'b-key -> z-pick')], due('x-pick', 901)],
+    ['a live against ruling, older than an against ruling the owner replaced by a ruling on another key', [against(901), keyed(902, `Ruled: against the recommendation.${supersededBy(903)}`), keyed(903, OWNER, 'b-key -> z-pick')], []],
     ['an against ruling retired by an adopted line of another key, its pick held by no live line', [keyed(901, `Ruled: against the recommendation.${supersededBy(902)}`), keyed(902, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> z-pick')], []],
-    ['an against ruling inherited by a same-pick line, beside a live line with another pick', [formerAgainst(), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], due('x-pick', 902)],
+    ['an against ruling inherited by a same-pick line, beside a live line with another pick', [formerAgainst(), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI).')], []],
+    ['an owner line superseded by a same-pick line on a principle, beside a second line on a principle', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrinciple(902), onPrinciple(903)], due('x-pick', 902, 903)],
     ['an owner line reached through its heir and a second owner line', [keyed(901, `${OWNER}${supersededBy(902)}`), onPrecedent(902), keyed(903)], due('x-pick', 902, 903)],
   ];
   for (const [name, lines, expected] of cases) {
@@ -560,13 +594,13 @@ describe('duePromotions, lines on one key', () => {
   const heard = [
     ['cites the line as evidence', entryOn(['902']), []],
     ['is withdrawn and cites the line as evidence', entryOn(['902'], { withdrawn: true }), []],
-    ['lists the line only as a counter-case', entryOn(['903'], { counterCases: ['902'] }), due('x-pick', 902)],
-    ['cites another pick of the key', entryOn(['901']), due('x-pick', 902)],
-    ['cites the same pick of another key', entryOn(['903']), due('x-pick', 902)],
+    ['lists the line only as a counter-case', entryOn(['903'], { counterCases: ['902'] }), due('x-pick', 902, 904)],
+    ['cites another pick of the key', entryOn(['901']), due('x-pick', 902, 904)],
+    ['cites the same pick of another key', entryOn(['903']), due('x-pick', 902, 904)],
   ];
   for (const [name, entry, expected] of heard) {
     it(`Given an entry that ${name}, when promotions are read, then ${expected.length} are due`, () => {
-      const rulings = parse(onYPick(901), against(902), keyed(903, OWNER, 'b-key -> x-pick'));
+      const rulings = parse(onYPick(901, `${OWNER}${supersededBy(902)}`), against(902), keyed(903, OWNER, 'b-key -> x-pick'), onPrinciple(904));
       const sut = duePromotions;
 
       const result = sut(rulings, [entry]);
@@ -575,13 +609,49 @@ describe('duePromotions, lines on one key', () => {
     });
   }
 
-  it('Given an against ruling on each of two keys, when promotions are read, then both keys are due in register order', () => {
-    const rulings = parse(keyed(901, 'Ruled: against the recommendation.', 'b-key -> x-pick'), against(902), oldOwner(903));
+  const silenced = [
+    ['superseded by lines with the same pick', [keyed(901, `${OWNER}${supersededBy(903)}`), onPrinciple(902, supersededBy(904)), keyed(903), onPrinciple(904)], ['901', '902'], []],
+    ['of the same pick, one superseded and one live', [keyed(901, `${OWNER}${supersededBy(903)}`), onPrinciple(902), keyed(903)], ['901', '902'], []],
+    ['older than a ruling on another pick, one superseded and one live', [keyed(901, `${OWNER}${supersededBy(904)}`), onPrinciple(902), onYPick(903, `${OWNER}${supersededBy(904)}`), keyed(904)], ['901', '902'], due('x-pick', 902, 904)],
+    ['older than a rejected ruling on another pick', [keyed(901), onYPick(902, `${OWNER} Rejected: no.`), onPrinciple(903)], ['901'], []],
+    ['of another pick, adopted then rejected', [keyed(901), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI). Rejected: no.')], ['903'], due('x-pick', 901, 902)],
+    ['older than a line adopted on another pick', [keyed(901), onYPick(902, `Adopted: PRINCIPLE(YAGNI).${supersededBy(903)}`), onPrinciple(903)], ['901'], []],
+    ['that hold the pick now, all older than an overruling line', [keyed(901), onPrinciple(902), onYPick(903, `${OWNER}${supersededBy(905)}`), keyed(904, `${OWNER}${supersededBy(905)}`), keyed(905, OWNER, 'b-key -> z-pick')], ['901', '902'], []],
+    ['of another pick, rejected', [onYPick(901, `${OWNER} Rejected: no.`), keyed(902), onPrinciple(903)], ['901'], due('x-pick', 902, 903)],
+  ];
+  for (const [name, lines, evidence, expected] of silenced) {
+    it(`Given a withdrawn entry on lines ${name}, when promotions are read, then ${expected.length} are due`, () => {
+      const rulings = parse(...lines);
+      const sut = duePromotions;
+
+      const result = sut(rulings, [entryOn(evidence, { withdrawn: true })]);
+
+      assert.deepEqual(result, expected);
+    });
+  }
+
+  it('Given an entry withdrawn by a reversal, when the owner returns to its pick with two agreeing lines, then the pick is due again', () => {
+    const rulings = parse(keyed(901, `${OWNER}${supersededBy(903)}`), onYPick(902, `${OWNER}${supersededBy(903)}`), keyed(903), onPrinciple(904));
+    const sut = duePromotions;
+
+    const result = sut(rulings, [entryOn(['901'], { withdrawn: true })]);
+
+    assert.deepEqual(result, due('x-pick', 903, 904));
+  });
+
+  it('Given an against ruling and an agreeing line on each of two keys, when promotions are read, then both keys are due in register order', () => {
+    const rulings = parse(
+      keyed(901, 'Ruled: against the recommendation.', 'b-key -> x-pick'),
+      against(902),
+      oldOwner(903),
+      keyed(904, 'Adopted: PRINCIPLE(YAGNI).', 'b-key -> x-pick'),
+      onPrinciple(905),
+    );
     const sut = duePromotions;
 
     const result = sut(rulings, []);
 
-    assert.deepEqual(result, [{ key: 'b-key', pick: 'x-pick', ids: [901] }, ...due('x-pick', 902)]);
+    assert.deepEqual(result, [{ key: 'b-key', pick: 'x-pick', ids: [901, 904] }, ...due('x-pick', 902, 905)]);
   });
 });
 
@@ -793,14 +863,43 @@ describe('duePromotions, on random registers', () => {
     assert.deepEqual(result, []);
   });
 
-  it('Given random registers, when promotions are read, then the lines of each one qualify as the evidence of an entry', () => {
+  it('Given random registers, when promotions are read, then the lines of each one qualify an unmarked entry written after a marked one', () => {
     const registers = randomRegisters();
     const sut = duePromotions;
+    const firstMarked = entryOn([], { tested: ['901'] });
 
     const result = registers.flatMap((rulings) => sut(rulings, [])
-      .filter(({ ids }) => unqualifiedEntries(rulings, [entryOn(ids.map(String))]).length > 0));
+      .filter(({ ids }) => unqualifiedEntries(rulings, [firstMarked, entryOn(ids.map(String), { id: 2 })]).length > 0));
 
     assert.deepEqual(result, []);
+  });
+});
+
+// Replays the register in order: a cited line silences its pick until the owner rules for another one.
+function silencedPicks(rulings, key, cited) {
+  const silent = new Set();
+  for (const line of rulings.filter((candidate) => candidate.tradeOff?.key === key)) {
+    const { pick } = line.tradeOff;
+    const kept = silent.has(pick);
+    if (line.ruled !== null && line.status?.kind !== 'rejected') silent.clear();
+    if (kept || cited.has(line.id)) silent.add(pick);
+  }
+  return silent;
+}
+
+describe('duePromotions, a withdrawn entry on random registers', () => {
+  it('Given random registers and random evidence, when promotions are read, then a cited pick stays silent until the owner rules for another one', () => {
+    const random = seeded(SEED);
+    const draws = randomRegisters().map((rulings) => ({ rulings, cited: new Set([oneOf(rulings, random).id, oneOf(rulings, random).id]) }));
+    const sut = duePromotions;
+
+    const result = draws.map(({ rulings, cited }) => sut(rulings, [entryOn([...cited].map(String), { withdrawn: true })]));
+
+    const uncited = draws.map(({ rulings }) => sut(rulings, []));
+    const expected = draws.map(({ rulings, cited }, index) =>
+      uncited[index].filter(({ key, pick, ids }) => !silencedPicks(rulings, key, cited).has(pick) && !ids.every((id) => cited.has(id))));
+    assert.deepEqual(result, expected);
+    assert.notDeepEqual(result, uncited);
   });
 });
 
@@ -890,6 +989,7 @@ describe('parseBasis, on random lists of the older bases', () => {
 
 const REWRITTEN_SHARE = 0.6;
 const WITHDRAWN_SHARE = 0.5;
+const MARKED_SHARE = 0.3;
 const CITED_ENTRY_IDS = ['D-1', 'D-2', 'D-3'];
 const WRITTEN_ENTRY_IDS = ['D-1', 'D-2'];
 const MAX_EVIDENCE = 3;
@@ -903,8 +1003,10 @@ const rewriteBasis = (line, random) => (random() < REWRITTEN_SHARE
 const drawnIds = (rulings, length, random) =>
   [...new Set(Array.from({ length }, () => `R-${oneOf(rulings, random).id}`))];
 
+const maybeMarked = (ref, random) => (random() < MARKED_SHARE ? `${ref} (tested)` : ref);
+
 function randomEntry(id, rulings, random) {
-  const evidence = drawnIds(rulings, 1 + upTo(MAX_EVIDENCE - 1, random), random);
+  const evidence = drawnIds(rulings, 1 + upTo(MAX_EVIDENCE - 1, random), random).map((ref) => maybeMarked(ref, random));
   const counters = drawnIds(rulings, upTo(MAX_COUNTER_CASES, random), random).map((ref) => `${ref} — why`);
   return {
     id,

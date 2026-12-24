@@ -257,6 +257,7 @@ these are emitted elsewhere — full definitions in
 | `INTENTION-DRIFT(<page>): <changed-path>`, `INTENTION-WAIVE(<page>): <reason>` | the `validation` phase's `assert-fresh` walk (`docs/contributing/specs/intention.md`) |
 | `STUB-FOUND(<file>): <marker>@L<n>`, `STUB-WAIVE(<file>): <reason>`, `SLOP-FOUND(<file>): <entry>`, `SLOP-WAIVE(<file>): <reason>` | the `ci.sh` hygiene cadence |
 | `DECISION-REVERSAL(R-NNN): <what changed> -> R-MMM` | the `decisions` phase, one line per reversal |
+| `RULE(<key>): none — <why>`, `RULE(<key>): survived — Trigger: <trigger> Rule: <rule>`, `RULE(<key>): rejected <check> — <why>` | the `decisions` phase step 4, one line per key of the answered questions, before the first register line |
 | `MEMORY-RETRACT(<concern>): <merge-key>` | the phase that owns a concern's write surface, on a mechanical re-check that disproves a stored entry |
 | `FOLDED(<file>): <finding> -> <sha>` | the phase that folds, under the invariant **Impacts: fold or defer at discovery**, one line per locus file |
 | `DEFERRED(<file>): I<n> <title>` | `run-ledger.sh defer`, phase column = the capturing phase, one line per entry |
@@ -537,7 +538,8 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
 
    Session-owned responsibilities by archetype:
    - `setup`: workspace preparation and setup
-   - `specification`: verify artifact; conversation if no `role` field (decisions)
+   - `specification`: verify artifact; conversation if no `role` field (decisions, which spawns
+     `craft:rule-breaker` at most once, from its own step 4)
    - `construction`: verify each part; run phase gate per gate-cadence invariant
    - `harness` (`harness-read ∈ contract`): apply ALL findings; converge per the
      `phase.harness` knobs (dimensions/passes/max_cycles/convergence — `craft:review` reads them)
@@ -920,7 +922,7 @@ instead of trusting the summary it just produced.
    |---|---|
    | any agent phase except review | the phase's committed artifact (design doc, plan, register lines, commits). A dead or lost spawn is a fresh respawn from the artifact (existing invariant). |
    | `workspace` | `../<repo>-<slug>` exists on `<type>/<slug>` but setup may have failed part-way: re-run `worktree-setup.sh <abs-worktree-path> [manifest scripts.post-setup]`; escalate if it fails again. Never re-create the worktree, because the collision rule would STOP on the run's own tree. |
-   | `decisions` | register lines are committed one at a time; the user's answers survive as verbatim user messages. |
+   | `decisions` | register lines are committed one at a time; the user's answers survive as verbatim user messages. A key with a `RULE(<key>):` line is not tested again: take its outcome, and the text of a survivor, from that line. |
    | `implementation` | `parts[]` + `git log` against the plan. A landed commit without a `PART` line is verified, then gets its line (with `size=?` if unknown). Continue at the first part with neither. No plan and the ledger holds `NO-OP(planning):`: append `NO-OP(implementation): no plan parts — planning recorded NO-OP(planning)` if absent, run `gates.phase` (fixing a red one first), and close the phase only on a green gate (`GATE(implementation): green` and `PHASE-DONE` in one append). |
    | `review` | The current cycle is the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line. Its dimensions are the `dims` of its `CYCLE` line, or all of them when it has none. Trust a `CYCLE` line only when `since` matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a commit, and `dims` names at least one dimension and only dimensions of `phase.harness`. Otherwise ignore the line: the dimensions of the cycle are all of them, and each one re-spawned reads the full scope of round 1. A dimension of that cycle with no `FINDINGS` line for it is re-spawned: the run was cut before the fan-out, or a compaction right after the fan-out returned dropped the reviewer output before it was persisted. With a trusted `since`, it reads `<since>..HEAD`, its last findings file and the `RULED-OUT` lines. For the others, reload `findings[]`, the fix commits of `git log` and the `RULED-OUT` lines. |
    | `validation` / `architecture` | `background[]`: pid alive (`kill -0`) → wait. Dead with non-empty `out` → triage. Dead with empty `out` → the existing empty-output blocker. |

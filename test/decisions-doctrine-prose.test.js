@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { TO_END, sliceProse } = require('./helpers/region-slice');
+const { FROM_TOP, TO_END, sliceProse } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const PREAMBLE = /^## Preamble/;
@@ -181,6 +181,57 @@ test('Given the decisions skill step 4, when read, then an affected choice is tr
   assert.equal(result.includes('step 2b'), false);
 });
 
+const RULE_TEST_RULES = [
+  ['nothing is written before every outcome is recorded', 'Until every outcome is recorded, write nothing in the tree.'],
+  ['an answer is general when the rule would decide another choice', 'An answer is general when you can name another choice in this repository that the rule would decide.'],
+  ['a one-off answer drafts nothing', 'Otherwise it is a one-off: draft nothing.'],
+  ['a rule already stated drafts nothing', 'Draft nothing either when a live doctrine entry or an `OWNER` line already states the rule'],
+  ['the way the answer stands to the recommendation plays no part', 'How the answer stands to the recommendation plays no part.'],
+  ['the reason of the user is quoted', 'When the user gave a reason, quote it:'],
+  ['the reason names no option', 'Cut the words that name an option, or the replay proves nothing.'],
+  ['a rule holds no private fact, quoted or not', 'The title, the Trigger, the Rule and the reason of each counter-case hold no name of a person or a client, no link, no absolute path, no path outside the repository and no private fact, quoted or not.'],
+  ['a private fact is left out of the paraphrase too', "When the user's words hold one, state the reason without it and without quote marks."],
+  ['the breaker is spawned once for the run', '**Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.'],
+  ['the key hides the pick', 'The key is the trade-off key, without its pick.'],
+  ['the question hides what was proposed', 'The question does not say which test fired or what was proposed.'],
+  ['answers that share a key and a pick are one case', 'Answers that share a key and a pick make one case and one ledger line.'],
+  ['answers that pick apart on one key are rejected', 'When their picks differ, spawn no case for that key: its outcome is `rejected counter-case`.'],
+  ['the prompt is closed', 'The prompt holds these fields and nothing else:'],
+  ['the answer stays hidden from the breaker', 'Never put the answer, the recommendation, the brief path, the design path, the run id or a ledger path in the prompt.'],
+  ['the options are presented neutrally', 'The options are in alphabetical order, in one style, with no "recommended" mark'],
+  ['a rule survives on replay, counter-case and scope', "A rule survives when the replay letter is the letter of the user's answer, no counter-case stands, and the scope is `repository`."],
+  ['only a ruling the question named and the answer reverses rejects nothing', 'A counter-case does not stand only when the question put to the user named that ruling as the conflict and the answer reverses it.'],
+  ['a ruling only the breaker found stands', 'A ruling that only the breaker found stands.'],
+  ['a rule another decision of the run contradicts is rejected', 'Reject also a rule that another settled decision of this run contradicts'],
+  ['no verdict is a rejection', 'A dead spawn, a missing case or an unreadable line is `no-verdict`, which is a rejection; so is each draft on a runner that cannot spawn.'],
+  ['a neighbouring ruling rejects nothing', 'A ruling under `near` settles another question and rejects nothing.'],
+  ['a rejected rule is not drafted again', 'A rejected rule is not drafted again in the run.'],
+  ['the rejections are named', 'RULE(<key>): rejected <replay|counter-case|scope|no-verdict> — <why>'],
+  ['one ledger line is written per key', '**Record** one ledger line per key'],
+  ['the first failed check is named', 'When several checks fail, name the first in that order.'],
+  ['the ledger line holds no private fact', 'The PR body shows a rejection, so the line follows the limit of the draft and holds no secret.'],
+  ['a failed replay is told by its pick', 'For a failed replay, `<why>` names the pick, never the words of the user.'],
+  ['the outcomes are recorded before any register write', 'in one append, before any register write'],
+];
+for (const [name, sentence] of RULE_TEST_RULES) {
+  test(`Given the decisions skill step 4, when read, then ${name}`, () => {
+    const sut = skill();
+
+    const result = sliceProse(sut, STEP_4, STEP_5);
+
+    assert.ok(result.includes(sentence));
+  });
+}
+
+test('Given the decisions skill Procedure, when read, then it is session-owned but for the one spawn of step 4', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, PROCEDURE, STEP_1);
+
+  assert.ok(result.includes('Session-owned, never delegated, except the one spawn of step 4'));
+  assert.equal(result.includes('ENTIRELY'), false);
+});
+
 test('Given the decisions skill step 5, when read, then it records the trade-off and handles doctrine notes without a dialog', () => {
   const sut = skill();
 
@@ -229,10 +280,64 @@ test('Given the decisions skill step 5, when read, then the doctrine write lints
   assert.ok(result.includes('a finding that predates this write is fixed in the same commit or escalated'));
   assert.ok(result.includes('cited as doctrine evidence or counter-case'));
   assert.ok(result.includes('| R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |'));
-  assert.ok(result.includes('| same pick, or R-N has no key | R-N becomes R-M | — | kept |'));
-  assert.ok(result.includes('| other pick, ruled against the recommendation | R-N becomes R-M |'));
-  assert.ok(result.includes('| other pick, otherwise | R-N removed | R-M added |'));
+  assert.ok(result.includes('| same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |'));
+  assert.ok(result.includes('| other pick, its rule survived step 4, and the rest no longer qualifies | R-N alone | kept | `withdrawn — replaced by D-<n>` |'));
+  assert.ok(result.includes('| other pick, otherwise | R-N removed | R-M added | kept while the rest still qualifies |'));
 });
+
+const TESTED_RULE_WRITES = [
+  ['each surviving rule gets its entry first', 'First write one entry per rule that survived step 4'],
+  ['the ruling of a survivor carries the mark', 'as Evidence the new ruling marked tested, `R-NNN (tested)`'],
+  ['an untested ruling is never marked, but for the heir of a marked one', 'Never put the mark on a ruling whose rule was not tested, except on the heir that takes over a marked ruling with the same pick.'],
+  ['a survivor never marks the old entry', 'Never put its mark on the old entry'],
+  ['a kept entry no longer covers the reversed question', 'When the old entry stays, narrow its Rule to what its remaining lines settle.'],
+  ['a ruling a live entry already states joins it unmarked', "add the ruling to that entry's Evidence, without the mark"],
+  ['a due key never reuses a rejected text', 'When this run rejected a rule for that key, never reuse its text'],
+  ['a survivor is a new entry', 'A rule that survived is always a new entry, D-<n>, written as above.'],
+  ['a reversed counter-case is re-pointed or dropped', 'a counter-case R-N becomes R-M, or goes when R-M agrees with the Rule'],
+  ['an entry a reversal withdraws cites the reversed ruling alone', 'An entry that no longer qualifies is withdrawn, and keeps R-N alone as its Evidence'],
+  ['an entry already withdrawn changes on the first row only', 'An entry that was already withdrawn changes on the first row only.'],
+  ['a register line holds no private fact', 'The line may be public, so the limit of step 4 on private facts holds for every segment of it.'],
+];
+for (const [name, sentence] of TESTED_RULE_WRITES) {
+  test(`Given the decisions skill step 5, when read, then ${name}`, () => {
+    const sut = skill();
+
+    const result = sliceProse(sut, STEP_5, STEP_6);
+
+    assert.ok(result.includes(sentence));
+  });
+}
+
+test('Given the decisions skill step 5, when read, then a reversal never cites the new ruling in a withdrawn entry', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_5, STEP_6);
+
+  assert.equal(result.includes('R-M is cited there'), false);
+});
+
+const doctrineIntro = () =>
+  sliceProse(fs.readFileSync(path.join(ROOT, 'docs', 'contributing', 'DOCTRINE.md'), 'utf8'), FROM_TOP, /^## D-1 /);
+const customizingDoctrineRow = () =>
+  sliceProse(
+    fs.readFileSync(path.join(ROOT, 'docs', 'guides', 'customizing.md'), 'utf8'),
+    /^\| \*\*doctrine\*\*/,
+    /^(?!\| \*\*doctrine\*\*)/,
+  );
+const TESTED_RULE_DOCS = [
+  ['doctrine intro', doctrineIntro],
+  ['customizing guide doctrine row', customizingDoctrineRow],
+];
+for (const [name, read] of TESTED_RULE_DOCS) {
+  test(`Given the ${name}, when read, then a new entry waits for a tested rule or an agreement, never at once`, () => {
+    const sut = read();
+
+    const result = { tested: sut.includes('(tested)'), atOnce: sut.includes('at once') };
+
+    assert.deepEqual(result, { tested: true, atOnce: false });
+  });
+}
 
 test('Given the decisions skill, when scanned, then it holds no numbered ADR id and no numbered doctrine citation', () => {
   const sut = skill();

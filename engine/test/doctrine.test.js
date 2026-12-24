@@ -30,6 +30,7 @@ describe('parseDoctrine', () => {
         trigger: 'a trigger',
         rule: 'a rule',
         evidence: ['546'],
+        tested: [],
         counterCases: [],
         withdrawn: false,
         line: 5,
@@ -51,6 +52,25 @@ describe('parseDoctrine', () => {
       const result = sut(content)
 
       assert.equal(result.entries[0].withdrawn, expected)
+    })
+  }
+
+  const marks = [
+    ['R-901 (tested)', ['901']],
+    ['R-901 (tested), R-902, R-1903 (tested)', ['901', '1903']],
+    ['R-901', []],
+    ['R-901 (Tested)', []],
+    ['R-901 (tested', []],
+    ['R-901, (tested)', []],
+    ['R-901 — (tested)', []],
+  ]
+  for (const [evidence, expected] of marks) {
+    it(`Given the Evidence "${evidence}", when parsed, then ${expected.length} ids are marked tested`, () => {
+      const content = entry(1, { Evidence: evidence })
+
+      const result = sut(content)
+
+      assert.deepEqual(result.entries[0].tested, expected)
     })
   }
 

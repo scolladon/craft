@@ -163,9 +163,8 @@ if [ "${#adapters[@]}" -eq 0 ]; then
 fi
 
 # Role outer, adapter inner: each shared body is extracted once per role
-# (nine extractions) instead of once per mirror (fifty-four), and the
-# empty-body refusal below runs once per role rather than being repeated
-# per adapter.
+# instead of once per mirror, and the empty-body refusal below runs once
+# per role rather than being repeated per adapter.
 problems=()
 rewrites=()
 for role in ${roles[@]+"${roles[@]}"}; do

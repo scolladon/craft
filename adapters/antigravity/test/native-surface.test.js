@@ -17,6 +17,7 @@ const SHARED_RUN_SKILL_PATH = join(REPO_ROOT, 'skills', 'run', 'SKILL.md');
 const ROLES = [
   'backlog-ticker', 'designer', 'docs-writer', 'harness-triager', 'impact-triager', 'part-implementer',
   'planner', 'refactor-executor', 'requirements-writer', 'reviewer',
+  'rule-breaker',
 ];
 
 const PROVENANCE_REF = /\b(ADR-?\d+|P\d+|Part\s+\d+|backlog\s*#\d+)\b/i;

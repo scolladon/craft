@@ -20,7 +20,10 @@ const RULED_SEGMENT = '`Ruled: <how>.` segment';
 const DOCTRINE_DIFF = 'The Doctrine line comes from the same diff over the doctrine file';
 const VETO_RULE = 'Keep the Veto line';
 const DECISIONS_LINE = '- **Decisions:** <ratified: R-NNN <key> -> <pick> (with the recommendation | against the recommendation | no recommendation) …; adopted: R-NNN <key> -> <pick> (<basis>) …; or none>';
-const DOCTRINE_LINE = '- **Doctrine:** <D-n added from R-NNN: <title> …; D-n counter-case R-NNN …; D-n withdrawn …; or none>';
+const DOCTRINE_LINE = '- **Doctrine:** <D-n added from R-NNN: <title> …; D-n counter-case R-NNN …; D-n withdrawn …; not kept: <key> (<check>: <why>) …; or none>';
+const REJECTED_RULE_ENTRY = '`not kept: <key> (<check>: <why>)` for each `RULE(<key>): rejected <check> — <why>` line of this run';
+const ONLY_TOKEN_READ = 'is the only run-record token read.';
+const NO_TOKEN_READ = 'No run-record token is read for it';
 const VETO_LINE = '- **Veto:** append ` Rejected: <reason>.` to a ruling\'s line, never delete the line; or set an entry\'s Rule to `withdrawn — <reason>`';
 
 test('Given the PR-body template, when the Provenance & verification region is read, then the Decisions line lists each trade-off with how it was settled', () => {
@@ -65,6 +68,14 @@ test('Given the documentation skill, when the PR-body step is read, then it says
   const sut = sliceProse(DOCUMENTATION, PR_BODY_STEP, TO_END);
 
   assert.ok(sut.includes(VETO_RULE));
+});
+
+test('Given the documentation skill, when the PR-body step is read, then it lists each rejected rule from its run-record token', () => {
+  const sut = sliceProse(DOCUMENTATION, PR_BODY_STEP, TO_END);
+
+  assert.ok(sut.includes(REJECTED_RULE_ENTRY));
+  assert.ok(sut.includes(ONLY_TOKEN_READ));
+  assert.ok(!sut.includes(NO_TOKEN_READ));
 });
 
 test('Given the integrate skill, when the merge step is read, then an overturned ruling goes through the decisions skill before the merge', () => {

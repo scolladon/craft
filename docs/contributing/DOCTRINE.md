@@ -2,9 +2,10 @@
 
 Principles distilled from the owner's rulings. The decisions phase cites an entry as
 `DOCTRINE(D-<n>)` when it adopts a recommendation the entry covers. It writes an entry with no
-dialog: at once when the owner rules against a recommendation, otherwise when independent rulings
-agree and the owner made one of them. To veto an entry, set its Rule to `withdrawn — <reason>`: it
-keeps its id and evidence, and covers nothing. An entry is also withdrawn when it is an owner rule
+dialog. A rule drafted from one answer of the owner needs to survive a blind test, and its ruling is
+then marked `(tested)` in the Evidence. Otherwise an entry waits until independent rulings agree and
+the owner made one of them. To veto an entry, set its Rule to `withdrawn — <reason>`: it keeps its
+id and evidence, and covers nothing. An entry is also withdrawn when it is an owner rule
 whose home is the owner's user doctrine.
 
 ## D-1 — An input the parser does not model fails closed
@@ -65,7 +66,7 @@ whose home is the owner's user doctrine.
 - **Trigger:** A lint or detector is proposed as blocking.
 - **Rule:** A heuristic warns and leaves the exit code unchanged; only a correctness fact fails the gate.
 - **Evidence:** R-306, R-312, R-324, R-730
-- **Counter-cases:** none
+- **Counter-cases:** R-367 — the plan file ceiling blocks, although a size limit is a heuristic
 
 ## D-11 — One verdict, one implementation, shared by every caller
 - **Trigger:** The same verdict, predicate or procedure is composed in more than one place.

@@ -20,7 +20,7 @@ const USAGE = 'usage: doctrine-lint <doctrine-file> <register-file>\n';
 const PREFIX = 'doctrine-lint';
 const DOCTRINE_CITATION = /DOCTRINE\(D-(\d+)\)/g;
 const SUPERSEDED_KIND = 'superseded';
-const NO_OWNER_RULING = 'no ruling the owner made stands behind it';
+const UNQUALIFIED = 'needs an owner ruling marked (tested), or two independent rulings, one of them from the owner';
 
 const DEFAULT_DEPS = {
   readFile: (p) => readFileSync(p, 'utf8'),
@@ -66,17 +66,17 @@ function groupById(rulings) {
   return byId;
 }
 
-function citationProblem(id, rulingsById) {
+function citationProblem(id, entry, rulingsById) {
   const matches = rulingsById.get(Number(id)) ?? [];
   if (matches.length === 0) return `R-${id} does not resolve`;
   if (matches.length > 1) return `R-${id} is ambiguous`;
   const [ruling] = matches;
-  return ruling.status?.kind === SUPERSEDED_KIND ? `R-${id} is superseded` : null;
+  return ruling.status?.kind === SUPERSEDED_KIND && !entry.withdrawn ? `R-${id} is superseded` : null;
 }
 
 function entryFindings(entry, label, rulingsById) {
   return [...entry.evidence, ...entry.counterCases]
-    .map((id) => citationProblem(id, rulingsById))
+    .map((id) => citationProblem(id, entry, rulingsById))
     .filter((problem) => problem !== null)
     .map((problem) => formatFinding(label, `D-${entry.id}: ${problem}`));
 }
@@ -87,7 +87,7 @@ function citationFindings(entries, label, rulingsById) {
 
 function qualificationFindings(rulings, entries, label) {
   return unqualifiedEntries(rulings, entries)
-    .map((entry) => formatFinding(`${label}:${entry.line}`, `D-${entry.id}: ${NO_OWNER_RULING}`));
+    .map((entry) => formatFinding(`${label}:${entry.line}`, `D-${entry.id}: ${UNQUALIFIED}`));
 }
 
 // equivalent mutant (StringLiteral on the `?? ''` fallback): any non-empty fallback lacking `DOCTRINE(D-n)` matches nothing, so no input distinguishes it

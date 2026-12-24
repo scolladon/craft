@@ -3,6 +3,7 @@ const SECTION_HEADING_PREFIX = '## ';
 export const DOCTRINE_BULLETS = Object.freeze(['Trigger', 'Rule', 'Evidence', 'Counter-cases']);
 const BULLET = /^- \*\*([^*]+):\*\*(.*)$/;
 const RULING_REF = /\bR-(\d{3,})\b/g;
+const TESTED_REF = /\bR-(\d{3,}) \(tested\)/g;
 const NO_COUNTER_CASES = 'none';
 const COUNTER_CASE_ITEM = /^R-(\d{3,}) — \S/;
 const COUNTER_CASE_SEPARATOR = ';';
@@ -11,8 +12,8 @@ const CODE_FENCE = /^\s*(```|~~~)/;
 const BULLET_LABELS = DOCTRINE_BULLETS.join(', ');
 const MALFORMED_HEADING = 'heading must be "## D-<n> — <title>"';
 
-function rulingRefs(text) {
-  return [...text.matchAll(RULING_REF)].map((match) => match[1]);
+function refsOf(pattern, text) {
+  return [...text.matchAll(pattern)].map((match) => match[1]);
 }
 
 function splitSections(content) {
@@ -61,11 +62,12 @@ function buildEntry(section, id, title) {
     return { entry: null, errors: [{ line: section.line, message: `D-${id}: bullets must be exactly, in order: ${BULLET_LABELS}` }] };
   }
   const [trigger, rule, evidenceText, counterText] = values;
-  const evidence = rulingRefs(evidenceText);
+  const evidence = refsOf(RULING_REF, evidenceText);
+  const tested = refsOf(TESTED_REF, evidenceText);
   const counterCases = counterCaseIds(counterText);
   const errors = checkReferences(id, evidence, counterCases).map((message) => ({ line: section.line, message }));
   const withdrawn = WITHDRAWN_RULE.test(rule);
-  const entry = { id, title, trigger, rule, evidence, counterCases: counterCases ?? [], withdrawn, line: section.line };
+  const entry = { id, title, trigger, rule, evidence, tested, counterCases: counterCases ?? [], withdrawn, line: section.line };
   return { entry, errors };
 }
 

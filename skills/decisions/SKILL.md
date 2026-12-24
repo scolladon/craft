@@ -1,6 +1,6 @@
 ---
 name: decisions
-description: Craft phase 3 - resolve every load-bearing design choice from the sources and ask the user only when the escalation test fires; decisions are recorded as rulings; deviations fold back into the design.
+description: Craft phase 3 - resolve every load-bearing design choice from the sources and ask the user only when the escalation test fires; decisions are recorded as rulings; a rule drafted from an answer becomes doctrine only when one blind sub-agent fails to break it; deviations fold back into the design.
 ---
 
 # craft:decisions
@@ -40,7 +40,8 @@ description: Craft phase 3 - resolve every load-bearing design choice from the s
 
 ## Procedure (default body — a manifest `override:` replaces everything below)
 
-ENTIRELY session-owned — never delegated.
+Session-owned, never delegated, except the one spawn of step 4: the conversation, the register
+and the doctrine writes live in the session.
 
 1. **Triage every candidate (session-owned).** The candidates are the rows of the design doc's
    Decision-candidates section and, when this run produced a requirements doc, of that doc's
@@ -108,6 +109,67 @@ ENTIRELY session-owned — never delegated.
    choice's rationale is voided or altered by another (a later choice can invalidate an
    earlier one's premise — including a ratified fork voiding an adopted choice). If so, the
    affected choice is triaged again by the same test before authoring.
+
+   **Rule test.** Then learn from each answer of step 2. Until every outcome is recorded, write
+   nothing in the tree.
+
+   1. **Judge.** An answer is general when you can name another choice in this repository that the
+      rule would decide. Otherwise it is a one-off: draft nothing. Draft nothing either when a
+      live doctrine entry or an `OWNER` line already states the rule; in the first case the ruling
+      joins that entry's Evidence in step 5. How the answer stands to the recommendation plays no
+      part.
+   2. **Draft** a Trigger and a Rule, as a doctrine entry holds them. The Rule gives the reason,
+      not the name of an option. When the user gave a reason, quote it:
+      `<rule>. The owner: "<words>".` Cut the words that name an option, or the replay proves
+      nothing. The title, the Trigger, the Rule and the reason of each counter-case hold no name
+      of a person or a client, no link, no absolute path, no path outside the repository and no
+      private fact, quoted or not. When the user's words hold one, state the reason without it and without quote marks.
+   3. **Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.
+      The prompt holds these fields and nothing else:
+
+      ```
+      <contract block: contract-assemble.js --descriptor-id decisions, without --inline, no hint>
+      Register: <rulings file, or none>
+      Doctrine: <doctrine file, or none>
+
+      CASE <key>
+      Question: <the question, neutral>
+      Options:
+      A. <option>
+      B. <option>
+      Trigger: <trigger>
+      Rule: <rule>
+      ```
+
+      The key is the trade-off key, without its pick. Answers that share a key and a pick make one
+      case and one ledger line. When their picks differ, spawn no case for that key: its outcome is
+      `rejected counter-case`. The options are in alphabetical order, in
+      one style, with no "recommended" mark; an answer typed in the user's own words is one of
+      them. The question does not say which test fired or what was proposed. Never put the answer,
+      the recommendation, the brief path, the design path, the run id or a ledger path in the
+      prompt.
+   4. **Compare.** You know the answer, the breaker does not. A rule survives when the replay
+      letter is the letter of the user's answer, no counter-case stands, and the scope is
+      `repository`. A counter-case does not stand only when the question put to the user named that
+      ruling as the conflict and the answer reverses it. A ruling that only the breaker found
+      stands. A ruling under `near` settles another question and rejects nothing. Reject also a
+      rule that another settled decision of this run contradicts: that is a `counter-case` the
+      breaker cannot see. A dead spawn, a missing case or an unreadable line is `no-verdict`, which
+      is a rejection; so is each draft on a runner that cannot spawn. A model-availability error
+      follows the retry rule of the run skill: the retry is the same spawn. A rejected rule is not
+      drafted again in the run.
+   5. **Record** one ledger line per key, in one append, before any register write:
+
+      ```
+      RULE(<key>): none — <why>
+      RULE(<key>): survived — Trigger: <trigger> Rule: <rule>
+      RULE(<key>): rejected <replay|counter-case|scope|no-verdict> — <why>
+      ```
+
+      When several checks fail, name the first in that order. The PR body shows a rejection, so
+      the line follows the limit of the draft and holds no secret. For a failed replay, `<why>`
+      names the pick, never the words of the user. With no open run, list the outcomes in the
+      final output.
 5. Author each settled decision — ratified (escalated-and-decided) *and* adopted
    (taken-as-recommended) — as ONE register line, segments in this order:
 
@@ -118,7 +180,8 @@ ENTIRELY session-owned — never delegated.
    ```
 
    The statement is a rule in the phase's own words; the refused list holds the options not
-   chosen; the paths are the governed ones. `<key>` and `<pick>` are kebab-case, at most 40
+   chosen; the paths are the governed ones. The line may be public, so the limit of step 4 on
+   private facts holds for every segment of it. `<key>` and `<pick>` are kebab-case, at most 40
    characters each. `<how>` is the phrase captured in step 2. `Ruled:` records the user's
    judgment; `Adopted: <basis>.` marks what the phase resolved. Run
    `node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/rulings-lint.js" <rulings-file>`
@@ -127,14 +190,24 @@ ENTIRELY session-owned — never delegated.
 
    **Doctrine write.** No dialog: the user vetoes in the PR. After all ruling commits, create
    the doctrine file at the resolved path when absent, with the H1 `# Doctrine` and an intro line
-   (delete it again if no entry is due). Then run
+   (delete it again if no entry is written).
+
+   First write one entry per rule that survived step 4 (`<n>` = highest id + 1): the Trigger and the
+   Rule as tested, and as Evidence the new ruling marked tested, `R-NNN (tested)`, plus the live
+   lines with the same key and pick. Two survivors that state one rule share one entry. Never put
+   the mark on a ruling whose rule was not tested, except on the heir that takes over a marked
+   ruling with the same pick. When step 4 found a live entry that already
+   states the rule, add the ruling to that entry's Evidence, without the mark.
+
+   Then run
    `node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/doctrine-lint.js" <doctrine-file> <rulings-file>`
    and handle each note, again until no note remains:
    - `DUE(<key>)` — write an entry whose Evidence is the named lines (`<n>` = highest id + 1),
      its Trigger and Rule drawn from their statements and refused lists. When an existing entry
-     already covers that trade-off, add the lines to its Evidence instead. When an `OWNER` line
-     already states the rule, add the lines to the Evidence of the withdrawn entry that states the
-     same rule, or write the entry with the Rule
+     already covers that trade-off, add the lines to its Evidence instead. When this run rejected a
+     rule for that key, never reuse its text: the Rule stays inside what the lines agree on. When an
+     `OWNER` line already states the rule, add the lines to the Evidence of the withdrawn entry
+     that states the same rule, or write the entry with the Rule
      `withdrawn — an owner rule; its home is the owner's user doctrine`. The note then stops,
      because the evidence of a withdrawn entry counts. Never write the user doctrine file: the
      owner adds a line there by hand.
@@ -159,11 +232,16 @@ ENTIRELY session-owned — never delegated.
 
    | R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |
    |---|---|---|---|
-   | same pick, or R-N has no key | R-N becomes R-M | — | kept |
-   | other pick, ruled against the recommendation | R-N becomes R-M | the remaining lines with the old pick | rewritten to the new pick |
+   | same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |
+   | other pick, its rule survived step 4, and the rest no longer qualifies | R-N alone | kept | `withdrawn — replaced by D-<n>` |
    | other pick, otherwise | R-N removed | R-M added | kept while the rest still qualifies |
 
-   An entry that no longer qualifies is withdrawn; when no evidence is left, R-M is cited there.
+   A rule that survived is always a new entry, D-<n>, written as above. Never put its mark on the
+   old entry: the unmarked entries below it would then fail the lint. When the old entry stays,
+   narrow its Rule to what its remaining lines settle. An entry that no longer
+   qualifies is withdrawn, and keeps R-N alone as its Evidence: a withdrawn entry may cite a
+   superseded line, and any other line there would silence its own pick. An entry that was already
+   withdrawn changes on the first row only.
    Then emit one `DECISION-REVERSAL(R-N): <scope> -> R-M` line per reversal this run, `<scope>`
    the same string verbatim as the one on the register line so the token and the register
    cannot disagree.

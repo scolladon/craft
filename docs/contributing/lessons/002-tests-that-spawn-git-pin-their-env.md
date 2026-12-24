@@ -13,7 +13,7 @@ evidence:
 source: { run: lessons-corpus, phase: review, date: 2026-10-19 }
 status: active
 supersedes: []
-last-verified: 2026-12-23
+last-verified: 2026-12-24
 ---
 # 002 — Tests that spawn git must pin their environment
 

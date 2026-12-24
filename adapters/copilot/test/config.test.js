@@ -16,6 +16,7 @@ const ROLES = [
   'part-implementer',
   'harness-triager',
   'impact-triager',
+  'rule-breaker',
   'docs-writer',
   'refactor-executor',
   'backlog-ticker',
