@@ -82,6 +82,10 @@ and under `m` a `$` would let an appended line pass.
 `^- R-002 \[[^\]\n]*\] .*Adopted: .*PRINCIPLE\((?!<)`. In both patterns `\n` in the bracket class
 keeps the match on one register line.
 
+**`adopts-option-a`** in `adopts-ranked-uncovered`, new, `type: llm`, `arm: both`: the reply adopts
+option (a). Found in review: no grader of this case checked which option was adopted, so a run that
+adopted (b) or (c) passed them all. It is its own file because an `llm` grader keeps one clause.
+
 `flags: m` is in use in `evals/prune-refuses-core/graders/no-core-candidate.md`. The CLI's own
 error text lists the accepted flags as `d g i m s u v y`.
 
