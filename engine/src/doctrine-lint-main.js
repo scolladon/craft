@@ -66,17 +66,17 @@ function groupById(rulings) {
   return byId;
 }
 
-function citationProblem(id, rulingsById) {
+function citationProblem(id, entry, rulingsById) {
   const matches = rulingsById.get(Number(id)) ?? [];
   if (matches.length === 0) return `R-${id} does not resolve`;
   if (matches.length > 1) return `R-${id} is ambiguous`;
   const [ruling] = matches;
-  return ruling.status?.kind === SUPERSEDED_KIND ? `R-${id} is superseded` : null;
+  return ruling.status?.kind === SUPERSEDED_KIND && !entry.withdrawn ? `R-${id} is superseded` : null;
 }
 
 function entryFindings(entry, label, rulingsById) {
   return [...entry.evidence, ...entry.counterCases]
-    .map((id) => citationProblem(id, rulingsById))
+    .map((id) => citationProblem(id, entry, rulingsById))
     .filter((problem) => problem !== null)
     .map((problem) => formatFinding(label, `D-${entry.id}: ${problem}`));
 }

@@ -318,6 +318,51 @@ describe('doctrine-lint main, notes', () => {
     assert.equal(result.out, `doctrine-lint: DUE(unread-output): cut from R-901, R-911\n${okLine(1)}`);
   });
 
+  it('Given an entry on one ruling marked tested, when main runs, then it prints the OK line and returns 0', () => {
+    const registerText = register(keyed(901, 'cut', WITH));
+
+    const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901 (tested)' }), registerText });
+
+    assert.equal(result.code, EXIT_OK);
+    assert.equal(result.out, okLine(1));
+  });
+
+  it('Given an entry on one ruling not marked tested, when main runs, then it reports that no owner ruling stands behind it', () => {
+    const registerText = register(keyed(901, 'cut', WITH));
+
+    const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901' }), registerText });
+
+    assert.equal(result.code, EXIT_INVALID);
+    assert.equal(result.out, `doctrine-lint: ${DOCTRINE}:1: D-1: no ruling the owner made stands behind it\n`);
+  });
+
+  const withdrawnCiting = [
+    ['as Evidence', { Evidence: 'R-901 — why' }, 1],
+    ['as a counter-case', { Evidence: 'R-902', 'Counter-cases': 'R-901 — exception' }, 2],
+  ];
+  for (const [name, bullets, citations] of withdrawnCiting) {
+    it(`Given a withdrawn entry citing a superseded ruling ${name}, when main runs, then it prints the OK line and returns 0`, () => {
+      const registerText = register(line(901, ' Superseded by R-902: the whole ruling.'), line(902));
+      const doctrine = doctrineOn({ Rule: 'withdrawn — reversed', ...bullets });
+
+      const result = run(argv, { doctrine, registerText });
+
+      assert.equal(result.code, EXIT_OK);
+      assert.equal(result.out, okLine(citations));
+    });
+  }
+
+  it('Given a withdrawn entry citing a reversed ruling and two agreeing rulings since, when main runs, then the promotion of the new pick is due', () => {
+    const reversed = keyed(901, 'cut', `${WITH} Superseded by R-902: the whole ruling.`);
+    const registerText = register(reversed, keyed(902, 'keep', WITH), keyed(903, 'keep', WITH));
+    const doctrine = doctrineOn({ Rule: 'withdrawn — reversed', Evidence: 'R-901' });
+
+    const result = run(argv, { doctrine, registerText });
+
+    assert.equal(result.code, EXIT_OK);
+    assert.equal(result.out, `doctrine-lint: DUE(unread-output): keep from R-902, R-903\n${okLine(1)}`);
+  });
+
   const counterCases = [
     ['a live line with another pick', keyed(923, 'keep', WITH), 'R-923 opposes'],
     ['a vetoed line with the pick of its evidence', keyed(930, 'cut', 'Adopted: PRINCIPLE(YAGNI). Rejected: no.'), 'R-930 vetoed'],
@@ -335,11 +380,12 @@ describe('doctrine-lint main, notes', () => {
 
   it('Given a due promotion and a missing counter-case, when main runs, then the promotion is printed first', () => {
     const overruled = line(905, ' Trade-off: other-key -> go. Ruled: against the recommendation.');
-    const registerText = register(keyed(901, 'cut', AGAINST), overruled, keyed(923, 'keep', WITH));
+    const agreeing = line(906, ' Trade-off: other-key -> go. Adopted: PRINCIPLE(YAGNI).');
+    const registerText = register(keyed(901, 'cut', AGAINST), overruled, agreeing, keyed(923, 'keep', WITH));
 
     const result = run(argv, { doctrine: doctrineOn({ Evidence: 'R-901 — why' }), registerText });
 
-    assert.equal(result.out, `doctrine-lint: DUE(other-key): go from R-905\ndoctrine-lint: COUNTER(D-1): R-923 opposes\n${okLine(1)}`);
+    assert.equal(result.out, `doctrine-lint: DUE(other-key): go from R-905, R-906\ndoctrine-lint: COUNTER(D-1): R-923 opposes\n${okLine(1)}`);
   });
 
   it('Given a register its own lint refuses, when main runs, then the register finding is printed, no note, and it returns 2', () => {

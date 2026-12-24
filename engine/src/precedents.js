@@ -161,8 +161,8 @@ export function precedentIndex(rulings, max) {
 const MIN_INDEPENDENT = 2;
 const isAgainst = (ruling) => ruling.ruled === 'against';
 
-const isBacked = (sources, independent) => sources.some(isAgainst)
-  || (independent.length >= MIN_INDEPENDENT && sources.some(isOwnerRuled));
+const isBacked = (sources, independent) =>
+  independent.length >= MIN_INDEPENDENT && sources.some(isOwnerRuled);
 
 // A line with no key cannot show it agrees with its heir, so it backs only an heir the owner ruled
 // or another line with no key: an adopted keyed line never borrows the owner's voice from it.
@@ -186,18 +186,28 @@ function citedLines(ids, rulings) {
   return rulings.filter(({ id }) => cited.has(id));
 }
 
+const restsOnTestedRuling = (entry, rulings, formers) =>
+  lineagesOf(citedLines(entry.tested, rulings), formers).some(isOwnerRuled);
+
+// An entry written before the first mark follows the rule of its day.
+function entriesBeforeFirstMark(entries) {
+  const first = entries.findIndex(({ tested }) => tested.length > 0);
+  return new Set(first < 0 ? entries : entries.slice(0, first));
+}
+
 // An id with no line is left to the citation check.
-function isUnqualified(entry, rulings, formers) {
+function isUnqualified(entry, { rulings, formers, older }) {
   const lines = citedLines(entry.evidence, rulings);
   if (lines.length === 0) return false;
   const sources = lineagesOf(lines, formers);
   if (!lines.every(isKeyed)) return !sources.some(isOwnerRuled);
-  return !isBacked(sources, sources.filter(isIndependent));
+  if (older.has(entry) && sources.some(isAgainst)) return false;
+  return !restsOnTestedRuling(entry, rulings, formers) && !isBacked(sources, sources.filter(isIndependent));
 }
 
 export function unqualifiedEntries(rulings, entries) {
-  const formers = formersByHeir(rulings);
-  return entries.filter((entry) => !entry.withdrawn && isUnqualified(entry, rulings, formers));
+  const register = { rulings, formers: formersByHeir(rulings), older: entriesBeforeFirstMark(entries) };
+  return entries.filter((entry) => !entry.withdrawn && isUnqualified(entry, register));
 }
 
 // The owner's latest word on the key, superseded or not: retiring it never revives an older pick.
@@ -215,19 +225,10 @@ function uncontestedPick(lines, live, formers) {
   return !vetoed && isBacked(lineagesOf(holders, formers), independent) ? pick : null;
 }
 
-// An `against` ruling promotes at once, and a later ruling for the same pick does not undo that.
-// It speaks only through a live line that descends from it: a fresh adopted line does not speak
-// for a ruling the owner retired or whose heir the owner vetoed.
-function overrulingPick(owner, live, formers) {
-  if (owner === null) return null;
-  const heirs = lineagesOf(live.filter((line) => samePick(line, owner)), formers);
-  return heirs.some(isAgainst) ? owner.tradeOff.pick : null;
-}
-
 // Never a pick other than the one of the owner's latest ruling on the key.
 function duePick(lines, live, formers) {
   const owner = latestOwnerRuling(lines);
-  const pick = overrulingPick(owner, live, formers) ?? uncontestedPick(lines, live, formers);
+  const pick = uncontestedPick(lines, live, formers);
   return owner === null || owner.tradeOff.pick === pick ? pick : null;
 }
 
