@@ -799,3 +799,8 @@ eval-ruling-graders review turns=21 tool_calls=30 tokens=820571 duration_ms=2123
 clear-engine-npm-advisories design turns=9 tool_calls=15 tokens=576817 duration_ms=186693 cache_read=476216 cache_creation=82934 output=17649 avg_ctx=62130 equiv=239552
 clear-engine-npm-advisories implementation turns=27 tool_calls=34 tokens=988669 duration_ms=281339 cache_read=896042 cache_creation=81539 output=11034 avg_ctx=36209 equiv=246752
 clear-engine-npm-advisories planning turns=12 tool_calls=19 tokens=604747 duration_ms=183491 cache_read=517106 cache_creation=71551 output=16066 avg_ctx=49057 equiv=221503
+derive-rule-from-escalation design turns=17 tool_calls=48 tokens=2571600 duration_ms=458667 cache_read=2312126 cache_creation=206183 output=53257 avg_ctx=148138 equiv=755260
+derive-rule-from-escalation implementation turns=78 tool_calls=210 tokens=4126381 duration_ms=1024973 cache_read=3697710 cache_creation=366023 output=62492 avg_ctx=52101 equiv=1139916
+derive-rule-from-escalation planning turns=27 tool_calls=59 tokens=5636284 duration_ms=790843 cache_read=5233322 cache_creation=314865 output=88043 avg_ctx=205490 equiv=1357182
+derive-rule-from-escalation review turns=90 tool_calls=140 tokens=5819279 duration_ms=3648719 cache_read=4670806 cache_creation=1021442 output=126847 avg_ctx=63249 equiv=2378302
+derive-rule-from-escalation validation turns=7 tool_calls=8 tokens=261889 duration_ms=18774 cache_read=218950 cache_creation=40639 output=2286 avg_ctx=37086 equiv=84138
