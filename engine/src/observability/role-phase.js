@@ -33,6 +33,7 @@ const ROLE_TO_PHASE = Object.freeze({
   'requirements-writer': 'requirements',
   'refactor-executor': 'refactoring',
   'impact-triager': 'impact-triage',
+  'rule-breaker': 'decisions',
 });
 
 /**
