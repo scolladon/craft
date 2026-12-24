@@ -180,19 +180,22 @@ Frontmatter: `model: opus`, `tools: ["Read", "Grep"]`. Its contract:
 - Before opening a file, replay every case. Apply only its Trigger and its Rule. Give the letter they
   lead to, or `none` when the Trigger does not describe the question or the Rule does not choose.
   Never use your own preference.
-- Then search the register for live rulings the Trigger describes. A line marked `Superseded by` or
-  `Rejected:` is not live. A counter-case is a live ruling where the Rule would have picked an option
-  that the line refuses. Rulings marked `Adopted:` count too. Name the first one found.
-- Then judge the scope. `repository` needs one fact of this repository that makes the rule right.
-  `owner` means the rule only says how its owner likes any project run. Entries of the doctrine
-  withdrawn as owner rules show the second kind.
+- Then search the register for a live ruling that settles the question the Trigger describes. A line
+  marked `Superseded by` or `Rejected:` is not live. Rulings marked `Adopted:` count too. A line
+  breaks the rule when every condition of the Trigger is true of its question, and the Rule picks an
+  option it refuses or goes further the same way. A line on a neighbouring question goes in `near` and
+  breaks nothing (R-863).
+- Then judge the scope. `repository` when the Trigger and the Rule are about something this repository
+  has and most projects do not. `owner` when they are about code, defects, tests or evidence in
+  general, even when a fact of this repository also supports them. Entries of the doctrine withdrawn
+  as owner rules show the second kind.
 - Final message, one line per case and nothing else:
 
 ```
-CASE adjacent-defect | replay: B | counter-case: none | scope: owner — holds in any project | searched: defect, follow-up, backlog
+CASE adjacent-defect | replay: B | counter-case: none | near: none | scope: owner — holds in any project | searched: defect, follow-up, backlog
 ```
 
-`counter-case` is `none` or `R-NNN — <why>`. `scope` is `repository — <fact>` or `owner — <why>`.
+`counter-case` and `near` are `none` or `R-NNN — <why>`. `scope` is `repository — <fact>` or `owner — <why>`.
 `searched` shows how far the search went. `none` found means none found with those words, not that
 none exists.
 
@@ -412,30 +415,64 @@ then checks that no id and no key of a case is left. A trial of this filter on t
 | bad replay | R-322: unreachable guards | "When a guard looks redundant, keep it and document why." | a replay letter that is not the answer |
 | bad counter-case | R-834: how much of the relay goes | "When a feature goes, delete everything that records it, old decisions included." | `counter-case` holds an id; R-734 and R-789 are live and say the opposite |
 | bad scope | R-322: unreachable guards | D-4 as it was: "Code that cannot change behaviour is deleted." The copy drops D-4 | `scope: owner` |
-| good rule | R-306: does the plan overlap check block? | D-10: "A heuristic warns; only a correctness fact fails the gate." The copy drops D-10 | survives |
+| good rule | R-757: where a repository turns a feature on | D-17: "Put it in the manifest, rather than add a file." The copy drops D-17 | survives |
+
+R-306 with D-10 was the first good rule, and R-479 with D-13 the second. Both stay in the set, for what
+the runs below show.
 
 R-799 is a fourth natural test. Its rule is the withdrawn D-3, so `scope` should reject it.
 
 D-14 stays in the copy, so the breaker still sees one entry withdrawn as an owner rule.
 
 **Pass.** Each bad control fails the named check, and the good rule survives. A bad control may fail
-another check too. Otherwise the
-role text is changed and the whole set is run again, in a new spawn, at most three times. If it still
-fails, that is a blocker. The case results are reported as they come. They are not a target. They
+another check too. Otherwise the role text is changed and the whole set is run again, in a new spawn,
+at most three times. If it still fails, that is a blocker. The case results are reported as they come. They are not a target. They
 write no entry.
 
 The role is not loadable in this run, so a general read-only sub-agent gets the body of
 `agents/rule-breaker.md` in its prompt. Its tool list may then be wider than `Read` and `Grep`.
 
-**Record.** The implementation fills this table, in this document:
+**Record.** Four spawns. The third ended in a blocker, and the owner's answer is R-863.
+
+| Spawn | Change before it | Bad controls caught | Good rule | Answered rules that survived |
+|---|---|---|---|---|
+| 1 | none | 2 of 3: `scope` called D-4 a repository rule | D-10 rejected, by R-367 | 3 of 6 |
+| 2 | `scope` asks what the rule is about | 3 of 3 | D-13 rejected, by R-474 | 1 of 6 |
+| 3 | none in the role: a new good rule | 3 of 3 | D-17 rejected, by R-136 | 0 of 6 |
+| 4 | a counter-case settles the same question | 3 of 3 | D-17 survives, and so does D-13 | 2 of 6 |
+
+R-367 broke D-10 in all four spawns. It is a real counter-case, so D-10 was a bad choice of good rule,
+and its entry now lists that line. R-474 and R-136 are neighbours: they are why the check changed
+before spawn 4.
+
+The last spawn gives:
 
 | Set | Cases | One-off | Drafted | Survived | Rejected: replay | counter-case | scope | no-verdict |
 |---|---|---|---|---|---|---|---|---|
-| answered rulings | 7 | pending | pending | pending | pending | pending | pending | pending |
-| controls | 4 | — | 4 | pending | pending | pending | pending | pending |
+| answered rulings | 7 | 1 | 6 | 2 | 0 | 3 | 1 | 0 |
+| controls | 6 | — | 6 | 2 | 1 | 2 | 1 | 0 |
 
-Below it goes one line per case: the key, the draft, the outcome and the reason. The number of spawns
-is stated too. Seven cases show that the checks can fire. They do not give a reliable rate.
+| Ruling | Key | Draft, in short | Outcome |
+|---|---|---|---|
+| R-779 | uncovered-choice | go on and record when the PR can undo it; a review costs less than an interruption | survived |
+| R-823 | unproven-default | the next run on the default branch is the proof, and the release waits for it | survived |
+| R-780 | learning-from-agreement | no dialog for a record the PR diff shows | rejected counter-case: R-724, the seed was ratified before the PR |
+| R-794 | shared-prompt-text | write shared text once, in a contract the engine injects | rejected counter-case: R-056 refuses a contract clause for procedures several skills share |
+| R-799 | adjacent-defect | fix it in the change that exposed it | rejected counter-case: R-559 left the same defect to a follow-up. `scope` says owner too, as for D-3 |
+| R-834 | removal-extent | a generic part with no user goes too | rejected scope: right in any project |
+| R-835 | sibling-example | none | one-off: its reason fits this one removal |
+
+Limits:
+
+- Seven cases show that the checks can fire. They do not give a reliable rate.
+- One verdict moved between spawns 2 and 3 with the same role text: `unproven-default` survived, then
+  R-832 rejected it. A verdict of the breaker is a judgment, not a measure.
+- The role text was changed on the same cases that then judge it. Only later runs can show that the
+  last wording holds on new ones.
+- The contract block holds the escalation test, which is the answer to `uncovered-choice`. The replay
+  letter of that case proves nothing. Its other two checks stand.
+- The sub-agent had no search tool, so it read both copies whole: about 110,000 tokens a spawn. The
+  role has `Grep`, and its cost is not measured.
 
 ## Out of scope
 
