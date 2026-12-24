@@ -121,9 +121,9 @@ and the doctrine writes live in the session.
    2. **Draft** a Trigger and a Rule, as a doctrine entry holds them. The Rule gives the reason,
       not the name of an option. When the user gave a reason, quote it:
       `<rule>. The owner: "<words>".` Cut the words that name an option, or the replay proves
-      nothing. The Trigger and the Rule hold no name of a person or a client, no link, no path
-      outside the repository and no private fact, quoted or not. When the user's words hold one,
-      state the reason without it and without quote marks.
+      nothing. The title, the Trigger and the Rule hold no name of a person or a client, no link,
+      no absolute path, no path outside the repository and no private fact, quoted or not. When the
+      user's words hold one, state the reason without it and without quote marks.
    3. **Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.
       The prompt holds these fields and nothing else:
 
@@ -150,8 +150,9 @@ and the doctrine writes live in the session.
       prompt.
    4. **Compare.** You know the answer, the breaker does not. A rule survives when the replay
       letter is the letter of the user's answer, no counter-case stands, and the scope is
-      `repository`. A counter-case that this run reverses does not stand: the answer overturned it.
-      A ruling under `near` settles another question and rejects nothing. Reject also a
+      `repository`. A counter-case does not stand only when the question put to the user named that
+      ruling as the conflict and the answer reverses it. A ruling that only the breaker found
+      stands. A ruling under `near` settles another question and rejects nothing. Reject also a
       rule that another settled decision of this run contradicts: that is a `counter-case` the
       breaker cannot see. A dead spawn, a missing case or an unreadable line is `no-verdict`, which
       is a rejection; so is each draft on a runner that cannot spawn. A model-availability error
@@ -179,7 +180,8 @@ and the doctrine writes live in the session.
    ```
 
    The statement is a rule in the phase's own words; the refused list holds the options not
-   chosen; the paths are the governed ones. `<key>` and `<pick>` are kebab-case, at most 40
+   chosen; the paths are the governed ones. The line may be public, so the limit of step 4 on
+   private facts holds for every segment of it. `<key>` and `<pick>` are kebab-case, at most 40
    characters each. `<how>` is the phrase captured in step 2. `Ruled:` records the user's
    judgment; `Adopted: <basis>.` marks what the phase resolved. Run
    `node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/rulings-lint.js" <rulings-file>`
@@ -231,14 +233,15 @@ and the doctrine writes live in the session.
    | R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |
    |---|---|---|---|
    | same pick, or R-N has no key | R-N becomes R-M, with its mark | — | kept |
-   | other pick, its rule survived step 4, and the rest no longer qualifies | kept | kept | `withdrawn — replaced by D-<n>` |
+   | other pick, its rule survived step 4, and the rest no longer qualifies | R-N alone | kept | `withdrawn — replaced by D-<n>` |
    | other pick, otherwise | R-N removed | R-M added | kept while the rest still qualifies |
 
    A rule that survived is always a new entry, D-<n>, written as above. Never put its mark on the
    old entry: the unmarked entries below it would then fail the lint. When the old entry stays,
    narrow its Rule to what its remaining lines settle. An entry that no longer
-   qualifies is withdrawn, and keeps R-N as its Evidence: a withdrawn entry may cite a superseded
-   line. Citing R-M there would silence the new pick for good.
+   qualifies is withdrawn, and keeps R-N alone as its Evidence: a withdrawn entry may cite a
+   superseded line, and any other line there would silence its own pick. An entry that was already
+   withdrawn changes on the first row only.
    Then emit one `DECISION-REVERSAL(R-N): <scope> -> R-M` line per reversal this run, `<scope>`
    the same string verbatim as the one on the register line so the token and the register
    cannot disagree.

@@ -107,15 +107,18 @@ session." `skills/impact-triage/SKILL.md` uses that form.
 2. **Draft.** Write a Trigger and a Rule, as an entry holds them. The Rule gives the reason, not the
    name of an option. When the owner gave a reason, quote it: `<rule>. The owner: "<words>".`
    - The quote is the reason only. Words that name an option are cut, or the replay proves nothing.
-   - The register and the doctrine may be public. The Trigger and the Rule hold no name of a person or
-     a client, no link, no path outside the repository and no private fact, quoted or not. When the
-     owner's words hold one, state the reason without it and without quote marks.
+   - The register and the doctrine may be public. The title, the Trigger and the Rule hold no name of
+     a person or a client, no link, no absolute path, no path outside the repository and no private
+     fact, quoted or not. When the owner's words hold one, state the reason without it and without
+     quote marks. The register line holds to the same limit.
 3. **Spawn** `craft:rule-breaker` once, with every draft. See "The prompt".
 4. **Compare.** The session, not the breaker, knows the answer. A rule survives when the replay
    letter is the letter of the owner's answer, no counter-case stands, and the scope is the
-   repository. A counter-case that this run reverses does not stand: at spawn time the old line is
-   still live, and the closed prompt cannot say that the answer overturns it. That is why the role
-   names every counter-case, not the first. The session also rejects a rule that another settled decision of this run
+   repository. A counter-case does not stand only when the question put to the owner named that ruling as
+   the conflict and the answer reverses it: at spawn time the old line is still live, and the closed
+   prompt cannot say that the answer overturns it. A ruling that only the breaker found stands, or
+   the session could wave away any counter-case. The role names every counter-case, not the first,
+   so that the reversed one hides no other. The session also rejects a rule that another settled decision of this run
    contradicts: the breaker cannot see those.
 5. **Record** one ledger line per key, before any register write. Answers that share a key and a
    pick are one case. When their picks differ, the outcome is `rejected counter-case`, with no case.
@@ -199,7 +202,7 @@ Frontmatter: `model: opus`, `tools: ["Read", "Grep"]`. Its contract:
 CASE adjacent-defect | replay: B | counter-case: none | near: none | scope: owner — holds in any project | searched: defect, follow-up, backlog
 ```
 
-`counter-case` and `near` are `none` or `R-NNN — <why>`. `scope` is `repository — <fact>` or `owner — <why>`.
+`counter-case` and `near` are `none` or `R-NNN — <why>`; several counter-cases are joined by `; `. `scope` is `repository — <fact>` or `owner — <why>`.
 `searched` shows how far the search went. `none` found means none found with those words, not that
 none exists.
 
@@ -316,7 +319,7 @@ known. Row 1 stays, and a mark moves with its id. Rows 2 and 3 become:
 
 | R-M against R-N, cited as evidence | Evidence | Counter-cases | Rule |
 |---|---|---|---|
-| other pick, its rule survived, and the rest no longer qualifies | kept | kept | `withdrawn — replaced by D-<n>` |
+| other pick, its rule survived, and the rest no longer qualifies | R-N alone | kept | `withdrawn — replaced by D-<n>` |
 | other pick, otherwise | R-N removed | R-M added | kept while the rest still qualifies |
 
 A rule that survived is always a new entry, D-<n>, written in step 5 like any other. An old entry that
@@ -328,8 +331,10 @@ that still oppose the new entry come back as `COUNTER` notes.
 
 An entry that no longer qualifies is withdrawn. Today, when no evidence is left, it cites R-M. That
 silences the owner's new pick for ever: the probe shows no `DUE` after a second agreeing line, which
-breaks R6. So the withdrawn entry keeps R-N instead, and the lint allows it. A superseded line silences
-nothing, so an owner who goes from one pick to another and back is heard again. A one-ruling entry
+breaks R6. So the withdrawn entry keeps R-N alone instead, and the lint allows it. Any other line there would
+silence its own pick. A cited line silences its pick until the owner rules for another one on the key.
+So a vetoed promotion does not come back when its lines are only replaced by lines that agree, and an
+owner who goes from one pick to another and back is heard again. A one-ruling entry
 will be the usual shape after this change, so this path is not rare.
 
 ### Files that change
@@ -368,7 +373,7 @@ will be the usual shape after this change, so this path is not rare.
 | 6 | What the lint asks of a one-ruling entry | (a) a `(tested)` mark on the evidence id; (b) nothing beyond an owner ruling; (c) one mark per check | **(a)** | (b) lets an untested entry pass unseen. (c) records nothing the PR line does not. Trade-off: test-evidence -> mark-on-the-id. Basis: PRINCIPLE(a fixed greppable token for anything recorded), DOCTRINE(D-10). |
 | 7 | What a withdrawn entry cites after a reversal | (a) the old line, which the lint then allows; (b) the new line, as today | **(a)** | (b) silences the owner's new pick, shown by the probe. R-838 is about an entry that keeps its Rule. Trade-off: withdrawn-entry-evidence -> keep-the-old-line. Basis: BRIEF(the existing path can still promote it), PRINCIPLE(fix the root cause). |
 | 8 | From when the mark is mandatory for an `against` ruling | (a) from the first entry that uses it; (b) at once; (c) never | **(a)** | (b) breaks entries that another repository wrote under 4.0.0. (c) leaves the `against` path untested for ever. D-2 refuses a compatibility fallback for a proven hole; these entries are not one. Trade-off: format-start -> first-use. Basis: PRECEDENT(R-784), R-790. |
-| 9 | How the owner's reason is quoted | (a) a short quote with no name, path, link or private fact, else a paraphrase; (b) always word for word | **(a)** | The doctrine can be public. Trade-off: owner-words-in-an-entry -> public-part-only. Basis: BRIEF(quoting the reason when one was given), R-805. |
+| 9 | How the owner's reason is quoted | (a) a short quote with no name of a person or a client, no link, no absolute path, no path outside the repository and no private fact, else a paraphrase without it; (b) always word for word | **(a)** | The doctrine can be public. Trade-off: owner-words-in-an-entry -> public-part-only. Basis: BRIEF(quoting the reason when one was given), R-805. |
 | 10 | Which rulings the validation replays | (a) the seven lines with a `Ruled:` segment; (b) every line without `Adopted:`, 553 live ones; (c) a sample of (b) | **(a)** | Only the segment proves that the owner answered a question. The older lines do not say so. Trade-off: validation-set -> recorded-answers. Basis: BRIEF(replay the answered rulings already in the register), PRINCIPLE(every finding carries proof). |
 | 11 | What proves the session's part of the step | (a) one eval case, written and not run; (b) wait for the first live run alone | **(a)** | No free test shows that a session judges, drafts, spawns and compares. Trade-off: prompt-behaviour-proof -> unrun-eval-case. Basis: PRECEDENT(R-832). |
 

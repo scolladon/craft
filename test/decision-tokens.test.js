@@ -17,6 +17,7 @@ const DOCUMENTATION_SKILL_PATH = path.join('skills', 'documentation', 'SKILL.md'
 const NEW_TOKENS = ['DECISION-REVERSAL(', 'MEMORY-RETRACT('];
 const RULE_TOKEN = 'RULE(<key>):';
 const RULE_RESUME_PHRASE = "A key with a `RULE(<key>):` line is not tested again: take its outcome, and the text of a survivor, from that line.";
+const RULE_PER_KEY = 'one line per key of the answered questions';
 const RULE_SURVIVOR_FORM = 'RULE(<key>): survived — Trigger: <trigger> Rule: <rule>';
 const RULE_FORM_HOMES = [
   ['the token table of the run skill', RUN_SKILL_PATH, /^### Run-record tokens/, /^## Phase walk/],
@@ -72,6 +73,21 @@ for (const [name, file, start, end] of RULE_FORM_HOMES) {
     assert.ok(sut.includes(RULE_SURVIVOR_FORM));
   });
 }
+
+for (const [name, file, start, end] of RULE_FORM_HOMES.filter(([, file]) => file !== DECISIONS_SKILL_PATH)) {
+  test(`Given ${name}, when read, then it counts one line per key`, () => {
+    const sut = readRegion(file, start, end);
+
+    assert.ok(sut.includes(RULE_PER_KEY));
+  });
+}
+
+test('Given the token vocabulary of the run-record spec, when read, then a rule line holds no private fact', () => {
+  const sut = readRegion(RUN_RECORD_SPEC_PATH, /^## Token vocabulary/, /^## Compaction survival/);
+
+  assert.ok(sut.includes('the line carries no name of a person or a client, no link, no absolute path, no path outside the repository and no private fact, no secret and no env assignment.'));
+  assert.ok(sut.includes('After a failed replay, `<why>` names the pick, never the words of the user.'));
+});
 
 test('Given the phase walk of the run skill, when read, then the decisions phase spawns the rule-breaker at most once', () => {
   const sut = readRegion(RUN_SKILL_PATH, /^## Phase walk/, /^## Cross-phase invariants/);

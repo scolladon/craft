@@ -334,7 +334,9 @@ test(
       'A line marked `Superseded by` or `Rejected:` is not live. A line marked `Adopted:` counts too.',
       'A line breaks the rule only when both hold: every condition of the Trigger is true of the question that line settles, and the Rule picks an option that line refuses, or goes further the same way.',
       'Name every counter-case found.',
-      'A line that settles a neighbouring question goes in `near`',
+      'several joined by `; `',
+      'never change a letter once a file is open',
+      'A line that settles a neighbouring question goes in `near` and breaks nothing.',
       'so that the rule would be as right in any project',
     ]) {
       assert.ok(sut.includes(token), `body should mention ${token}`);
