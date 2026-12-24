@@ -40,8 +40,10 @@ subjects:
     traversal containment as `load`), optional `validators` (the same validate-on-read map
     `load` takes), optional `caps`, and optional `run` provenance (`{ run, commit, date }`). A
     delta observation that fails its concern's validator is dropped before reconciliation, so a
-    save never writes an entry the next `load` would evict; retractions are never dropped. A `ref` that escapes the root skips the write with a `writeNote`
-    warning — it never writes outside the repo. `save` reads `view.degraded`: a view that never
+    save never writes an entry the next `load` would evict; retractions are never dropped. A
+    `delta` that observes one merge key more than once counts as one observation: the last one
+    wins, except that a retraction wins in any order. A `ref` that escapes the root skips the
+    write with a `writeNote` warning — it never writes outside the repo. `save` reads `view.degraded`: a view that never
     saw the store's real content must never be reconciled and flushed, because that composes two
     individually-correct behaviours into a destructive one — a delta-only rewrite that silently
     erases every accumulated entry the read never saw.

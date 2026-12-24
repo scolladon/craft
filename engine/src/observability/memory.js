@@ -469,38 +469,19 @@ function refreshedEntry(entry, obs, concern, provenance) {
 
 /**
  * Collect ADDED entries for one concern: observations that were not REFRESHED.
- * Retraction-marked observations are excluded — a retraction whose key matches
- * nothing stored must never add the entry it meant to kill.
+ * Reads the same indexed decision as the REFRESH path, never the raw delta, so a
+ * key observed twice is added once and a retracted key is never added.
  *
  * @param {string} concern
- * @param {Array<{ concern: string, payload: object, retract?: boolean }>} delta
+ * @param {Map<string, { concern: string, payload: object, retract?: boolean }>} observedMap
  * @param {Set<string>} refreshedKeys
  * @param {{ run: string, commit: string, date: string }} provenance
  * @returns {object[]}
  */
-function addedEntries(concern, delta, observedMap, refreshedKeys, provenance) {
-  return delta
-    .filter(obs => obs.concern === concern && !isRetractedKey(concern, obs, observedMap)
-      && !refreshedKeys.has(entryKey(concern, obs.payload)))
-    .map(obs => ({ concern, ...obs.payload, confidence: FLOOR + STEP, provenance }));
-}
-
-/**
- * The ADDED path must read the SAME indexed decision the REFRESH path reads.
- * Filtering the raw delta instead would let a retraction and a plain
- * observation for one key disagree: the reconciler drops the entry when it is
- * stored, while ADDED resurrects it at FLOOR + STEP when it is not.
- * @param {string} concern
- * @param {{ payload: object, retract?: boolean }} obs
- * @param {Map<string, object>} observedMap
- * @returns {boolean}
- */
-function isRetractedKey(concern, obs, observedMap) {
-  // equivalent mutant (OptionalChaining): observedMap is always indexDelta(delta) —
-  // built from the SAME array `obs` is drawn from (see reconcile/addedEntries) — so
-  // obs's own key is always present in the map; the `?.` guards a lookup that can
-  // never miss at this call site.
-  return Boolean(observedMap.get(entryKey(concern, obs.payload))?.retract);
+function addedEntries(concern, observedMap, refreshedKeys, provenance) {
+  return [...observedMap]
+    .filter(([key, obs]) => obs.concern === concern && !obs.retract && !refreshedKeys.has(key))
+    .map(([, obs]) => ({ concern, ...obs.payload, confidence: FLOOR + STEP, provenance }));
 }
 
 /**
@@ -515,21 +496,16 @@ function isRetractedKey(concern, obs, observedMap) {
  * @param {string} concern
  * @param {object[]} existing
  * @param {Map<string, { concern: string, payload: object, retract?: boolean }>} observedMap
- * @param {Array<{ concern: string, payload: object, retract?: boolean }>} delta
  * @param {{ run: string, commit: string, date: string }} provenance
  * @returns {object[]}
  */
-function reconcileConcern(concern, existing, observedMap, delta, provenance) {
+function reconcileConcern(concern, existing, observedMap, provenance) {
   const refreshedKeys = new Set();
   const reconciled = [];
 
   for (const entry of existing) {
     const k = entryKey(concern, entry);
     const obs = observedMap.get(k);
-    // Retracted: drop (nothing pushed to reconciled). Not tracked in
-    // refreshedKeys — isRetractedKey already excludes this observation's key
-    // from addedEntries on its own (it reads the same observedMap), so a
-    // second bookkeeping set here was dead weight.
     if (obs?.retract) continue;
     if (obs !== undefined) {
       refreshedKeys.add(k);
@@ -540,7 +516,7 @@ function reconcileConcern(concern, existing, observedMap, delta, provenance) {
     }
   }
 
-  return [...reconciled, ...addedEntries(concern, delta, observedMap, refreshedKeys, provenance)];
+  return [...reconciled, ...addedEntries(concern, observedMap, refreshedKeys, provenance)];
 }
 
 /**
@@ -558,7 +534,7 @@ function reconcile(loadedEntries, delta, provenance) {
   return Object.fromEntries(
     CONCERNS.map(concern => [
       concern,
-      reconcileConcern(concern, loadedEntries[concern] ?? [], observedMap, delta, provenance),
+      reconcileConcern(concern, loadedEntries[concern] ?? [], observedMap, provenance),
     ])
   );
 }
