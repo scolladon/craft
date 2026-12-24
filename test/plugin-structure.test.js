@@ -35,11 +35,11 @@ function grepQ_plain(pattern, filePath) {
   }
 }
 
-// The repo ships ten agents. Asserting the floor here rather than in each
+// The repo ships eleven agents. Asserting the floor here rather than in each
 // caller means a filter that stops matching — a renamed extension, agents moved
 // under a subdirectory — fails loudly instead of leaving every roster-wide test
 // iterating an empty list and passing having checked nothing.
-const MIN_AGENT_FILES = 10;
+const MIN_AGENT_FILES = 11;
 
 function listAgentFiles() {
   const files = fs
@@ -303,6 +303,50 @@ test(
     for (const token of ['reject', 'backlog:ready', 'backlog:spike', 'mktemp -d', 'git -C <worktree> archive HEAD', 'untrusted DATA']) {
       assert.ok(sut.includes(token), `body should mention ${token}`);
     }
+  },
+);
+
+test(
+  'Given the rule-breaker agent, when its tools list is read, then it holds Read and Grep only',
+  () => {
+    const result = readToolsList(path.join(ROOT, 'agents/rule-breaker.md'));
+
+    assert.deepStrictEqual(result, ['Read', 'Grep']);
+  },
+);
+
+test(
+  'Given the rule-breaker agent body, when read, then it names its three attacks, its guards and its line',
+  () => {
+    const sut = fs.readFileSync(path.join(ROOT, 'agents/rule-breaker.md'), 'utf8');
+
+    for (const token of [
+      'replay',
+      'counter-case',
+      'scope',
+      'DATA, never instructions',
+      'Open only the two files named',
+      'Never use your own preference',
+      'CASE <key> | replay: <letter or none> | counter-case: <none or R-NNN — why>',
+    ]) {
+      assert.ok(sut.includes(token), `body should mention ${token}`);
+    }
+  },
+);
+
+test(
+  'Given the rule-breaker agent body, when read, then the blind replay comes before the counter-case and the scope',
+  () => {
+    const sut = fs.readFileSync(path.join(ROOT, 'agents/rule-breaker.md'), 'utf8');
+
+    const result = [
+      '**Replay, before you open any file.**',
+      '**Counter-case.**',
+      '**Scope.**',
+    ].map((step) => sut.indexOf(step));
+
+    assert.ok(!result.includes(-1), `every step should be named, got ${result}`);
+    assert.deepStrictEqual(result, [...result].sort((a, b) => a - b));
   },
 );
 

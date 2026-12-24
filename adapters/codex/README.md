@@ -1,7 +1,7 @@
 # @craft/adapter-codex
 
 Native OpenAI Codex CLI plugin binding for the craft workflow. Everything this binding
-supplies lives under `adapters/codex/`: the guard hook, the nine role agents, and the
+supplies lives under `adapters/codex/`: the guard hook, the role agents, and the
 `craft-run` entrypoint skill. How each one reaches Codex differs, and only one of the
 three arrives through the marketplace entry — read *Load* before assuming otherwise.
 
@@ -40,7 +40,7 @@ named above, exactly one arrives this way:
   install registers no hook whatsoever. It must be wired by hand (below); the trust key
   observed live on 0.145.0 shows where the working hook actually comes from —
   `<CODEX_HOME>/config.toml:pre_tool_use:0:0`.
-- **The nine agents — no.** The pinned plugin-manifest shape carries no `agents` field at
+- **The role agents — no.** The pinned plugin-manifest shape carries no `agents` field at
   all, and `agents/craft-*.md` sits outside the plugin directory. How Codex picks the
   agent files up was never probed; what is pinned is only that a marketplace install does
   not carry them.

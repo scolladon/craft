@@ -948,6 +948,7 @@ test('Given a models map naming every valid agent role key, when validateManifes
         'docs-writer': 'sonnet',
         'backlog-ticker': 'sonnet',
         'impact-triager': 'opus',
+        'rule-breaker': 'opus',
       },
     },
     { fileExists: ALWAYS_EXISTS },

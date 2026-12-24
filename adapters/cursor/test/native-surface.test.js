@@ -27,6 +27,7 @@ const ROLES = [
   'refactor-executor',
   'requirements-writer',
   'reviewer',
+  'rule-breaker',
 ];
 
 const PROVENANCE_REF = /\b(ADR-?\d+|P\d+|Part\s+\d+|backlog\s*#\d+)\b/i;

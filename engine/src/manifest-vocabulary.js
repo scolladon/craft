@@ -40,7 +40,7 @@ export const SCRIPT_FIELDS = Object.freeze(new Set(['post-setup', 'pre-teardown'
 export const MODELS_KEYS = Object.freeze(new Set([
   'fallback', 'designer', 'planner', 'reviewer',
   'part-implementer', 'refactor-executor', 'harness-triager',
-  'docs-writer', 'backlog-ticker', 'impact-triager',
+  'docs-writer', 'backlog-ticker', 'impact-triager', 'rule-breaker',
 ]));
 
 /** Old agent name that has been renamed to `harness-triager`. */

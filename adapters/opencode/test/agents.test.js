@@ -15,6 +15,7 @@ const ROLE_TIERS = {
   planner: 'opus',
   reviewer: 'opus',
   'impact-triager': 'opus',
+  'rule-breaker': 'opus',
   'requirements-writer': 'opus',
   'part-implementer': 'sonnet',
   'harness-triager': 'sonnet',
@@ -179,6 +180,18 @@ describe('craft-<role>.md — permission capability contract', () => {
     const result = readPermission('impact-triager');
 
     assert.equal(result.edit, 'deny');
+  });
+
+  it('Given the read-only rule-breaker, when permissions are parsed, then edit is deny', () => {
+    const result = readPermission('rule-breaker');
+
+    assert.equal(result.edit, 'deny');
+  });
+
+  it('Given the read-only rule-breaker, when permissions are parsed, then bash is deny', () => {
+    const result = readPermission('rule-breaker');
+
+    assert.equal(result.bash, 'deny');
   });
 
   it('Given the backlog-ticker (the session commits its flip, not the ticker), when permissions are parsed, then bash is deny', () => {
