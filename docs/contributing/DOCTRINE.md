@@ -66,7 +66,7 @@ whose home is the owner's user doctrine.
 - **Trigger:** A lint or detector is proposed as blocking.
 - **Rule:** A heuristic warns and leaves the exit code unchanged; only a correctness fact fails the gate.
 - **Evidence:** R-306, R-312, R-324, R-730
-- **Counter-cases:** none
+- **Counter-cases:** R-367 — the plan file ceiling blocks, although a size limit is a heuristic
 
 ## D-11 — One verdict, one implementation, shared by every caller
 - **Trigger:** The same verdict, predicate or procedure is composed in more than one place.
