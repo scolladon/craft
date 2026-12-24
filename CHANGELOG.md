@@ -7,6 +7,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Security
+- `js-yaml`, the production YAML parser, moves from 4.2.0 to 4.3.3. This clears GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj and GHSA-2883-xcg3-v3hh. A YAML file is now refused when its `<<` merges total more than 10000 steps (one per merged mapping, plus one per key in it), or when it has a binary mapping key.
+
 ## [4.0.0] - 2026-12-23
 
 ### Breaking

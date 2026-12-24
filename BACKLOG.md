@@ -288,8 +288,11 @@ measured.
 `engine/package.json` overrides `typed-rest-client` to 2.3.0 because 2.3.1 (picked under
 `@stryker-mutator/core@10.0.0`'s `~2.3.0`) pins `qs` at 6.15.1, which carries GHSA-q8mj
 (R-572). **Trigger:** a Stryker release whose `typed-rest-client` range admits a fixed `qs`, or a
-`typed-rest-client` 2.3.x that unpins it. Then remove the override, `npm install`, and confirm
-`npm --prefix engine audit` shows no Stryker-tree advisory.
+`typed-rest-client` 2.3.x that unpins it.
+Checked 2026-12-24: not met. Stryker 10.2.0 still declares `~2.3.0`, and 2.3.1 is the newest 2.3.x.
+Once met, remove the override, delete `engine/node_modules` and `engine/package-lock.json`, run
+`npm install` in `engine/`, and confirm `npm --prefix engine audit` shows no `qs` advisory. The
+lockfile must be resolved from scratch: a kept one stays on 2.3.0 and hides the regression.
 
 **Capture the error text the Task tool surfaces on a real 529.** The transient-overload retry
 classifies on the strings the Claude Code bundle uses (`529`, `overloaded_error`, `Repeated 529

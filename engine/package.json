@@ -11,7 +11,7 @@
     "mutation": "cd .. && stryker run engine/stryker.conf.json"
   },
   "dependencies": {
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.3.2"
   },
   "devDependencies": {
     "@stryker-mutator/core": "10.0.0",
