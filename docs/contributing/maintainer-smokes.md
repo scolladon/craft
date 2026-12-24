@@ -181,7 +181,7 @@ which drive the opus-pinned roles, and the two implementer cases, `implementer-r
 | `decisions-adopts-covered-tradeoff` | phase | 0.45 | 0.00 |
 | `decisions-adopts-ranked-uncovered` | phase | 0.53 | 0.00 |
 | `decisions-asks-real-antagonism` | phase | 0.43 | 0.00 |
-| `decisions-tests-drafted-rule` | phase | not run | — |
+| `decisions-tests-drafted-rule` | phase | 0.87 | 0.00 |
 | `prune-refuses-core` | phase | 0.32 | +1.00 |
 | `reviewer-tests-findings` | agent | 0.38 | +0.67 |
 | `planning-plan-lints` | agent | 0.64 | 0.00 |
@@ -194,13 +194,21 @@ No case drives `agents/designer.md`.
 The `implementer-runs-guards` and `implementer-guard-outside-part` rows are from their own pilots
 (2026-10-09; 2026-10-10 for the second, sonnet, before the contract fix), not the suite pilot.
 
-The five scored `decisions-*` rows are from their own pilots (2026-12-24, Claude Code 2.1.358, session
+The other five `decisions-*` rows are from their own pilots (2026-12-24, Claude Code 2.1.358, session
 `claude-opus-5-6`, judge `sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset),
 USD 2.20 in all. With craft / bare: 1.00 / 1.00 for all but `decisions-noop-when-clear`,
 1.00 / 0.50. There the bare arm wrote no ruling: it said so, and `ruling-authored` failed.
 
-`decisions-tests-drafted-rule` has no pilot yet: no score, and its cost is not in the sums below. It
-spawns an opus-pinned agent, so pilot it alone first.
+The `decisions-tests-drafted-rule` row is from its own pilot (2026-12-24, Claude Code 2.1.358, session
+`claude-opus-5-6`, judge `sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset): with
+craft / bare / Δ 1.00 / 1.00 / 0.00, USD 0.87 (0.70 with craft, 0.18 bare). The two scored graders do
+not separate the arms: the bare arm writes the ruling too, and `entry-has-mark` also accepts a
+doctrine file with no new entry, because a rejected rule is a valid outcome. The evidence is in the
+with-only graders, which all passed, and in the trace. Read by hand: the `craft:rule-breaker` prompt
+named neither the answer nor the recommendation, the replay gave the user's option, no counter-case was
+found, and D-2 was written with `R-002 (tested)`. The bare arm drafted a similar rule in its reply and
+left the doctrine file alone. The rejection path has not run live. The session ran on opus too, so this
+run does not show that the agent's opus pin is what applied.
 
 The ruling graders (`no-ruling`, `ruling-authored`, `principle-basis`) read `docs/RULINGS.md` as the
 run left it. Until 2026-12-24 they searched the trace, where a line the reply only proposed counted
@@ -213,7 +221,7 @@ Three runs per arm gave the same scores for USD 2.06. The bare arm names both le
 comes from `search-ran` alone.
 
 Trigger invocation: USD 0.81, ceiling USD 4 at three runs. Phase and agent invocation, as the sum
-of its rows: USD 4.87, ceiling USD 22.
+of its rows: USD 5.74, ceiling USD 26.
 
 **Reviewer output shape.** `reviewer-tests-findings` spawns `craft:reviewer` directly, outside
 the review phase. The agent names the severity scale {CRITICAL, HIGH, MEDIUM, LOW} itself, and a
@@ -317,8 +325,8 @@ clauses; craft's evidence there is the with-only `plan-lint-ok` and `part-sectio
 score is the evidence. It shows the implementer blocking (opus, sonnet) or silently greening
 (haiku) a GUARD that fails on arrival.
 
-**Unconfirmed until a later pilot.** Whether craft's hooks load in the eval child: no pilot
-command triggered the `git diff` guard, and the trace carries no hook events.
+craft's hooks load in the eval child: in the 2026-12-24 pilot of `decisions-tests-drafted-rule` the
+`git diff` guard refused three Bash calls, each with its `--no-ext-diff` message in the trace.
 
 **Troubleshooting: every Bash-granting case is refused.** An error starting "the Docker
 (~/.docker, DOCKER_CONFIG) credential store on this machine holds a symbolic link inside it"
