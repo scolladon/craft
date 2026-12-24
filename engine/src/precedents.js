@@ -241,7 +241,8 @@ function toDue([key, lines], formers, cited) {
   const holders = live.filter((line) => line.tradeOff.pick === pick);
   if (holders.length === 0) return [];
   const isHeard = lines.some((line) => line.tradeOff.pick === pick && cited.has(line.id) && !isOverruled(line, lines));
-  return isHeard ? [] : [{ key, pick, ids: idsOf(holders) }];
+  const isWritten = holders.every(({ id }) => cited.has(id));
+  return isHeard || isWritten ? [] : [{ key, pick, ids: idsOf(holders) }];
 }
 
 // A withdrawn entry still silences its own picks, so a vetoed promotion does not come back. It does

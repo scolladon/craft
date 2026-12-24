@@ -614,6 +614,9 @@ describe('duePromotions, lines on one key', () => {
     ['of the same pick, one superseded and one live', [keyed(901, `${OWNER}${supersededBy(903)}`), onPrinciple(902), keyed(903)], ['901', '902'], []],
     ['older than a ruling on another pick, one superseded and one live', [keyed(901, `${OWNER}${supersededBy(904)}`), onPrinciple(902), onYPick(903, `${OWNER}${supersededBy(904)}`), keyed(904)], ['901', '902'], due('x-pick', 902, 904)],
     ['older than a rejected ruling on another pick', [keyed(901), onYPick(902, `${OWNER} Rejected: no.`), onPrinciple(903)], ['901'], []],
+    ['of another pick, adopted then rejected', [keyed(901), onPrinciple(902), onYPick(903, 'Adopted: PRINCIPLE(YAGNI). Rejected: no.')], ['903'], due('x-pick', 901, 902)],
+    ['older than a line adopted on another pick', [keyed(901), onYPick(902, `Adopted: PRINCIPLE(YAGNI).${supersededBy(903)}`), onPrinciple(903)], ['901'], []],
+    ['that hold the pick now, all older than an overruling line', [keyed(901), onPrinciple(902), onYPick(903, `${OWNER}${supersededBy(905)}`), keyed(904, `${OWNER}${supersededBy(905)}`), keyed(905, OWNER, 'b-key -> z-pick')], ['901', '902'], []],
     ['of another pick, rejected', [onYPick(901, `${OWNER} Rejected: no.`), keyed(902), onPrinciple(903)], ['901'], due('x-pick', 902, 903)],
   ];
   for (const [name, lines, evidence, expected] of silenced) {
@@ -894,7 +897,7 @@ describe('duePromotions, a withdrawn entry on random registers', () => {
 
     const uncited = draws.map(({ rulings }) => sut(rulings, []));
     const expected = draws.map(({ rulings, cited }, index) =>
-      uncited[index].filter(({ key, pick }) => !silencedPicks(rulings, key, cited).has(pick)));
+      uncited[index].filter(({ key, pick, ids }) => !silencedPicks(rulings, key, cited).has(pick) && !ids.every((id) => cited.has(id))));
     assert.deepEqual(result, expected);
     assert.notDeepEqual(result, uncited);
   });
