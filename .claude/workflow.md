@@ -6,6 +6,9 @@ paths:
   rulings: docs/contributing/RULINGS.md
   dod: docs/contributing/DOD.md
   doctrine: docs/contributing/DOCTRINE.md
+gates:
+  part: "node --test <touched-tests> && bash scripts/static-lints.sh"
+  phase: "bash scripts/ci.sh"
 phases:
   validation:
     harness:
@@ -36,6 +39,14 @@ The `mutation` technique runs Stryker via the `engine` package script, which
 invokes `cd .. && stryker run engine/stryker.conf.json`. Surviving mutants are
 triaged by the generic `harness-triager` agent using the repo's established
 `// equivalent mutant (…)` convention documented in `engine/src` comments.
+
+## Gates
+
+A part gates on its own tests and the static lints. The full `scripts/ci.sh` is the phase
+gate: it runs once after the last part, not once per part. Without `gates.part`, the
+planner wrote the full gate into each part.
+A suite that runs from its own folder keeps that form in a part's Gate section, for
+example `(cd engine && node --test test/<file>.test.js)`.
 
 ## Per-hunk mutation scope
 
