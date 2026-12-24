@@ -796,3 +796,6 @@ eval-ruling-graders design turns=12 tool_calls=22 tokens=806999 duration_ms=3926
 eval-ruling-graders implementation turns=12 tool_calls=22 tokens=593709 duration_ms=263444 cache_read=521357 cache_creation=59666 output=12662 avg_ctx=48421 equiv=190052
 eval-ruling-graders planning turns=8 tool_calls=11 tokens=424320 duration_ms=254061 cache_read=346160 cache_creation=65807 output=12337 avg_ctx=51498 equiv=178576
 eval-ruling-graders review turns=21 tool_calls=30 tokens=820571 duration_ms=212388 cache_read=569465 cache_creation=226552 output=24512 avg_ctx=37908 equiv=462739
+clear-engine-npm-advisories design turns=9 tool_calls=15 tokens=576817 duration_ms=186693 cache_read=476216 cache_creation=82934 output=17649 avg_ctx=62130 equiv=239552
+clear-engine-npm-advisories implementation turns=27 tool_calls=34 tokens=988669 duration_ms=281339 cache_read=896042 cache_creation=81539 output=11034 avg_ctx=36209 equiv=246752
+clear-engine-npm-advisories planning turns=12 tool_calls=19 tokens=604747 duration_ms=183491 cache_read=517106 cache_creation=71551 output=16066 avg_ctx=49057 equiv=221503
