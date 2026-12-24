@@ -98,10 +98,10 @@ passes when the earlier entries were erased. The skill appends, and no saved run
 **Coupling.** `no-ruling` repeats the end of the fixture register. Whoever edits that fixture edits
 the pattern; if they forget, both arms fail, which is visible.
 
-**Docs.** In `maintainer-smokes.md`, the paragraph "Both positive Δ are false" says that the graders
-read the trace at the time of those pilots and read the register since. Its last sentence, the
-`--keep-temp` workaround, goes. The scores and the two `(by hand 0.00)` cells stay until a pilot
-replaces them.
+**Docs.** `maintainer-smokes.md` says that the graders read the register, and that they read the
+trace until 2026-12-24. The pilots of 2026-12-24 (USD 2.20, five cases) replaced the scores and the
+two `(by hand 0.00)` cells. They also show that the CLI resolves the file target in the sandbox: it
+passed in nine arms and failed in the one that wrote no ruling.
 
 ## Decision candidates
 
