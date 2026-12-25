@@ -247,6 +247,15 @@ test('Given the crossing stub of the core, when read, then the call of the plugi
   assertIncludesAll(sut, ['never the boundary the ledger waits at now']);
 });
 
+test('Given the crossing stub of the core, when a call fails, then it says which outcome to send or how to stop', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START).replace(/\s+/g, ' ');
+
+  assertIncludesAll(sut, [
+    'the outcome is `not compacted: no report from the mod`',
+    "Exit 1 or 3, here or at the rebuild call, prints no section: reply one line with the stderr's reason, write nothing, end the turn.",
+  ]);
+});
+
 test('Given the Boundary crossing section, when read, then its call is for a person message and for a compact stop with no acknowledgement', () => {
   const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
@@ -259,6 +268,30 @@ test('Given the rebuild section, when its exit codes are read, then a blocked re
   const sut = sliceProse(rebuild, REBUILD_START, TO_END);
 
   assertIncludesAll(sut, ['| 4 | the ledger is there and the rebuild is blocked']);
+});
+
+const EXIT_ACTIONS = [
+  ['0', 'follow what it prints |'],
+  ['1', 'surface stderr, end the turn |'],
+  ['2', 'call again with `not compacted: no report from the mod` |'],
+  ['3', 'one line, end the turn, write nothing |'],
+  ['4', 'blocker `{ rebuild, reason, ≤3 options }`'],
+];
+
+for (const [code, action] of EXIT_ACTIONS) {
+  test(`Given the rebuild section, when the row of exit ${code} is read, then it states what the session does`, () => {
+    const sut = sliceRegion(rebuild, REBUILD_START, TO_END);
+
+    const result = sut.split('\n').find((line) => line.startsWith(`| ${code} |`));
+
+    assert.ok(result?.includes(`| ${action}`), result);
+  });
+}
+
+test('Given the rebuild section, when read after the call, then it says which steps the call already did', () => {
+  const sut = sliceProse(rebuild, REBUILD_START, TO_END);
+
+  assertIncludesAll(sut, ['did steps 1 to 3 up to the printed state']);
 });
 
 test('Given the run skill section 0, when step 0a is read, then it strips --boundaries and --join', () => {

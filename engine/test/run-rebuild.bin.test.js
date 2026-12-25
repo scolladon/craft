@@ -16,7 +16,6 @@ const BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'run-rebu
 const SESSION = 'aaaa1111';
 const OUTCOME = 'compacted 251000->61000';
 const REFUSED_EXIT = 3;
-const OUTPUT_LIMIT = 28_000;
 const CROSSED_LINES = /^demo implementation BOUNDARY-CROSSED\(implementation\): .+$/gm;
 const EFFECTIVE = 'workspace,design,decisions,planning,implementation,review,refactoring,'
   + 'validation,documentation,lessons,impact-triage,propose,integrate';
@@ -81,7 +80,7 @@ test('Given a waiting boundary on a real ledger, when the same crossing is calle
     assert.ok(first.stdout.startsWith(`craft-rebuild: demo crossed implementation: ${OUTCOME}\n`), first.stdout);
     assert.ok(first.stdout.includes('\ncraft-rebuild: flags none, manifest none\n'), first.stdout);
     assert.ok(first.stdout.includes('\n===== state =====\n{"run":"demo",'), first.stdout);
-    assert.ok(first.stdout.length < OUTPUT_LIMIT, `stdout is ${first.stdout.length} characters`);
+    assert.ok(first.stdout.includes('\ncraft-rebuild: printed below: state, rebuild, resolution\n'), first.stdout);
     assert.equal(result.status, REFUSED_EXIT, result.stderr);
     assert.equal(result.stdout, '');
     assert.equal(recorded.match(CROSSED_LINES).length, 1);

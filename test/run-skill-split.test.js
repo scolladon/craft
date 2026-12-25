@@ -195,6 +195,7 @@ test('Given the rebuild stub,when read, then it forbids a reload of the run skil
 
   assertIncludesAll(sut, [
     'do not load this skill again: the harness attaches it whole',
+    "the message is not the plugin's continue prompt",
     'make this call before any other act, then follow the section it prints',
     'engine/bin/run-rebuild.js" <run-id>',
   ]);

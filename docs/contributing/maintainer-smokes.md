@@ -217,7 +217,7 @@ run does not show that the agent's opus pin is what applied.
 start sections of the run skill. It carries the `phase` tag because it needs Bash.
 
 `run-enters-phase-once` has no row: it is written and not yet run. It checks that a run enters its
-first phase with one call and no separate contract call. It carries the `phase` tag. A run opens its
+first phase with one call, with no separate contract, hint or `PHASE-START` call. It carries the `phase` tag. A run opens its
 ledger through git before its first phase, so where git fails in the child (see "Git inside the
 sandbox" above) the case scores 0 and shows nothing.
 

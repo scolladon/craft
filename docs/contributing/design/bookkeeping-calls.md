@@ -630,8 +630,8 @@ a list of valid pairs, joined and parsed, comes back equal.
 
 ### The eval case
 
-`evals/run-enters-phase-once`: the session enters its first phase with a Bash call that holds
-`phase-enter.js`, and makes no separate `contract-assemble.js` call. Written, not run, listed in
+`evals/run-enters-phase-once`: the session enters its first phase with a Bash call that runs
+`phase-enter.js`, and makes no separate contract, hint or `PHASE-START` call. Written, not run, listed in
 `docs/contributing/maintainer-smokes.md`.
 
 **What no test proves:** that a session merges the calls through a whole run. Section 9 does.
