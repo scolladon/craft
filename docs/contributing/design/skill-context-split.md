@@ -340,7 +340,7 @@ on that figure, and the arithmetic above stays under 100 k.
 `model.md`, `execution.md` and `memory.md` cite invariants that stay in the core. They do not change.
 Older design docs keep their paths. The 52 register lines that named `skills/run/SKILL.md` in their
 path list name `skills/run/**` instead (R-873): the rulings hint matches on paths, and it returned 3
-rulings for a section file against 39 for the core.
+rulings for a section file against 55 for the core.
 
 ### Parts
 
