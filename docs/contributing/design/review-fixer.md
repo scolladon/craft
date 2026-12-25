@@ -250,19 +250,25 @@ The fallback path is unchanged.
 3. The impact sentence, as today.
 4. The spawn: one `craft:fixer` in the foreground, the call of section 3, the prompt of section 4.
    With zero findings to hand over, no spawn.
-5. The check, in one Bash call: `git status --porcelain`,
-   `git log --format='%h %G? %s' <before>..HEAD`, `git diff --no-ext-diff --stat <before>..HEAD`,
-   `git merge-base --is-ancestor <before> HEAD`. All of these must hold:
+5. The check, in one Bash call: `git status --porcelain --untracked-files=all`,
+   `git log --format='%h %G? %s' --name-only <before>..HEAD`,
+   `git merge-base --is-ancestor <before> HEAD`. Both list whole file names: a plain status folds a
+   new directory into one entry, and `--stat` shortens a long path. All of these must hold:
    - every finding handed over has its line;
    - every `FIXED` sha is an ancestor of `HEAD`, and so is `<before>`: no commit was amended;
-   - every commit of the range is named by a line, and none is unsigned where the repo signs;
+   - every commit of the range is named by a line, and none is unsigned where the repo signs. `%G?`
+     reports a check, not a presence: a commit signed with ssh reads `N` when no allowed-signers file
+     is set. So an `N` is unsigned only when `git cat-file commit <sha>` shows no `gpgsig` header;
+   - no HIGH or CRITICAL security finding reads `FIXED` with a commit the user has not approved;
    - the changed files of the tree are exactly the files of the `HELD` lines that still wait;
    - no commit of a later fixer touches a file of its `Held files` line.
 6. The answers, as in the diagram of section 1. The session accepts a `REFUTED` line from its text,
    and opens the evidence itself for a HIGH, a CRITICAL or a security finding. An accepted one gets
    its `RULED-OUT` record and stops counting for convergence. A `FOUND` finding is appended at the
    end of the cycle's findings file and counts for convergence; from then on its id is its place in
-   that file.
+   that file. A HIGH or CRITICAL security finding that comes back `FIXED` with a commit the user has
+   not approved is a fixer that broke its rule: the session shows that commit whole before anything
+   else, and reverts it without approval.
 7. When no cycle follows, the session reads `git diff --no-ext-diff <before>..HEAD` before the gate:
    each fix does what its line says, no test the finding asked for is missing, no phase, ruling or
    backlog reference sits in source or tests. When a cycle follows, its reviewers read that delta.
@@ -273,7 +279,8 @@ states the invariant.
 
 **Step 5** keeps its rule and says how: the fix comes back `HELD`, uncommitted and green on the
 targeted check. The session settles it before any other fixer of the round. It shows every file of
-the `HELD` line, an untracked one whole, and commits exactly those files on approval. Without approval
+the `HELD` line against `HEAD`, so a staged part shows too, an untracked one whole, and commits
+exactly those files on approval. Without approval
 the owner chooses: another direction for a second fixer, or drop the change. A refusal after the
 second fixer is a blocker. The session never commits it alone. This happens before the round gate, so
 the gate covers the held fix.
@@ -290,7 +297,7 @@ the session as it is: it goes to that fixer, and a held finding stays held.
 
 ### 6. `skills/run/SKILL.md`, the core
 
-765 characters are left under the bound. Four edits, about 450 characters:
+765 characters are left under the bound. Four edits, about 630 characters:
 
 | Place | Edit |
 |---|---|
@@ -451,7 +458,10 @@ Tests come first in each part. All are `node:test` suites that exist, plus one n
 | a dirty tree with no `HELD` line | the files go to the second fixer, never into a commit of the session |
 | a later fixer whose fix lands in a held file | `HELD`, never staged |
 | a held fix with a file git does not track | shown whole, committed by path |
+| a held fix with a staged part | shown: the diff is read against `HEAD` |
+| a HIGH security finding that comes back `FIXED` and committed | the commit is shown whole; reverted without approval |
 | a commit that amends `<before>` | the check fails |
+| a signed commit that reads `N` | its `gpgsig` header decides |
 | every finding `REFUTED` and accepted | no commit; the round converges; the gate still runs |
 | `PROBE` that shows a CRITICAL class | `FOUND`, then `HELD` |
 | held fix refused by the owner | not committed; the owner chooses |
