@@ -26,6 +26,9 @@ const CLASS_ROOTS = ['a"b', 'a$HOME', 'a`echo X`', 'a$(echo X)', 'a b'];
 // Every fragment is legal in a folder name. A substitution runs the builtin echo only.
 const FRAGMENTS = ['a', ' ', '\t', '"', "'", '$HOME', '$(echo X)', '`echo X`', '\\', '&', ';', '|', '*', '?', '[', '!',
   '#', '%s', '~', '=', '<', '>', '(', ')', '{', '}'];
+// The draw of a seed may miss a fragment, and a tab in a root changes the form of the whole
+// word: one root per fragment reaches each of them alone.
+const FRAGMENT_ROOTS = FRAGMENTS.map((fragment) => `a${fragment}b`);
 
 const LEDGER_STUB = '#!/bin/bash\nprintf \'r1 %s\\n\' "$(cat "${0%/*}/ledger.path")"\n';
 const SKILL_TEXT_STUB = '#!/bin/bash\nprintf \'MARKER %s\\n\' "$*"\n';
@@ -130,6 +133,16 @@ test(`Given ${SEEDED_ROOTS} plugin roots of seed ${SEED}, when the calls of the 
     const sut = problemsOf;
 
     const result = seededRoots(SEED, SEEDED_ROOTS).flatMap((name) => sut(base, name));
+
+    assert.deepStrictEqual(result, []);
+  });
+});
+
+test('Given one plugin root per fragment, when the calls of the reorient block are pasted into a shell, then each one runs the file of its root with its arguments whole', () => {
+  withThrowaway((base) => {
+    const sut = problemsOf;
+
+    const result = FRAGMENT_ROOTS.flatMap((name) => sut(base, name));
 
     assert.deepStrictEqual(result, []);
   });
