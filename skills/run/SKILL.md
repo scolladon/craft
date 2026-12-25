@@ -517,7 +517,8 @@ bring their own `procedure`, dispatched verbatim (step 2).
   triggers the scope-expansion rule above.
   Three or more folds of one step go to one `craft:fixer` instead: the contract block of
   `implementation`, then these limits and the folds in the prompt, one line each as `fold#<n>` with
-  its commit message; one commit per fold. The session checks each commit and appends its line.
+  its commit message; one commit per fold. Check the batch in one Bash call, as `craft:review`
+  step 3 checks a hand-back, then append its lines.
 
   **Defer**: through `run-ledger.sh defer <run-id> <phase>`, one entry on stdin:
 
