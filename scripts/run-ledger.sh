@@ -49,6 +49,8 @@ readonly CROSSINGS_SUFFIX='.crossings'
 readonly CROSS_REFUSED_EXIT=3
 readonly BOUNDARY_RECORD_PATTERN='^BOUNDARY\(([a-z][a-z0-9-]*)\): (compact|split)$'
 readonly SESSION_RECORD_PATTERN='^SESSION: ([0-9a-f][0-9a-f-]{7,63})$'
+readonly SESSION_PHASE='resolve'
+readonly ANY_PHASE_PATTERN='[^ ]+'
 readonly YIELDER_OUTCOME='continued in the yielding session'
 readonly OUTCOME_PATTERN='^(compacted( [0-9]+->[0-9]+)?|not compacted: (context [0-9]+ below [0-9]+|compaction skipped|compaction failed|compaction refused|no boundary mod answered|the person spoke first|no report from the mod)|joined|'"$YIELDER_OUTCOME"')$'
 
@@ -469,10 +471,11 @@ read_outcome() {
   outcome="$input"
 }
 
-# Prints the text of the run's last record that opens with `token`, nothing when there is none.
+# Prints the text of the run's last record under a matching phase that opens with `token`,
+# nothing when there is none.
 last_record() {
-  local run_id="$1" token="${2:-}" last
-  last="$(grep -E -e "^$run_id [^ ]+ $token" "$ledger" | tail -n 1)" || return 0
+  local run_id="$1" phase_pattern="$2" token="${3:-}" last
+  last="$(grep -E -e "^$run_id $phase_pattern $token" "$ledger" | tail -n 1)" || return 0
   last="${last#"$run_id" }"
   printf '%s' "${last#* }"
 }
@@ -480,17 +483,18 @@ last_record() {
 # The caller names the boundary it was told to cross: a late call never takes the one after it.
 require_pending_boundary() {
   local run_id="$1" next="$2" record
-  record="$(last_record "$run_id")"
+  record="$(last_record "$run_id" "$ANY_PHASE_PATTERN")"
   if [[ $record =~ $BOUNDARY_RECORD_PATTERN ]] && [ "${BASH_REMATCH[1]}" = "$next" ]; then return 0; fi
   die "cross: run $run_id is not waiting at the boundary before $next" "$CROSS_REFUSED_EXIT"
 }
 
 # Any session may join a run that waits. The one that yielded goes on only while no other
 # session has joined since: past that point, the boundary that waits is not the one it left.
+# Only one phase names the holder: stdin can forge a line, not the phase it lands under.
 require_holding_session() {
   local run_id="$1" outcome="$2" record
   [ "$outcome" = "$YIELDER_OUTCOME" ] || return 0
-  record="$(last_record "$run_id" 'SESSION:')"
+  record="$(last_record "$run_id" "$SESSION_PHASE" 'SESSION:')"
   if [[ $record =~ $SESSION_RECORD_PATTERN ]] && [ "${BASH_REMATCH[1]}" = "${CLAUDE_CODE_SESSION_ID:-}" ]; then return 0; fi
   die "cross: run $run_id is not held by this session; take it with /craft:run --join $run_id" "$CROSS_REFUSED_EXIT"
 }

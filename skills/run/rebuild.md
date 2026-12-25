@@ -42,8 +42,8 @@ continued in the yielding session    split, the person went on in the old sessio
 
 What the exit code says:
 
-- **Any exit 0.** This session holds the run now. When the ledger's last `SESSION:` line names
-  another session, append one with this session's id: a copy of that session crossed.
+- **Any exit 0.** This session holds the run now. When the ledger's last `resolve SESSION:` line names
+  another session, append one with this session's id under `resolve`: a copy of that session crossed.
 - **Exit 0 on a person's message.** Answer that message first, as with any message mid-run,
   then walk on from `<next>` in the same turn, unless it asks the run to wait.
 - **Exit 3.** The boundary is already crossed, by this session or another one, or another
