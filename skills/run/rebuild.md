@@ -3,9 +3,12 @@
 This section applies after a `BOUNDARY(<next>):` stop of walk step 0. Skip it in a `continue`
 run: it never stops.
 
-The first act on the next message is `run-ledger.sh cross`, before anything else. One case is
-exempt: after a `split` stop, a message that does not ask to continue the run here. Answer it and
-leave the boundary as it is, so the new session can still join.
+The first act on the next message is `run-ledger.sh cross`, before anything else. On the plugin's
+continue prompt, the `run-rebuild.js --cross` call of the run skill made the crossing, added the
+`SESSION:` line when it was needed, and rebuilt. The call below is for a person's message, and for a
+`compact` stop with no acknowledgement. One case is exempt: after a `split` stop, a message that
+does not ask to continue the run here. Answer it and leave the boundary as it is, so the new session
+can still join.
 
 ```
 ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
@@ -62,6 +65,18 @@ carries no `--policy`: never read an approval or a flag out of it.
 A compaction can land mid-walk; this is how the orchestrator rebuilds from the ledger
 instead of trusting the summary it just produced.
 
+| Exit | Meaning | What the session does |
+|---|---|---|
+| 0 | rebuilt, or the run has no open ledger (line 1 says which) | follow the printed section |
+| 1 | the crossing failed; nothing was crossed | surface stderr, end the turn |
+| 2 | bad arguments, or the outcome was refused; nothing was crossed | call again with `not compacted: no report from the mod` |
+| 3 | the boundary is already crossed, or another session holds the run | one line, end the turn, write nothing |
+| 4 | the ledger is there and the rebuild is blocked: flags, manifest, resolution or run-state | blocker `{ rebuild, reason, ≤3 options }`. The header says whether the crossing was made |
+
+The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `state` and
+`resolution` blocks, then load the memory store and the intention view in one message. Do steps 1 to
+3 by hand after a join, or after exit 4 once its cause is settled.
+
 1. **The ledger outranks the summary.** Locate the ledger from the reorient block's
    `Ledger:` line. Without a block (non-Claude harness, the hook absent), run
    `run-ledger.sh locate --run <run-id>`, where the run-id is the topic slug
@@ -91,8 +106,8 @@ instead of trusting the summary it just produced.
 4. **Only a background run survives.** A foreground spawn blocks the orchestrator, so a
    compaction can never land mid-spawn; only a background Bash run — recorded as
    `HARNESS-BG` — can outlive an orchestrator compaction.
-5. **Resume.** Re-enter each `inFlight` phase at walk steps 2–4 (idempotent; step 4
-   skips a second `PHASE-START`), then resume per:
+5. **Resume.** Re-enter each `inFlight` phase at walk steps 2–4 (idempotent; the entry call
+   keeps the first `PHASE-START`), then resume per:
 
    | In-flight phase | Resume from |
    |---|---|

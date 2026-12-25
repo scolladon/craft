@@ -628,9 +628,21 @@ invariant.
 
 ## Boundary crossing
 
-This section applies after a `BOUNDARY(<next>):` stop of walk step 0. Its text is in the `rebuild`
-section, whether or not the session was compacted. When that section is not in the context, print
-it before the crossing call:
+This section applies after a `BOUNDARY(<next>):` stop of walk step 0. The plugin's continue prompt
+opens `craft: continue run <run-id> at the boundary before <next>.` The first act on it is one Bash
+call, which crosses, rebuilds and prints the `rebuild` section:
+
+```
+node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-rebuild.js" <run-id> --cross <next> <<<'<outcome>'
+```
+
+`<next>` is the phase that prompt names, never the boundary the ledger waits at now. `<outcome>` is
+its `Boundary outcome:` line without the trailing full stop. When that line is missing, or the call
+exits 2 on it, the outcome is `not compacted: no report from the mod`. On exit 3, reply one line with
+the stderr's reason and end the turn. Write nothing.
+
+On a person's message, print the section when it is not in the context, before the crossing
+call it gives:
 
 ```
 "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run rebuild
@@ -639,10 +651,11 @@ it before the crossing call:
 ## Rebuild after compaction
 
 After a compaction, do not load this skill again: the harness attaches it whole. When this
-session drives a run, print the section before any other act, then follow it:
+session drives a run and the message is not the plugin's continue prompt, make this call before any
+other act, then follow the section it prints:
 
 ```
-"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run rebuild load
+node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-rebuild.js" <run-id>
 ```
 
 ## Done

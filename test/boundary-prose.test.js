@@ -237,6 +237,30 @@ test('Given the run skill, when the headings are ordered, then Boundary crossing
   assert.ok(indexIn(sut, '## Boundary crossing') < indexIn(sut, '## Rebuild after compaction'));
 });
 
+test('Given the crossing stub of the core, when read, then the call of the plugin prompt comes before the print for a person message', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  const plugin = indexIn(sut, `engine/bin/run-rebuild.js" <run-id> --cross <next> <<<'<outcome>'`);
+  const person = indexIn(sut, 'scripts/skill-text.sh" run rebuild');
+
+  assert.ok(plugin < person);
+  assertIncludesAll(sut, ['never the boundary the ledger waits at now']);
+});
+
+test('Given the Boundary crossing section, when read, then its call is for a person message and for a compact stop with no acknowledgement', () => {
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, [
+    "The call below is for a person's message, and for a `compact` stop with no acknowledgement.",
+  ]);
+});
+
+test('Given the rebuild section, when its exit codes are read, then a blocked rebuild has a row for exit 4', () => {
+  const sut = sliceProse(rebuild, REBUILD_START, TO_END);
+
+  assertIncludesAll(sut, ['| 4 | the ledger is there and the rebuild is blocked']);
+});
+
 test('Given the run skill section 0, when step 0a is read, then it strips --boundaries and --join', () => {
   const sut = sliceProse(resolve, STEP_0A, STEP_1C);
 

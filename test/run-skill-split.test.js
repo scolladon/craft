@@ -157,18 +157,23 @@ const CROSSING_STUB_START = /^## Boundary crossing/;
 const REBUILD_STUB_START = /^## Rebuild after compaction/;
 const DONE_START = /^## Done/;
 
-test('Given the crossing stub, when read, then a section that is not in the context is printed before the crossing call', () => {
+test('Given the crossing stub, when read, then one call crosses, rebuilds and prints the rebuild section', () => {
   const sut = sliceProse(readRunSkill('core'), CROSSING_STUB_START, REBUILD_STUB_START);
 
-  assertIncludesAll(sut, ['When that section is not in the context, print it before the crossing call']);
+  assertIncludesAll(sut, [
+    'which crosses, rebuilds and prints the `rebuild` section',
+    'engine/bin/run-rebuild.js" <run-id> --cross <next>',
+    "On a person's message, print the section when it is not in the context, before the crossing call it gives",
+  ]);
 });
 
-test('Given the rebuild stub, when read, then it forbids a reload of the run skill and prints the section first', () => {
+test('Given the rebuild stub, when read, then it forbids a reload of the run skill and makes the rebuild call first', () => {
   const sut = sliceProse(readRunSkill('core'), REBUILD_STUB_START, DONE_START);
 
   assertIncludesAll(sut, [
     'do not load this skill again: the harness attaches it whole',
-    'print the section before any other act, then follow it',
+    'make this call before any other act, then follow the section it prints',
+    'engine/bin/run-rebuild.js" <run-id>',
   ]);
 });
 
@@ -178,22 +183,31 @@ const RUN_SKILL_DIR = path.join(ROOT, 'skills', 'run');
 const PRINT_CALL = /skill-text\.sh" run ([a-z -]+)$/gm;
 const PRINTED_LIMIT = 28_000;
 const UNFILLED_ROOT = '${CLAUDE_PLUGIN_ROOT}';
+const REBUILD_MAIN = path.join(ROOT, 'engine', 'src', 'run-rebuild-main.js');
+const REBUILD_TEXT_LINE = /^const REBUILD_TEXT = \['run', ((?:'[a-z-]+'(?:, )?)+)\];$/m;
 
 const printSections = (sections) => execFileSync('bash', [SKILL_TEXT, 'run', ...sections.split(' ')], { encoding: 'utf8' });
 
 const sectionFiles = () =>
   fs.readdirSync(RUN_SKILL_DIR).filter((file) => file.endsWith('.md') && file !== 'SKILL.md').sort();
 
-test('Given the print calls of the core, when run, then each moment is under 28,000 characters with no unfilled root, and every section file is printed by at least one call', () => {
+function rebuildBinSections() {
+  const line = fs.readFileSync(REBUILD_MAIN, 'utf8').match(REBUILD_TEXT_LINE);
+  assert.ok(line, `no REBUILD_TEXT line in ${REBUILD_MAIN}`);
+  return line[1].replaceAll("'", '').split(', ').join(' ');
+}
+
+test('Given the print calls of the core and of the rebuild bin, when run, then each moment is under 28,000 characters with no unfilled root, and every section file is printed by at least one call', () => {
   const sut = [...readRunSkill('core').matchAll(PRINT_CALL)].map((match) => match[1]);
+  const moments = [...sut, rebuildBinSections()];
 
-  const result = sut.map(printSections);
+  const result = moments.map(printSections);
 
-  assert.deepStrictEqual(sut, ['resolve load', 'rebuild', 'rebuild load', 'done']);
+  assert.deepStrictEqual(sut, ['resolve load', 'rebuild', 'done']);
   for (const printed of result) {
     assert.ok(printed.length < PRINTED_LIMIT, `printed ${printed.length} characters`);
     assert.ok(!printed.includes(UNFILLED_ROOT), 'expected the root filled in');
   }
-  const named = new Set(sut.flatMap((sections) => sections.split(' ').map((section) => `${section}.md`)));
+  const named = new Set(moments.flatMap((sections) => sections.split(' ').map((section) => `${section}.md`)));
   assert.deepStrictEqual([...named].sort(), sectionFiles());
 });
