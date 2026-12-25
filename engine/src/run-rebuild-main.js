@@ -50,10 +50,11 @@ const DEFAULT_DEPS = Object.freeze({
 
 const USAGE = 'usage: run-rebuild <run-id> [--cross <next>]\n';
 
+// equivalent mutant (`''` default -> another string): an absent run id is refused by the pattern either way
 function parseRequest([runId = '', ...rest]) {
   if (!RUN_ID_PATTERN.test(runId)) return null;
   if (rest.length === 0) return { runId, next: null };
-  const [flag, next = ''] = rest;
+  const [flag, next] = rest;
   const isCross = rest.length === 2 && flag === CROSS_FLAG && PHASE_ID_PATTERN.test(next);
   return isCross ? { runId, next } : null;
 }
@@ -158,7 +159,8 @@ const headOf = ({ title, located, driven, flags }) => [title, located, driven, f
 
 // A crossing that did not compact left the rebuild text and the Resolution in the context.
 // With no report nobody knows whether it did.
-const keptContext = (crossing) => KEPT_OUTCOME_PATTERN.test(crossing?.outcome ?? '');
+// equivalent mutant (`''` fallback -> another string): neither opens with "not compacted: "
+const keptContext =(crossing) => KEPT_OUTCOME_PATTERN.test(crossing?.outcome ?? '');
 
 const namedSection = () =>
   printCallLine(LABEL, 'rebuild', `skill-text.sh ${REBUILD_TEXT.join(' ')}`);

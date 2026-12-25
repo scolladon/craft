@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { run, scratchFolder } from '../src/run-command.js';
+import { removeScratchOf } from '../test-helpers/remove-scratch.js';
 
 const child = (script, ...args) => [process.execPath, ['-e', script, ...args]];
 const prefixOf = (label) => `craft-scratch-test-${process.pid}-${label}.`;
@@ -23,7 +24,7 @@ test('Given a scratch folder, when two texts are saved, then they share one fold
   const sut = scratchFolder(prefix);
 
   const result = [sut.save('first', 'one'), sut.save('second', 'two')];
-  t.after(() => rmSync(dirname(result[0]), { recursive: true, force: true }));
+  t.after(() => removeScratchOf(result[0], prefix));
 
   assert.equal(foldersOf(prefix).length, 1);
   assert.equal(dirname(result[0]), dirname(result[1]));
@@ -31,10 +32,11 @@ test('Given a scratch folder, when two texts are saved, then they share one fold
 });
 
 test('Given a saved text, when its path is compared with the stand-in, then both have the same length', (t) => {
-  const sut = scratchFolder(prefixOf('length'));
+  const prefix = prefixOf('length');
+  const sut = scratchFolder(prefix);
 
   const result = sut.save('contract', 'text');
-  t.after(() => rmSync(dirname(result), { recursive: true, force: true }));
+  t.after(() => removeScratchOf(result, prefix));
 
   assert.equal(result.length, `${sut.standIn}/contract.txt`.length);
 });
@@ -62,7 +64,26 @@ test('Given a file that does not exist, when it is run, then the code is 1 and s
   const result = sut('/no-such-folder/no-such-command', []);
 
   assert.equal(result.code, 1);
-  assert.match(result.stderr, /ENOENT/);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /^\/no-such-folder\/no-such-command: .*ENOENT/);
+});
+
+test('Given no input, when a child copies its stdin, then it reads nothing', () => {
+  const sut = run;
+
+  const result = sut(...child('process.stdin.pipe(process.stdout);'));
+
+  assert.equal(result.stdout, '');
+});
+
+test('Given a child that writes four mebibytes, when it is run, then all of it comes back', () => {
+  const size = 4 * 1024 * 1024;
+  const sut = run;
+
+  const result = sut(...child(`process.stdout.write("x".repeat(${size}));`));
+
+  assert.equal(result.code, 0);
+  assert.equal(result.stdout.length, size);
 });
 
 test('Given a child killed by a signal, when it is run, then the code is 1 and stderr names the signal', () => {

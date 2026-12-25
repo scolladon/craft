@@ -5,10 +5,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { basename } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { main } from '../src/run-rebuild-main.js';
 import { mulberry32 } from '../test-helpers/git-differential-harness.js';
 import { makeCaptureIo } from '../test-helpers/capture-io.js';
+import { removeScratchOf } from '../test-helpers/remove-scratch.js';
 
 const RUN = 'demo';
 const NEXT = 'implementation';
@@ -80,6 +83,7 @@ const BAD_ARGUMENTS = [
   ['a run id with a separator', ['a;b']],
   ['a run id that climbs', ['../x']],
   ['an unknown flag', [RUN, '--verbose']],
+  ['an unknown flag before a phase id', [RUN, '--verbose', NEXT]],
   ['a trailing word', [RUN, 'extra']],
   ['a --cross with no phase', [RUN, '--cross']],
   ['a phase id with a separator', [RUN, '--cross', 'a;b']],
@@ -119,7 +123,7 @@ for (const [code, expected] of CROSS_EXITS) {
 
     assert.equal(result, expected);
     assert.equal(io.stdout.joined(), '');
-    assert.equal(io.stderr.joined().startsWith('cross: refused\n'), true);
+    assert.equal(io.stderr.joined(), `cross: refused\ncraft-rebuild: nothing crossed (exit ${code})\n`);
     assert.deepEqual(namesOf(world), [CROSS]);
     assert.equal(callOf(world, CROSS).input, STDIN);
     assert.deepEqual(callOf(world, CROSS).args.slice(1), ['cross', RUN, NEXT]);
@@ -145,6 +149,7 @@ test('Given a crossing by a copy of the session, when run-rebuild crosses, then 
 
   sut([RUN, '--cross', NEXT], io, world.deps);
 
+  assert.doesNotMatch(io.stderr.joined(), /append failed/);
   assert.equal(appendsOf(world).length, 1);
   assert.deepEqual(appendsOf(world)[0].args.slice(1), ['append', RUN, 'resolve']);
   assert.equal(appendsOf(world)[0].input, `SESSION: ${CALLER}\n`);
@@ -547,6 +552,10 @@ test('Given a section that cannot be read, when run-rebuild runs, then it exits 
   const result = sut([RUN], io, world.deps);
 
   assert.equal(result, BLOCKED_EXIT);
+  assert.equal(
+    io.stderr.joined(),
+    'skill-text: no file\ncraft-rebuild: skill-text.sh failed (exit 1)\nskill-text: no file\n',
+  );
   assert.equal(io.stdout.joined(), [
     ...titles, 'craft-rebuild: not driven', FLAGS_NONE, BLOCKED_LINE, 'craft-rebuild: printed below: nothing', '',
   ].join('\n'));
@@ -561,4 +570,34 @@ test('Given no --cross, when run-rebuild runs, then stdin is not read', () => {
 
   assert.deepEqual(io.reads, []);
   assert.equal(namesOf(world).includes(CROSS), false);
+});
+
+test('Given an outcome that only quotes "not compacted", when run-rebuild crosses, then it prints the three blocks', () => {
+  const world = rebuildWorld();
+  const io = makeIo('compacted after an earlier not compacted: busy\n');
+  const sut = main;
+
+  sut([RUN, '--cross', NEXT], io, world.deps);
+
+  assert.match(io.stdout.joined(), /\ncraft-rebuild: printed below: state, rebuild, resolution\n/);
+});
+
+test('Given only a run double, when run-rebuild runs, then it reads the disk, the environment and a scratch folder', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'craft-rebuild-deps-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const ledger = join(folder, 'demo.md');
+  const holder = `demo resolve SESSION: ${process.env.CLAUDE_CODE_SESSION_ID ?? ''}`;
+  writeFileSync(ledger, `${holder}\n${resolveLine('none')}\n`);
+  const large = JSON.stringify({ effective: [], filler: 'x'.repeat(30_000) });
+  const world = rebuildWorld({ answers: { [LOCATE]: answer(`${RUN} ${ledger}\n`), [RESOLVE]: answer(large) } });
+  const io = makeIo();
+  const sut = main;
+
+  const result = sut([RUN], io, { run: world.deps.run });
+
+  assert.equal(result, 0, io.stderr.joined());
+  const [, saved] = io.stdout.joined().match(/resolution saved, read it whole: (\S.*) \(\d+ characters\)/);
+  t.after(() => removeScratchOf(saved, 'craft-rebuild.'));
+  assert.equal(saved.startsWith(join(tmpdir(), 'craft-rebuild.')), true, saved);
+  assert.equal(readFileSync(saved, 'utf8'), large);
 });

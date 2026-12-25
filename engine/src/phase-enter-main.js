@@ -62,10 +62,12 @@ function parseFlags(tokens, flags) {
   return parseFlags(tokens.slice(2), { ...flags, [VALUE_FLAGS[flag]]: kept });
 }
 
+// equivalent mutant (either `''` default -> another string): an absent id is refused by its pattern either way
 function parseRequest([runId = '', phase = '', ...tokens]) {
   if (!RUN_ID_PATTERN.test(runId) || !PHASE_ID_PATTERN.test(phase)) return null;
   const flags = parseFlags(tokens, { inline: false, paths: [] });
   if (!flags || flags.descriptorJson === STDIN_PATH) return null;
+  // equivalent mutant (`!== undefined` -> true): test() reads undefined as "undefined", which the pattern accepts
   if (flags.skill !== undefined && !PHASE_ID_PATTERN.test(flags.skill)) return null;
   return { runId, phase, ...flags };
 }
@@ -155,7 +157,7 @@ const appendStart = ({ runId, phase }, ports) => piece(
   ports, 'run-ledger.sh append', SHELL, [LEDGER_SCRIPT, 'append', runId, phase], `PHASE-START(${phase}):\n`,
 );
 
-function blocksOf({ skill }, { contract, lessons = '', owner = '', skillBody }) {
+function blocksOf({ skill }, { contract, lessons, owner = '', skillBody }) {
   const blocks = [
     { name: 'contract', title: 'contract', text: contract },
     { name: 'lessons', title: 'lessons', text: lessons },

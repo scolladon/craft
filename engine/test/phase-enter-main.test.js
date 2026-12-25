@@ -5,10 +5,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { main } from '../src/phase-enter-main.js';
 import { makeCaptureIo } from '../test-helpers/capture-io.js';
+import { removeScratchOf } from '../test-helpers/remove-scratch.js';
 
 const RUN = 'demo';
 const USAGE_EXIT = 2;
@@ -354,6 +357,7 @@ test('Given a lesson count of zero, when phase-enter runs, then the lessons are 
 
   assert.equal(result, 0);
   assert.equal(namesOf(world).includes(LESSONS), false);
+  assert.equal(io.stdout.joined(), 'craft-enter: demo design started\ncraft-enter: printed below: nothing\n');
 });
 
 test('Given changed files and extra paths, when phase-enter runs, then each hint reads both, one path per line', () => {
@@ -463,4 +467,76 @@ test('Given a file that cannot be saved, when phase-enter runs, then it names th
   assert.equal(io.stderr.joined(), 'craft-enter: disk full\n');
   assert.equal(io.stdout.joined(), '');
   assert.equal(namesOf(world).includes(APPEND), false);
+});
+
+test('Given a bad request, when phase-enter runs, then the usage line names every flag', () => {
+  const world = makeWorld();
+  const io = makeCaptureIo();
+  const sut = main;
+
+  sut([], io, world.deps);
+
+  assert.equal(io.stderr.joined(), 'usage: phase-enter <run-id> <phase-id> [--skill <id>] [--manifest <path>]'
+    + ' [--inline] [--descriptor-json <path>] [--path <repo-path>]...\n');
+});
+
+test('Given no optional flag, when phase-enter runs, then the contract gets the phase id alone', () => {
+  const world = makeWorld({ answers: PIECES });
+  const io = makeCaptureIo();
+  const sut = main;
+
+  sut([RUN, 'design'], io, world.deps);
+
+  assert.deepEqual(callOf(world, CONTRACT).args, [binOf(CONTRACT), '--descriptor-id', 'design']);
+});
+
+test('Given an empty SESSION line and a session with no id, when phase-enter runs, then it enters', () => {
+  const world = makeWorld({ ledger: ['demo resolve SESSION: '], env: {} });
+  const io = makeCaptureIo();
+  const sut = main;
+
+  const result = sut([RUN, 'design'], io, world.deps);
+
+  assert.equal(result, 0);
+  assert.equal(io.stderr.joined(), '');
+});
+
+test('Given a manifest with no lessons section, when phase-enter runs, then the lessons keep the default count', () => {
+  const world = makeWorld({ files: { 'w.md': '---\npaths:\n  rulings: notes/R.md\n---\n' } });
+  const io = makeCaptureIo();
+  const sut = main;
+
+  const result = sut([RUN, 'design', '--manifest', 'w.md'], io, world.deps);
+
+  assert.equal(result, 0);
+  assert.equal(callOf(world, LESSONS).args.includes('3'), true);
+});
+
+test('Given a phase with no rulings hint, when phase-enter runs, then no rulings file is saved or named', () => {
+  const world = makeWorld({ answers: PIECES });
+  const io = makeCaptureIo();
+  const sut = main;
+
+  sut([RUN, 'implementation'], io, world.deps);
+
+  assert.deepEqual(world.saved, []);
+  assert.equal(io.stdout.joined().includes('rulings'), false);
+});
+
+test('Given only a run double, when phase-enter runs, then it reads the disk, the environment and a scratch folder', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'craft-enter-deps-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const ledger = join(folder, 'demo.md');
+  writeFileSync(ledger, `demo resolve SESSION: ${process.env.CLAUDE_CODE_SESSION_ID ?? ''}\n`);
+  const world = makeWorld({ answers: { ...HINTS, [LOCATE]: answer(`${RUN} ${ledger}\n`) } });
+  const io = makeCaptureIo();
+  const sut = main;
+
+  const result = sut([RUN, 'design'], io, { run: world.deps.run });
+
+  assert.equal(result, 0, io.stderr.joined());
+  const [, saved] = io.stdout.joined().match(/rulings saved, read it whole: (\S.*) \(8 characters\)/);
+  t.after(() => removeScratchOf(saved, 'craft-enter.'));
+  assert.equal(saved.startsWith(join(tmpdir(), 'craft-enter.')), true, saved);
+  assert.equal(readFileSync(saved, 'utf8'), 'RULINGS\n');
 });

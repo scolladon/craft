@@ -61,6 +61,16 @@ test('Given one character over the limit, when the blocks are laid out, then the
   assert.deepEqual(result, { printed: [blocks[0]], leftOut: [blocks[1]] });
 });
 
+test('Given a last block shorter than its left-out line, when all fit at exactly the limit, then nothing is left out', () => {
+  const blocks = [blockOf('contract', 500), blockOf('lessons', 1)];
+  const limit = composeOutput(FRAME, blocks, AMPLE, folderSpy()).length;
+  const sut = layOut;
+
+  const result = sut(FRAME, blocks, limit);
+
+  assert.deepEqual(result, { printed: blocks, leftOut: [] });
+});
+
 test('Given a first block over the limit alone, when the blocks are laid out, then it is left out and the next ones are printed', () => {
   const blocks = [blockOf('contract', 2000), blockOf('lessons', 100), blockOf('owner', 100)];
   const sut = layOut;

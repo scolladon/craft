@@ -26,6 +26,6 @@ function readPairs(tokens) {
 export function parseResolveFlags(text) {
   const trimmed = text.trim();
   if (trimmed === NO_FLAGS) return { ok: true, config: null, args: [] };
-  const read = readPairs(trimmed.split(/\s+/).filter(Boolean));
+  const read = readPairs(trimmed.split(/\s+/));
   return read ?? { ok: false, reason: `the RESOLVE: line is not modelled: ${safeLabel(trimmed)}` };
 }
