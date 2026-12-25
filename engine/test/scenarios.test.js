@@ -192,7 +192,7 @@ test('SC1 Given no manifest, when resolvePipeline runs, then record seeds exactl
   const result = sut(defaults, manifest);
 
   assert.equal(result.ok, true);
-  // The orchestrator walk seeds its run record verbatim from this array (run/SKILL.md §0 1c);
+  // The orchestrator walk seeds its run record verbatim from this array (run/resolve.md step 1c);
   // pin the exact strings so the engine cannot drift the prefix/entries out from under the walk.
   assert.deepEqual(result.record, [
     'default-skip: requirements (descriptor enabled:false)',

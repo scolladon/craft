@@ -1,6 +1,6 @@
 ---
 subjects:
-  - skills/run/SKILL.md
+  - skills/run/*.md
 ---
 # The run-record ledger
 
@@ -12,7 +12,7 @@ working tree (R-384). The git common dir is shared by every worktree of the repo
 and no commit can write inside it, so the ledger has one root for the whole run, whatever
 the workspace strategy: `open` creates it at §0 step 4, every later write goes to it, and
 nothing moves it. A cloned repository can never plant or seed it. `skills/run/SKILL.md`
-§0 step 4 is the binding statement of this rule.
+**Run ledger** is the binding statement of this rule.
 
 A header line opens the file:
 
@@ -34,7 +34,7 @@ only narrows where tokens land.
 
 ## Field shape
 
-Field 1 is the run-id: the kebab-case topic slug already derived at `skills/run/SKILL.md`
+Field 1 is the run-id: the kebab-case topic slug already derived at `skills/run/resolve.md`
 §0 step 3, and already the `.claude/craft-metrics.md` key — re-derivable from the same
 brief with no extra state. Field 2 is the emitting phase: some tokens carry their own
 phase (`GATE(<phase>)`, `NO-OP(<phase>)`) and some do not (`auto-skip:`, `WAIVER:`,
@@ -137,7 +137,7 @@ The tokens below are greppable only: no regex row, and `run-state` does not cons
   the user.
 - `MEMORY-RETRACT(<concern>): <merge-key>` — emitted by the phase that owns a concern's
   write surface, on a mechanical re-check that disproves a stored entry (never a
-  judgment call). Derived at `skills/run/SKILL.md` `## Done` into
+  judgment call). Derived at `skills/run/done.md` `## Done` into
   `{ concern, payload, retract: true }`. It inherits the ledger's path/secret scrub
   unmodified.
 
@@ -200,7 +200,7 @@ Two hooks bind a session to a run and never write the ledger:
 
 Both bind by run-key: they grep the transcript for the run-key `open` printed, and a
 transcript miss or a non-repo cwd is a silent no-op — no output, exit 0, never a block.
-A rebuild reads the ledger and re-runs `run-state` (see `skills/run/SKILL.md`
+A rebuild reads the ledger and re-runs `run-state` (see `skills/run/rebuild.md`
 "Rebuild after compaction") to restore
 `completed`/`inFlight`/`next`/`awaitingHarnesses`/`parts`/`findings`/`background`.
 

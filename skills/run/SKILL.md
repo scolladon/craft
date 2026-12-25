@@ -16,233 +16,47 @@ Input: `$ARGUMENTS`
 
 ## 0 — Resolve
 
-0-driver. **Driver probe.** Run
-   `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/driver-state.sh" active` via Bash. Exit 0 =
-   this run is **driven**: an outside driver set `CRAFT_DRIVER_STATE` to a state dir and waits
-   for the run's status file there (`docs/contributing/specs/driver.md`). Exit 1 = not driven;
-   nothing below changes. Exit 2 = the variable is set but unusable: surface its stderr and
-   continue undriven — a broken env never stops a run. Nothing is held in session state: every
-   later use re-runs `driver-state.sh active`, so a compaction or a resume loses nothing.
+The parts of this skill that only one moment needs live beside it, in `skills/run/<section>.md`.
+Print them with the call given under each heading below, in a Bash call of its own, and follow
+the whole output. A non-zero exit is a STOP: surface its stderr.
 
-0a. **Parse craft flags from the input** first: strip any `--profile <name>`,
-   `--skip <id,…>`, repeatable `--harness <phase>.<knob>=<value>`, and repeatable
-   `--policy <action>=<verdict>` tokens (they may appear anywhere — lead or trail;
-   comma-split the skip ids; `--harness` and `--policy` may each be repeated for multiple
-   knobs/actions). Also strip `--config <name>` when present (at most one occurrence);
-   hold the name for manifest-path resolution below. Also strip
-   `--boundaries <continue|compact|split>` (at most one occurrence); hold the mode for step 1b.
-   Also strip `--join <run-id>`: it routes to the **Join** block below. Any other flag or
-   brief text beside `--join` is dropped, with one line naming what was dropped; `--policy` is
-   the exception, kept for the join.
-   **`--config` is distinct from `--profile`**: `--config` selects *which manifest file
-   is read*; `--profile` sets the *execution map inside* that manifest. The two compose —
-   both may be present in the same invocation. Hold `--profile`/`--skip`/`--harness`/`--policy`
-   for step 1b. The
-   **non-flag remainder is the input brief** consumed at step 2 — a flags-only
-   input (e.g. `--profile lean`) leaves an empty brief, and step 2 STOPs as
-   ambiguous exactly as a zero-argument invocation does. These are per-invocation
-   overrides: they win over the manifest's `pipeline.profile`/`pipeline.skip`/`phases.<id>.harness`/`policy:`
-   (the bin merges them at highest precedence).
+A run starts here, `--join` included, before anything else:
 
-**Join.** `/craft:run --join <run-id>` takes over a run that stopped at a `split` boundary,
-from a new session started in the same directory. These steps replace the rest of §0: the run
-already has its input, its slug and its ledger, and step 2 re-runs what a new session needs.
+```
+"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run resolve load
+```
 
-1. Run `run-ledger.sh locate --run <run-id>`. When it prints nothing, STOP with
-   `no open run <run-id>`; driven, write `BLOCKED resolve` through `driver-state.sh blocked`
-   as any §0 STOP does.
-2. Read the ledger. `<next>` is the phase on the ledger's last line, `BOUNDARY(<next>): split`,
-   or `BOUNDARY(<next>): compact` when the session that stopped there is gone. Any other last
-   line is the STOP of step 4. Take the LAST `RESOLVE:` line: re-run 0b, 1 and 1b with its
-   flags minus `--policy`, then add the joining `--policy` flags when the join had any. Load the
-   memory store and the intention view as at 1c-mem and 1c-int.
-3. Run the join call, instead of `open`. It is one Bash call. `$ledger` is expanded as in
-   step 4 of §0, and the closing `EOF` starts at column 0:
+`resolve` holds steps 0-driver, 0a, **Join**, 1c, 1d, 1e, 2, 3 and 4. `load` holds steps 0b, 1, 1b,
+1c-mem and 1c-int. Take them in this order: 0-driver, 0a, 0b, 1, 1b, 1c, 1c-mem, 1c-int, 1d, 1e, 2,
+3, 4.
+
+## Run ledger
+
+The **run record** is an append-only on-disk ledger at `<git-common-dir>/craft-runs/<run-id>.md`,
+the directory `run-ledger.sh dir` prints: inside the git common dir, where no commit can write,
+outside every working tree and never under `${CLAUDE_PLUGIN_ROOT}` — see
+`docs/contributing/specs/run-record.md`. §0 step 4 opens it. In this skill `run-ledger.sh` means
+the path below, and `$ledger` stands for it:
 
 ```
 ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
-"$ledger" cross <run-id> <next> <<<'joined' && "$ledger" append <run-id> resolve <<'EOF' && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
-RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>
-EOF
 ```
 
-   The heredoc stays quoted: no flag text is expanded, only the session id. `cross` prints
-   `<run-key> <ledger>` as `open` does; never silence it. The `SESSION:` line makes this
-   session the one the mod compacts at the next boundary.
-4. Exit 3 from `cross` is a STOP, and nothing is appended. The blocker is
-   `{ resolve, reason: "run <run-id> is not waiting at a split boundary" | "boundary before <next> already taken by another session", options: stop here }`.
-   Never `close`. Any other non-zero exit is a STOP too, with the stderr as the reason, unless
-   `cross` printed its line: then this session took the run and only a later append failed.
-   Surface that failure and append the missing lines before you go on. Without its `SESSION:`
-   line, the run still names the old session as its holder. When that append fails too, STOP.
-5. Rebuild with steps 3 to 6 of **Rebuild after compaction**: run-state, then walk from
-   `next`.
+Shell variables do not survive between Bash calls, so the orchestrator expands the shim itself in
+every call — never a bare `${CLAUDE_PLUGIN_ROOT}` path.
 
-0b. **Resolve the manifest path.** When `--config <name>` was parsed in step 0a:
-   run `node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/config-resolve.js" <name>` via Bash. This
-   resolves `<name>` across BOTH scopes — local `./.claude/craft-<name>.md` (always wins)
-   then user `~/.claude/craft-<name>.md` — so there is no separate existence check.
-   - On exit 0: stdout is the ABSOLUTE winning path — hold it as `<manifest-path>`.
-     Surface any stderr scope/shadow note into the run record (advisory; the config
-     still resolved). Steps 1 (`manifest-lint.sh <manifest-path>`) and 1b
-     (`pipeline-resolve … [manifest-path]`) pass it through UNCHANGED — both already
-     accept an absolute path.
-   - On non-zero exit: STOP; surface stderr verbatim — either the two-scope
-     neither-found diagnostic (names both `./.claude/craft-<name>.md` and
-     `~/.claude/craft-<name>.md`) or a bad-name/traversal diagnostic. Never silently
-     fall back to `.claude/workflow.md`.
-   When `--config` is absent: use `.claude/workflow.md` as `<manifest-path>`.
+**Flush-per-line.** Every ledger line is appended in the tool call that produces it or in the orchestrator's very next tool call — never held longer than that.
 
-1. Run `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/manifest-lint.sh" <manifest-path>` (passing the
-   resolved path from step 0b). It must pass — on INVALID, STOP and surface the errors.
-   Read the manifest (frontmatter = config, body = policy rationale). No manifest =
-   pure defaults via each phase's capability probe.
+**One ledger, one place, the whole run.** The ledger stays at
+`craft-runs/<run-id>.md` from `open` to `close`, whatever the workspace strategy:
+`workspace` never moves it and teardown never removes it.
 
-1b. Run `node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/pipeline-resolve.js" \
-        "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/pipeline/default.yml" [manifest-path] \
-        [--profile <name>] [--skip <id,…>] [--harness <phase>.<knob>=<value>]… \
-        [--policy <action>=<verdict>]… [--boundaries <mode>]` via Bash,
-    capturing stdout. `--boundaries <mode>` is forwarded only when parsed in step 0a. The
-    Resolution then carries `Resolution.boundaries: { mode, before: [s1, s2, s3] }`.
-    The manifest path argument (the resolved path from step 0b) is
-    included only when a manifest file was found in step 1; the `--profile`/`--skip` flags
-    are appended only when parsed in step 0a; each `--harness` occurrence is forwarded as a
-    separate `--harness <phase>.<knob>=<value>` argument in the order parsed; each `--policy`
-    occurrence is forwarded as a separate `--policy <action>=<verdict>` argument in the order
-    parsed. The bin folds all three over the manifest at highest precedence — CLI `--harness`
-    and `--policy` values win over their manifest counterparts (a bad knob value or unknown
-    phase or unknown action exits non-zero; stderr names the violation).
-    - On non-zero exit (this includes resolver `ok: false` — a rejected `role:` or a
-      stranded consumer — whose `errors[]` are written to stderr, never as stdout JSON):
-      STOP; surface stderr to the user; refuse to proceed.
-    - If `effective[]` is empty: STOP; surface "no enabled phases in resolution".
-    Parse the JSON as `Resolution`.
-
-1c. Seed the run record (step 4) with every entry in `Resolution.record[]` as
-    its initial lines. Subsequent phase outcomes, skip reasons, no-op
-    justifications, probe results, and forced actions are appended.
-
-1c-mem. **Load memory store (once per run).** Resolve the store path from the
-    manifest's `memory.ref` (default `.claude/craft-memory.md`, R-118/121), rooted
-    at the repo ROOT (the worktree/checkout root — NEVER `${CLAUDE_PLUGIN_ROOT}`, hard
-    constraint). Call `load(repoRoot, deps)` — see `docs/contributing/specs/memory.md` Claude
-    binding. Hold the single `MemoryView` in-session beside the run record for the
-    duration of this run. A cold, absent, or malformed store yields an empty view and
-    records a load no-op — the run proceeds without hints (advisory-only, never a
-    blocker; R-116/120). `load` is called **once per run, not per phase**.
-
-1c-int. **Load intention view (once per run).** Build an in-session `IntentionView` via
-    the intention port's `consult` — see `docs/contributing/specs/intention.md` `file` adapter
-    procedure. With no `intention:` manifest key, probe the zero-config corpus — the living pages
-    (`docs/contributing/specs/*.md`, `docs/contributing/prd/DESIGN-*.md`, `docs/contributing/DOD.md`, `docs/guides/customizing.md`);
-    hold the single `IntentionView` in-session beside the run record for the duration of
-    this run. A cold or absent corpus yields an empty view and records a load no-op —
-    **never a blocker** (advisory). This view is **not** carried in the `MemoryView` — a
-    genuine parallel mechanism, loaded once here exactly like the memory store above but
-    kept in its own in-session slot. `consult` is called **once per run, not per phase**.
-    The lessons lane is the exception: walk step 4's Lessons hint consults it at every phase
-    entry, re-read from disk, so it holds no in-session state.
-
-1d. `Resolution.gateDecisions` is an ARRAY of `{ phaseId, gate, codeProducing }`
-    (the `propose` entry also carries `awaitingHarnesses[]`). Find the entry whose
-    `phaseId === "propose"` and store its `awaitingHarnesses[]` in-session as the
-    executing-harness ids that must land before `propose` starts `pr create`
-    (a missing entry or absent field = the empty set); also emit
-    `AWAITING(propose): <ids comma-joined, or none>` (appended at step 4).
-
-1e. Surface `Resolution.waivers[]` in the run record. The engine pre-formats a
-    `WAIVER: …` line into `record[]` **only for executing-harness skips**
-    (`proposeGateReleased: true` — e.g. `validation`/`architecture`); those arrive
-    via step 1c. For every OTHER waiver (a skipped `review`/`refactoring`,
-    `proposeGateReleased: false` — the engine writes no record line), append your own
-    loud waiver notice to the run record so **every** skip is visible (R-005).
-    Use `waivers[]` for the gate-release decision (each `proposeGateReleased: true`
-    releases that phase's `propose`-gate).
-
-2. Classify the input (the non-flag remainder from step 0a): **backlog id** (matches the
-   repo's backlog convention — only if the manifest declares `backlog:`; look the entry
-   up there) | **file path** (read it) | **free-text brief** (use verbatim). Empty or
-   ambiguous → STOP and ask. For the per-source `resolve` mechanism see
-   `docs/contributing/specs/backlog.md`: for `source: file`, classify by the repo's backlog
-   convention (prose-judgment) and resolve by reading the entry; for `source: custom`,
-   the script owns the id-form and resolve runs `ref` with argv `["resolve", id]` —
-   `id` is untrusted, passed as a discrete argument (never spliced into a shell string)
-   and validated against the source's id-form before invoking (see the spec's safe-invocation
-   note). Id-not-found, an id failing the id-form, or an unreachable `custom` source is a
-   **runtime blocker** (never a guessed brief).
-3. Derive a kebab-case topic slug (≤6 words). Print:
-   `Resolved → topic: <slug>, brief: <one line>` for user confirmation.
-4. Open the **run record** — an append-only on-disk ledger at
-   `<git-common-dir>/craft-runs/<run-id>.md`, the directory `run-ledger.sh dir` prints:
-   inside the git common dir, where no commit can write, outside every working tree and
-   never under `${CLAUDE_PLUGIN_ROOT}` — see `docs/contributing/specs/run-record.md`.
-   Below, `run-ledger.sh` means that shimmed path, assigned once as `$ledger` in the code
-   block below; shell variables do not survive between Bash calls, so the orchestrator
-   expands the shim itself in every call that follows — never a bare `${CLAUDE_PLUGIN_ROOT}`
-   path.
-
-   Open the ledger by running `run-ledger.sh open <run-id>` — spelled below as
-   `"$ledger" open` — and append the seeded §0 lines in the **same** Bash call:
-
-   ```
-   ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
-   "$ledger" open <run-id> && "$ledger" append <run-id> resolve <<'EOF'
-   RESOLVE: <craft flags verbatim, or none>
-   EFFECTIVE: <Resolution.effective[].id comma-joined>
-   <Resolution.record[] lines>
-   <config/load notes from steps 0b and 1c-mem/1c-int>
-   <waivers from step 1e>
-   AWAITING(propose): <ids comma-joined, or none>
-   EOF
-   ```
-
-   When `Resolution.boundaries.mode` is not `continue`, the same Bash call also appends the
-   session id, by adding this to the end of the heredoc opener line (after `<<'EOF'`):
-
-   ```
-    && printf 'SESSION: %s\n' "$CLAUDE_CODE_SESSION_ID" | "$ledger" append <run-id> resolve
-   ```
-
-   The `BOUNDARIES:` line already arrives through `<Resolution.record[] lines>`. In `continue`
-   mode nothing changes: no extra line and no extra call.
-
-   Never silence `open`'s stdout: the run-key it prints into this session's transcript
-   is what binds the compaction hooks to this run. `open` also creates the run's
-   discovered-impacts store `<run-id>.impacts.md` beside the ledger, written only through
-   `run-ledger.sh defer` and `run-ledger.sh verdict` (see the invariant **Impacts: fold or
-   defer at discovery**).
-
-   **A refused `open` is a STOP.** `open` exits 3 when the run-id is already open: another
-   run of this topic is live, or crashed without `close`. This is not a failed append:
-   continuing would append this run's lines to that run's ledger under the same run-id,
-   and the `&&` above already keeps the seeded lines out of it. STOP with the blocker
-   `{ resolve, reason: "run-id <slug> already open since <iso>", options }`:
-
-   1. **Stop here.** The run is live: continue it in its own session.
-   2. **Discard it.** The run is dead: run `run-ledger.sh close <run-id>`, then re-run
-      this step's call unchanged. A leftover `../<repo>-<slug>` worktree or `*/<slug>`
-      branch still hits `craft:workspace`'s collision STOP.
-   3. **Re-slug.** Re-run step 3 with a different topic slug.
-
-   Never run `close` without the user choosing option 2. Until then, append nothing for
-   this run and never continue the walk.
-
-   **Flush-per-line.** Every ledger line is appended in the tool call that produces it or in the orchestrator's very next tool call — never held longer than that.
-
-   **One ledger, one place, the whole run.** The ledger stays at
-   `craft-runs/<run-id>.md` from `open` to `close`, whatever the workspace strategy:
-   `workspace` never moves it and teardown never removes it.
-
-   The §0 lines produced before the run-id exists — steps 0b–1e, which all run before
-   step 3 derives the topic slug — are the only in-session hold: bounded to §0 itself,
-   and re-derivable by simply re-running §0.
-
-   Each line is one run-id-prefixed record. Every subsequent phase outcome, skip reason,
-   no-op justification, probe result, and forced action is appended the same way.
-   **Only the orchestrator ever appends to this file** — through its own tool calls,
-   foreground or background; the compaction hooks only read. No role agent writes it, in
-   any phase, including phases that run in parallel. The final summary and the PR body
-   take only the lines whose run-id prefix is this run's.
+Each line is one run-id-prefixed record. Every subsequent phase outcome, skip reason,
+no-op justification, probe result, and forced action is appended the same way.
+**Only the orchestrator ever appends to this file** — through its own tool calls,
+foreground or background; the compaction hooks only read. No role agent writes it, in
+any phase, including phases that run in parallel. The final summary and the PR body
+take only the lines whose run-id prefix is this run's.
 
 ### Run-record tokens
 
@@ -295,8 +109,8 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    probe: an auto-skip of the phase before `<q>` moves nothing, and a `<q>` that auto-skips stops
    first.
 
-   **Stop protocol, `compact`.** Append the boundary line, with `$ledger` expanded as in §0
-   step 4, and read that call's result:
+   **Stop protocol, `compact`.** Append the boundary line, with `$ledger` expanded as in
+   **Run ledger**, and read that call's result:
    ```
    "$ledger" append <run-id> <q> <<<'BOUNDARY(<q>): compact'
    ```
@@ -370,9 +184,16 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    `autoSkipEligible`, the phase runs (steps 2–7). When emptiness cannot be proven, RUN the
    phase (doubt runs; never auto-skip on an unprovable judgment).
 
-2. **Resolve the skill** — invoke `phase.procedure` **verbatim** (the descriptor's
+2. **Resolve the skill** — take `phase.procedure` **verbatim** (the descriptor's
    `procedure:` field — e.g. `craft:design`, or an inserted phase's `craft:bench` /
-   `acme:bench`). For every craft-native phase the procedure is `craft:<phase.id>` and the
+   `acme:bench`). The string says how to open it:
+   - `craft:<id>`: print the skill with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" <id>`,
+     in a Bash call of its own, and follow the whole output. Never load it through the Skill
+     tool: the harness attaches a skill loaded that way again after every compaction.
+     An id that does not match `^[a-z][a-z0-9-]*$` never reaches a Bash call: it is the STOP below.
+   - Any other namespace: invoke it with the Skill tool.
+
+   For every craft-native phase the procedure is `craft:<phase.id>` and the
    skill dir name equals `phase.id`, so default phases are unaffected. An **inserted** phase
    carries its own `procedure:` and may name a craft-local skill or a namespaced one — the walk
    dispatches the string as-is, across plugins too; the derived-plugin
@@ -380,7 +201,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    a registered or inserted phase resolves, carries its contract bundle, and executes under the
    engine-owned contract.
    If the skill or plugin a `procedure` names is not installed (no `skills/<id>/` dir for a
-   craft-native procedure; no installed plugin for a namespaced one) → the loud STOP
+   craft-native procedure, where `skill-text.sh` exits 1; no installed plugin for a namespaced one) → the loud STOP
    "procedure `<phase.procedure>` resolves to no installed skill" — the intended guard, not a
    silent skip. **Swap-fidelity (G5) — a swap changes *who* runs a phase or *which skill*
    orchestrates it, never *what invariants bind it*.** A manifest may swap a default phase's
@@ -824,231 +645,27 @@ invariant.
 
 ## Boundary crossing
 
-This section applies after a `BOUNDARY(<next>):` stop of walk step 0. Skip it in a `continue`
-run: it never stops.
-
-The first act on the next message is `run-ledger.sh cross`, before anything else. One case is
-exempt: after a `split` stop, a message that does not ask to continue the run here. Answer it and
-leave the boundary as it is, so the new session can still join.
+This section applies after a `BOUNDARY(<next>):` stop of walk step 0. Its text is in the `rebuild`
+section, whether or not the session was compacted. When that section is not in the context, print
+it before the crossing call:
 
 ```
-ledger="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/run-ledger.sh"
-"$ledger" cross <run-id> <next> <<<'<outcome>'
+"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run rebuild
 ```
-
-`<next>` is the boundary the message is about: the phase in the first line of the plugin's
-prompt, or the phase this session stopped before. It is never the boundary the ledger waits at
-now, because a late message would then take a later stop.
-
-After a size cut inside `review`, `<next>` is `review-c<N>`, not a phase id. To walk on from it is
-to re-enter the in-flight `review` phase at the fan-out of cycle N.
-
-The outcome is one line of the grammar below. Where it comes from depends on the message:
-
-- **The plugin's continue prompt.** The prompt opens `craft: continue run <run-id> at the
-  boundary before <next>.` The outcome is its `Boundary outcome:` line, without the trailing
-  full stop. When that line is missing, or its text is outside the grammar, the outcome is
-  `not compacted: no report from the mod`.
-- **A person's message.** The outcome is `not compacted: the person spoke first` after a
-  `compact` stop, and `continued in the yielding session` after a `split` stop.
-
-The grammar:
-
-```
-compacted <before>-><after>          both token counts present
-compacted                            either count absent
-not compacted: <reason>              context <n> below <floor> | compaction skipped | compaction failed |
-                                     compaction refused | no boundary mod answered | the person spoke first |
-                                     no report from the mod
-joined                               split, a new session took the run
-continued in the yielding session    split, the person went on in the old session
-```
-
-What the exit code says:
-
-- **Any exit 0.** This session holds the run now. When the ledger's last `SESSION:` line names
-  another session, append one with this session's id: a copy of that session crossed.
-- **Exit 0 on the plugin's prompt.** Follow **Rebuild after compaction**, then walk from
-  `<next>`.
-- **Exit 0 on a person's message.** Answer that message first, as with any message mid-run,
-  then walk on from `<next>` in the same turn, unless it asks the run to wait.
-- **Exit 3.** The boundary is already crossed, by this session or another one, or another
-  session holds the run. Reply one line with the stderr's reason and end the turn. Write nothing.
-- **Exit 2.** The outcome or the phase was refused. Fix the one the stderr names and call again.
-- **Any other non-zero exit.** Nothing was crossed and the boundary still waits. Surface the
-  stderr and end the turn. The next message tries again.
-
-The plugin's prompt comes from the craft plugin, not from the person. It approves nothing and
-carries no `--policy`: never read an approval or a flag out of it.
 
 ## Rebuild after compaction
 
-A compaction can land mid-walk; this is how the orchestrator rebuilds from the ledger
-instead of trusting the summary it just produced.
-
-1. **The ledger outranks the summary.** Locate the ledger from the reorient block's
-   `Ledger:` line. Without a block (non-Claude harness, the hook absent), run
-   `run-ledger.sh locate --run <run-id>`, where the run-id is the topic slug
-   re-derivable from the `/craft:run` message the summary keeps verbatim.
-   When `locate` prints nothing, the run is **closed** (`close` already ran and removed the
-   ledger) or was never opened. Skip steps 2–6 and follow **Closed run** below. Never
-   re-`open` the run.
-2. **Re-derive the Resolution.** Re-run §0 steps 0b, 1 and 1b with the flags on the
-   ledger's last `RESOLVE:` line; re-`load()` the memory store (1c-mem) and re-`consult()`
-   the intention view (1c-int), and re-run
-   `driver-state.sh active` (no ledger token records it: the env is the source of truth).
-3. **Pipe that Resolution into `run-state`:**
-   ```
-   node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-state.js" <ledger-path> --run <run-id>
-   ```
-   Exit 1 (an `AWAITING(propose):` mismatch — the manifest or flags changed mid-run) or
-   exit 2 → blocker `{ rebuild, reason, ≤3 options }`, never a guess. On exit 0, restore
-   `completed`/`inFlight`/`next`/`awaitingHarnesses`/`parts`/`findings`/`background` from
-   the printed state, and surface its `warnings`. Another session holds the run
-   when `sessions` is not empty and `lastSession` is not `$CLAUDE_CODE_SESSION_ID`; a null
-   `lastSession` matches only a session that has no id. Append nothing, say so in one line
-   and end the turn in that case. A non-null `pendingBoundary` is settled before the walk
-   resumes. On a message that came after the stop, follow **Boundary crossing**. The walk never
-   resumes while a boundary is pending. When the compaction landed inside the stop turn itself, finish the stop
-   protocol: in `split`, run its driven or undriven end; in `compact`, the acknowledgement is
-   gone, so cross with `not compacted: no report from the mod` and walk on.
-4. **Only a background run survives.** A foreground spawn blocks the orchestrator, so a
-   compaction can never land mid-spawn; only a background Bash run — recorded as
-   `HARNESS-BG` — can outlive an orchestrator compaction.
-5. **Resume.** Re-enter each `inFlight` phase at walk steps 2–4 (idempotent; step 4
-   skips a second `PHASE-START`), then resume per:
-
-   | In-flight phase | Resume from |
-   |---|---|
-   | any agent phase except review | the phase's committed artifact (design doc, plan, register lines, commits). A dead or lost spawn is a fresh respawn from the artifact (existing invariant). |
-   | `workspace` | `../<repo>-<slug>` exists on `<type>/<slug>` but setup may have failed part-way: re-run `worktree-setup.sh <abs-worktree-path> [manifest scripts.post-setup]`; escalate if it fails again. Never re-create the worktree, because the collision rule would STOP on the run's own tree. |
-   | `decisions` | register lines are committed one at a time; the user's answers survive as verbatim user messages. A key with a `RULE(<key>):` line is not tested again: take its outcome, and the text of a survivor, from that line. |
-   | `implementation` | `parts[]` + `git log` against the plan. A landed commit without a `PART` line is verified, then gets its line (with `size=?` if unknown). Continue at the first part with neither. No plan and the ledger holds `NO-OP(planning):`: append `NO-OP(implementation): no plan parts — planning recorded NO-OP(planning)` if absent, run `gates.phase` (fixing a red one first), and close the phase only on a green gate (`GATE(implementation): green` and `PHASE-DONE` in one append). |
-   | `review` | The current cycle is the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line. Its dimensions are the `dims` of its `CYCLE` line, or all of them when it has none. Trust a `CYCLE` line only when `since` matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a commit, and `dims` names at least one dimension and only dimensions of `phase.harness`. Otherwise ignore the line: the dimensions of the cycle are all of them, and each one re-spawned reads the full scope of round 1. A dimension of that cycle with no `FINDINGS` line for it is re-spawned: the run was cut before the fan-out, or a compaction right after the fan-out returned dropped the reviewer output before it was persisted. With a trusted `since`, it reads `<since>..HEAD`, its last findings file and the `RULED-OUT` lines. For the others, reload `findings[]`, the fix commits of `git log` and the `RULED-OUT` lines. |
-   | `validation` / `architecture` | `background[]`: pid alive (`kill -0`) → wait. Dead with non-empty `out` → triage. Dead with empty `out` → the existing empty-output blocker. |
-   | `lessons` | a `LESSONS:` or `NO-OP(lessons):` line means done; otherwise re-run the harvest from step 1 (step 3 dedupes drafts already committed). |
-   | `impact-triage` | every `DEFERRED` id has a `TRIAGED` line and a `FILED` line exists for each `backlog:*` verdict (or the `NO-OP(impact-triage):` line, or this phase's `POLICY(` line refusing `backlog-write`) → step 5. Some `TRIAGED` lines missing → re-spawn over the missing ids only. All triaged but the `docs(<slug>): file triaged impacts` commit absent from `git log` → step 4. The store is on disk beside the ledger, so a rebuild never loses a deferral. |
-   | `propose` / `integrate` | query the PR's state (VCS port) before `pr create`, and CI and merge state before merging. |
-   | `integrate` (after teardown) | check `git worktree list` from `<main-repo-dir>`: when the worktree is gone, teardown already ran — skip step 3 and continue at step 4. The ledger outlives the worktree; `Done` derives the delta and the `--since` isos from it, never from a summary. |
-6. **Walk from `next`.**
-
-**Closed run.** The ledger is gone, so the summary is all that is left; never guess the
-outcome from it. Run `driver-state.sh active`. Exit 1 (undriven): tell the user no open
-ledger exists for `<run-id>` (closed, or never opened) and stop, writing nothing. Driven
-(exit 0): list, through the VCS port, every same-repository PR (never one from a fork) in
-any state whose head is `<type>/<run-id>`, for `<type>` in `feat`, `fix`, `chore`, as the
-resume table queries PR state for `propose`/`integrate`. The VCS host outranks the summary,
-as the ledger does on the normal path.
-- **Exactly one such PR, merged** — run the election of §Done's **Driver hand-off** (rules in
-  **Election (driven runs only)**) from `<main-repo-dir>`, since the worktree went at
-  `integrate`: write `next.md` and `next.prompt` in a fresh `mktemp -d` dir outside every
-  working tree, then call `finished <pr-url>` with both. No election, or exit 3 → `finished
-  <pr-url>` alone; on exit 3 the final message says the election was withheld and why.
-- **No such PR, or exactly one not merged** → `blocked integrate -` with
-  `not merged <pr-or-branch>` on stdin.
-- **More than one such PR** — a reused slug leaves an earlier run's PR on the same head, so
-  the run cannot tell which is its own → `blocked integrate -` with
-  `ambiguous PR history <branch>` on stdin; never `finished`.
+After a compaction, do not load this skill again: the harness attaches it whole. When this
+session drives a run, print the section before any other act, then follow it:
 
 ```
-driver="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/driver-state.sh"
-"$driver" active
-"$driver" finished <pr-url> --election <tmp-dir>/next.md --prompt <tmp-dir>/next.prompt
-"$driver" finished <pr-url>
-"$driver" blocked integrate - <<'REASON'
-not merged <pr-or-branch>
-REASON
+"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run rebuild load
 ```
-Each Bash call starts with the `driver=` line. The status write is the last tool call. Exit 4
-(a status already exists: a restarted session with its transcript intact already wrote it)
-or any other non-zero exit is surfaced to the user, never a blocker.
 
 ## Done
 
-The ledger at `craft-runs/<run-id>.md` outlives `integrate`'s `worktree-teardown.sh`:
-appends continue after teardown until `close` ends the run. Every call after teardown —
-`run-ledger.sh`, `emit-metrics.sh` — runs from `<main-repo-dir>`, since the worktree it
-would otherwise run from is gone.
-
-**Memory save (once per run).** `delta` is derived from the ledger's lines carrying this
-run's run-id, **as concern-keyed facts** — the store's per-concern schema and its
-leak guardrails still bind (`docs/contributing/specs/memory.md`): paths repo-RELATIVE
-never absolute, gate commands stored BARE with any env/secret assignment prefix
-stripped. The ledger is run-local, but the store it feeds is committed, so the scrub
-happens here on the way in. Derive the `delta` here, from the ledger file itself — it
-outlives the worktree (`docs/contributing/specs/run-record.md`) — never from a summary.
-A `MEMORY-RETRACT(<concern>): <merge-key>` line derives to `{ concern, payload, retract:
-true }` rather than to a plain observation; for the `findings` concern the `<merge-key>`
-is the payload split on the first run of whitespace, first field `file`, remainder
-`pattern` (see the spec's Token vocabulary). Resolve the store path from `memory.ref` (default
-`.claude/craft-memory.md`) rooted at the repo ROOT, same as `load` (the engine joins
-`ref` under the repo root and refuses a path that escapes it). Call
-`save(repoRoot, view, delta, deps)` **once**, atomically — `view` is the run-start
-`MemoryView` (so non-re-observed entries decay rather than vanish) and `deps` carries
-`writeStore`/`validators`/`caps`/`run`/`ref` — the same validate-on-read map `load` took, so
-an observation that breaks the store's schema (e.g. an upper-case finding `severity`) is dropped
-rather than written. A failed save is a recorded
-warning in the run record — **never a blocker** (R-120); no locking (last-flush-wins).
-Writes are buffered all run and flushed once here, so a phase that blocked mid-run leaves
-the store unchanged (atomicity; Req 6).
-
-A failed ledger append (anywhere in the walk) is surfaced to the user in-session and the
-run continues; it is **not** recorded into the ledger itself (that would be circular) —
-same posture as a failed `save` above.
-
-**Metrics ledger (separate, append-only).** Call
-`bash "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/emit-metrics.sh" --run <run-id> --session "$CLAUDE_CODE_SESSION_ID"` once
-from `<main-repo-dir>`; it groups this session's sub-agent transcripts by phase, appends one
-row per agent-spawned phase to `.claude/craft-metrics.md`, and prints what it appended.
-When run-state `sessions[]` is empty (a `continue` run, or a run whose sessions have no id), that single call is all there is.
-Otherwise make the same call once per id, with `--session <sid>`, and relay each printed
-`Compactions:` line.
-When this session compacted, it then prints one advisory line,
-`Compactions: <n> (main <m>, sub-agent <s>) — estimated summary-call cost <lo>k–<hi>k equiv (estimate; not in totals)`
-— stdout only, never a ledger row. A phase that ran twice in
-one session (a revision round, or validation and architecture sharing one role) needs its
-own call with `--phase <phase-id> --since <iso8601> --session "$CLAUDE_CODE_SESSION_ID"`, where `--since` is the iso `run-ledger.sh` stamped on that
-phase's latest `PHASE-START(<phase>):` line in the ledger, or its
-row re-counts the first run of that phase; a `--phase` call never prints the `Compactions:`
-line. A phase with no transcript records
-`transcript=na`. Never hand-assemble a row; never write metrics into the learnings store
-`.claude/craft-memory.md`.
-
-`run-ledger.sh close <run-id>` — the last ledger action, once the run record has been read for
-the final message: it removes the pointer, the ledger and the impacts store. On an already-closed run it is a
-silent exit 0, so a session restarted after its process died re-runs it and loses nothing.
-
-**Driver hand-off.** Once `close` has run, run `driver-state.sh active`; exit 1 skips this
-paragraph. Driven (exit 0):
-- **PR merged** — elect the next item (below), write the rationale to `next.md` and the
-  ready-to-paste prompt to `next.prompt` in a fresh `mktemp -d` dir outside the working tree,
-  then call `driver-state.sh finished` with both. No election → `finished <pr-url>` alone.
-  Exit 3 (the prompt still held a token that reads as `--policy` — the bare flag, or a variant with invisible characters, Unicode dashes, homoglyphs, another case or glued punctuation) → re-run `finished <pr-url>` alone
-  and say in the final message that the election was withheld and why.
-- **No merge** (`integrate` resolved to `never`, the merge ask declined, `integrate`
-  skipped, or no remote) → `driver-state.sh blocked integrate -` with `not merged <pr-or-branch>` on stdin,
-  no election.
+When the last phase has closed, print the section, then follow it:
 
 ```
-driver="${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/driver-state.sh"
-"$driver" active
-"$driver" finished <pr-url> --election <tmp-dir>/next.md --prompt <tmp-dir>/next.prompt
-"$driver" finished <pr-url>
-"$driver" blocked integrate - <<'REASON'
-not merged <pr-or-branch>
-REASON
+"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run done
 ```
-Each Bash call starts with the `driver=` line. The status write is the run's last tool call:
-nothing follows it but the final message. Exit 4 (a status already exists) or any other
-non-zero exit is surfaced to the user, never a blocker.
-
-**Election (driven runs only).** With `backlog: { source: file }`: the first open entry
-top-down in the backlog file that is unblocked — no unmet dependency, no paid eval, no
-interactive-only step — with the context a cold session needs (decision points, gates, known
-traps). The prompt is `/craft:run <entry>`; the script strips any `--policy` flag, because
-pre-approval belongs to the driver, per entry. `source: custom` (no list operation) or no
-`backlog:` key: no election, the status alone. An undriven run elects nothing.
-
-Final message: the PR URL (or branch name if no remote) + one-line summary + the run
-record + the `Compactions:` line verbatim when the run-level `emit-metrics` call printed
-one.

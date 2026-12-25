@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sliceProse, sliceRegion, TO_END } = require('./helpers/region-slice');
+const { readRunSkill } = require('./helpers/run-skill');
 const ROOT = path.resolve(__dirname, '..');
 const read = (...segments) => fs.readFileSync(path.join(ROOT, ...segments), 'utf8');
 
@@ -85,7 +86,7 @@ test('Given the impact-triage procedure, when read, then it records verdicts thr
   assert.ok(sut.includes('NO-OP(impact-triage): no file-backed backlog — verdicts in the PR body only'));
 });
 
-const RUN_SKILL = read('skills', 'run', 'SKILL.md');
+const RUN_SKILL = readRunSkill('core');
 
 test('Given the run skill impacts invariant, when its region is read, then it names fold, defer, the defer verb, the user route and the no-proof refusal', () => {
   const sut = sliceProse(RUN_SKILL, /^- \*\*Impacts: fold or defer at discovery\*\*/, /^- \*\*Artifact is the handoff\*\*/);
@@ -112,16 +113,16 @@ test('Given walk step 1 and step 5, when read, then impact-triage auto-skips on 
 });
 
 test('Given the rebuild resume table, when read, then it carries an impact-triage row', () => {
-  const sut = sliceProse(RUN_SKILL, /^## Rebuild after compaction/, /^## Done/);
+  const sut = sliceProse(readRunSkill('rebuild'), /^## Rebuild after compaction/, TO_END);
 
   assert.ok(sut.includes('| `impact-triage` |'));
   assert.ok(sut.includes('re-spawn over the missing ids only'));
 });
 
 test('Given section 0 and the Done close paragraph, when read, then open creates and close removes the impacts store', () => {
-  const sut = sliceProse(RUN_SKILL, /^## Done/, TO_END);
+  const sut = sliceProse(readRunSkill('done'), /^## Done/, TO_END);
 
-  assert.ok(RUN_SKILL.includes('<run-id>.impacts.md'));
+  assert.ok(readRunSkill('resolve').includes('<run-id>.impacts.md'));
   assert.ok(sut.includes('the ledger and the impacts store'));
 });
 

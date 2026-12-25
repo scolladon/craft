@@ -4,9 +4,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { normaliseWhitespace, sliceProse } = require('./helpers/region-slice');
+const { readRunSkill, readWholeRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
-const RUN_SKILL_PATH = path.join(ROOT, 'skills', 'run', 'SKILL.md');
 const MODEL_SPEC_PATH = path.join(ROOT, 'docs', 'contributing', 'specs', 'model.md');
 const RUN_RECORD_SPEC_PATH = path.join(ROOT, 'docs', 'contributing', 'specs', 'run-record.md');
 
@@ -55,7 +55,7 @@ function resolutionChainOf(content) {
   return text.slice(startIdx, endIdx + CHAIN_END.length);
 }
 
-const runSkill = fs.readFileSync(RUN_SKILL_PATH, 'utf8');
+const runSkill = readRunSkill('core');
 const modelSpec = fs.readFileSync(MODEL_SPEC_PATH, 'utf8');
 const runRecordSpec = fs.readFileSync(RUN_RECORD_SPEC_PATH, 'utf8');
 
@@ -111,7 +111,7 @@ test('Given the Model resolution & fallback bullet of skills/run/SKILL.md, when 
 });
 
 test('Given skills/run/SKILL.md, when it is read, then it no longer says a bare model down/overloaded/unknown error degrades the tier', () => {
-  const sut = normaliseWhitespace(runSkill);
+  const sut = normaliseWhitespace(readWholeRunSkill());
 
   assert.ok(!sut.includes(RETIRED_SKILL_PHRASE));
 });

@@ -9,7 +9,7 @@ evidence:
 source: { run: security-invariant-first-cycle, phase: review, date: 2026-12-23 }
 status: active
 supersedes: []
-last-verified: 2026-12-24
+last-verified: 2026-12-25
 ---
 # 031 — A trace grader reads JSON, where a line start is not a word start
 

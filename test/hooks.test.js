@@ -640,6 +640,9 @@ function runHookWithPayload(hookName, payload, envOverrides = {}) {
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
+// The reorient block prints each path of a call in the form a shell reads back as one word.
+const shellWord = (text) => execFileSync('/bin/bash', ['-c', 'printf %q "$1"', 'shell-word', text], { encoding: 'utf8', env: { LC_ALL: 'C' } });
+
 function compactionPayload({ transcriptPath, cwd } = {}) {
   return {
     session_id: 'sess-fixture',
@@ -944,11 +947,14 @@ test(
       assert.strictEqual(result.status, 0);
       assert.match(lines[0], /^craft reorient — if you are not the craft orchestrator driving run demo\b/);
       assert.ok(lines.includes(`Ledger: ${bound.ledgerPath}`));
-      assert.ok(result.stdout.includes(`node ${repoRoot}/engine/bin/run-state.js ${bound.ledgerPath} --run demo`));
+      assert.ok(result.stdout.includes(`node ${shellWord(`${repoRoot}/engine/bin/run-state.js`)} ${shellWord(bound.ledgerPath)} --run demo`));
       assert.match(result.stdout, /^4\. When sessions is not empty and lastSession is not the CLAUDE_CODE_SESSION_ID of this session \(null matches only a session that has no id\), another session holds the run: .* and stop\. /m);
       assert.ok(result.stdout.includes('demo resolve RESOLVE: --profile lean'));
       assert.ok(!lines.some((line) => line.startsWith('other ')));
       assert.ok(result.stdout.includes('Ledger tail (last 3 of 3 lines of run demo):'));
+      assert.ok(lines.includes(`${shellWord(`${repoRoot}/scripts/skill-text.sh`)} run rebuild load`));
+      assert.ok(result.stdout.includes('The craft run skill is already attached: do not load it again.'));
+      assert.ok(!result.stdout.includes('skills/run/SKILL.md'));
     } finally {
       bound.cleanup();
     }

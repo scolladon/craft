@@ -127,3 +127,9 @@ whose home is the owner's user doctrine.
 - **Rule:** Ship it opt-in, and flip the default after one real run passes.
 - **Evidence:** R-775
 - **Counter-cases:** R-823 — no release sits between the merge and the proof run, so only the next run on the default branch meets the new default
+
+## D-21 — The path list of a ruling follows the text it governs
+- **Trigger:** A change moves text that register lines govern out of the file those lines name in their path list.
+- **Rule:** The path lists of those lines follow the text, because the rulings hint matches on paths and would stop reaching the rules. The statements of the lines stay as written.
+- **Evidence:** R-873 (tested)
+- **Counter-cases:** none
