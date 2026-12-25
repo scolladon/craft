@@ -97,15 +97,17 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    - **Directions** carry your judgment. One states the invariant: check the sentence of each
      `INVARIANT:` finding. When a class comes back from an earlier cycle, restate the invariant yourself
      before the spawn.
-   - **Check the hand-back** in one Bash call: `git status --porcelain`,
-     `git log --format='%h %G? %s' <before>..HEAD`, `git diff --no-ext-diff --stat <before>..HEAD`,
+   - **Check the hand-back** in one Bash call: `git status --porcelain --untracked-files=all`,
+     `git log --format='%h %G? %s' --name-only <before>..HEAD`,
      `git merge-base --is-ancestor <before> HEAD`, and `git merge-base --is-ancestor <sha> HEAD` for a
      sha the log does not list. All of these must hold: every finding handed over has its line; every
      `FIXED` sha is an ancestor of `HEAD`, and so is `<before>`; every commit of the range is named by
-     a line, and none reads `N` where the repo signs its commits; the changed files of the tree are
-     exactly the files of the `HELD` lines that still wait; no commit of a later fixer touches a file
-     of its `Held files` line. A second fixer or a gate fixer is checked the same way, over the
-     commits since its own spawn.
+     a line, and none is unsigned where the repo signs its commits: an `N` is unsigned only when
+     `git cat-file commit <sha>` shows no `gpgsig` header; no HIGH or CRITICAL security finding reads
+     `FIXED` with a commit the user has not approved; the changed files of the tree are exactly the
+     files of the `HELD` lines that still wait; no commit of a later fixer touches a file of its
+     `Held files` line. A second fixer or a gate fixer is checked the same way, over the commits
+     since its own spawn.
    - **Answers.**
      - A finding with no line, or `FIXED` with a sha that is not in `HEAD`, is not done, and never reads
        as fixed.
@@ -116,6 +118,9 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      - `FOUND`: Append it at the end of the cycle's findings file: it counts for convergence, and from
        then on its id is its place in that file.
      - `HELD`: step 5, before any other fixer of the round.
+     - A HIGH or CRITICAL security finding that reads `FIXED` with a commit the user has not approved:
+       show the user that commit whole (`git show --no-ext-diff <sha>`) before anything else. Without
+       approval, revert it, and the user chooses as in step 5.
      - A changed file that no `HELD` line names never goes into a commit of yours.
 
      Everything left open then goes to one second fixer, with your direction or decision; a held fix
@@ -156,10 +161,10 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
 5. **Security gate:** a HIGH or CRITICAL security fix is never committed before the user has seen its
    diff. The fixer hands it back `HELD`: uncommitted and green on the targeted check. Settle it before
    any other fixer of the round. Show the user every file of the `HELD` line:
-   `git diff --no-ext-diff -- <files>`, and the whole of a file git does not track yet
-   (`git diff --no-ext-diff --no-index /dev/null <file>`). On approval, commit exactly the files
-   shown yourself, by path, before the round gate, so that the gate covers it. Without approval the
-   user chooses: another direction for the second fixer, or drop the change. A refusal after the second
-   fixer is a blocker. Never commit it without approval. Everything else: fix-all-then-converge, no
-   user round-trip.
+   `git diff --no-ext-diff HEAD -- <files>`, staged or not, and the whole of a file git does not
+   track yet (`git diff --no-ext-diff --no-index /dev/null <file>`). On approval, commit exactly the
+   files shown yourself, by path, before the round gate, so that the gate covers it. Without approval
+   the user chooses: another direction for the second fixer, or drop the change. A refusal after the
+   second fixer is a blocker. Never commit it without approval. Everything else:
+   fix-all-then-converge, no user round-trip.
 6. Record per-dimension outcomes in the run record.
