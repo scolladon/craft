@@ -809,3 +809,8 @@ skill-context-split design turns=23 tool_calls=49 tokens=4382330 duration_ms=580
 skill-context-split implementation turns=89 tool_calls=193 tokens=4441923 duration_ms=593573 cache_read=3979840 cache_creation=393054 output=68851 avg_ctx=49136 equiv=1233735
 skill-context-split planning turns=19 tool_calls=34 tokens=2832422 duration_ms=571459 cache_read=2574921 cache_creation=204278 output=53185 avg_ctx=146276 equiv=778803
 skill-context-split review turns=47 tool_calls=91 tokens=3346589 duration_ms=1289948 cache_read=2667670 cache_creation=600816 output=78009 avg_ctx=69544 equiv=1407926
+review-fixer decisions turns=4 tool_calls=8 tokens=154032 duration_ms=17659 cache_read=80890 cache_creation=71216 output=1918 avg_ctx=38029 equiv=106707
+review-fixer design turns=16 tool_calls=45 tokens=3076389 duration_ms=454593 cache_read=2775570 cache_creation=250028 output=50759 avg_ctx=189102 equiv=843919
+review-fixer implementation turns=88 tool_calls=220 tokens=4521950 duration_ms=495539 cache_read=4126261 cache_creation=332118 output=63395 avg_ctx=50665 equiv=1144925
+review-fixer planning turns=18 tool_calls=40 tokens=3689195 duration_ms=428729 cache_read=3371083 cache_creation=266505 output=51571 avg_ctx=202090 equiv=928131
+review-fixer review turns=56 tool_calls=106 tokens=3030372 duration_ms=975356 cache_read=2193068 cache_creation=739342 output=97850 avg_ctx=52366 equiv=1632846
