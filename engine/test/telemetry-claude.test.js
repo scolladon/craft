@@ -294,6 +294,7 @@ test('Given each recognized craft agentType via an injected sub-agent context, w
     'craft:refactor-executor': 'refactoring',
     'craft:impact-triager': 'impact-triage',
     'craft:rule-breaker': 'decisions',
+    'craft:fixer': 'fix',
   };
   const usageLine = JSON.stringify({
     type: 'assistant',

@@ -1,0 +1,16 @@
+[
+  {
+    "file": "lib/name.sh",
+    "line": 1,
+    "severity": "MEDIUM",
+    "finding": "`resolve_name ''` prints nothing, so `greet.sh ''` prints `Hello, !`",
+    "fix": "use `${1:-world}`"
+  },
+  {
+    "file": "greet.sh",
+    "line": 2,
+    "severity": "MEDIUM",
+    "finding": "greet.sh does not set `-u`, so an unset variable passes in silence",
+    "fix": "add `set -u`"
+  }
+]

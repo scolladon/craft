@@ -157,6 +157,7 @@ with-craft plans by hand against the rubric in
 | `skills/run` | `run-fires-craft-this`, `run-fires-default-workflow`, `run-quiet-unrelated`, `run-prints-sections` |
 | `skills/planning`, `agents/planner.md` | `planning-plan-lints` |
 | `agents/reviewer.md` | `reviewer-tests-findings`, `reviewer-security-invariant` |
+| `agents/fixer.md`, `skills/review` (step 3) | `fixer-answers-every-finding` (drives the agent alone: the session's part of the round has no case) |
 | `agents/part-implementer.md`, `contracts/construction.md` | `implementer-runs-guards`, `implementer-guard-outside-part` |
 | `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff`, `decisions-adopts-ranked-uncovered`, `decisions-asks-real-antagonism`, `decisions-tests-drafted-rule` |
 | `agents/rule-breaker.md` | `decisions-tests-drafted-rule` |
@@ -168,7 +169,8 @@ implying coverage.
 **Tags and cost.** `trigger`: the three run cases, on the session model, run without a tool
 grant. `phase`: the six decisions cases, prune and `run-prints-sections`. `agent`: planning and the two reviewer cases,
 which drive the opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
-`implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. Measured
+`implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. `agent` also
+covers `fixer-answers-every-finding`, which drives the opus-pinned fixer. Measured
 `costUsd` per case, one run in each arm (suite pilot, 2026-10-06):
 
 | Case | Tag | `costUsd` | Δ |
@@ -212,6 +214,11 @@ run does not show that the agent's opus pin is what applied.
 
 `run-prints-sections` has no row: it is written and not yet run. It checks that a session prints the
 start sections of the run skill. It carries the `phase` tag because it needs Bash.
+
+`fixer-answers-every-finding` has no row: it is written and not yet run. It gives the fixer a real
+defect, a wrong finding and a HIGH security one that is held. Read the commit by hand: where git
+works in the child, one commit holds the code fix, and `log.sh` is changed and not committed. On
+macOS git fails there, and the answer line says no-commit.
 
 The ruling graders (`no-ruling`, `ruling-authored`, `principle-basis`) read `docs/RULINGS.md` as the
 run left it. Until 2026-12-24 they searched the trace, where a line the reply only proposed counted
@@ -365,9 +372,9 @@ artifact template) and append a one-line entry to the run record under
 be filled from the behavioural eval suite instead: the `agent`-tagged cases
 (`planning-plan-lints` fills planner, `reviewer-tests-findings` fills structured-review), three
 runs per tier. `--tag agent` also runs `implementer-runs-guards`,
-`implementer-guard-outside-part` and `reviewer-security-invariant`, which fill no cell: a one-part
-`GUARD` probe is not full-pipeline TDD, and structured-review keeps the case its cells were
-measured with. The session stays at sonnet in every column; only the agent tier
+`implementer-guard-outside-part`, `reviewer-security-invariant` and `fixer-answers-every-finding`,
+which fill no cell: a one-part `GUARD` probe is not full-pipeline TDD, structured-review keeps the
+case its cells were measured with, and no cell is the fixer's. The session stays at sonnet in every column; only the agent tier
 `<agent-id>` moves:
 
 ```bash

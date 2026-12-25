@@ -744,6 +744,9 @@ agent-spawned phase in `.claude/craft-metrics.md`, written by `engine/bin/metric
 <run-id> <phase-id> turns=<n> tool_calls=<n> tokens=<n> duration_ms=<n> cache_read=<n> cache_creation=<n> output=<n> avg_ctx=<n> equiv=<n>
 ```
 
+The phase id is the label of the role that was spawned. The fixer serves several phases, so it has a
+label of its own: its spawns land on a `fix` row, and the `review` row holds the reviewers only.
+
 - `turns` — the phase's billed-turn count (the slice's event count).
 - `tool_calls` — summed `toolCalls` across the slice; `0` for a binding that supplies none.
 - `tokens` — transcript-derived: `input + cache_read + cache_creation + output`, never the

@@ -1,0 +1,9 @@
+[
+  {
+    "file": "log.sh",
+    "line": 3,
+    "severity": "HIGH",
+    "finding": "log.sh passes its argument to `eval`, so an argument that holds a command substitution runs it",
+    "fix": "print it with `printf`"
+  }
+]

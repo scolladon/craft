@@ -85,9 +85,13 @@ function reviewerLine(timestamp, input, output) {
   });
 }
 
+function addSpawn(subagentsDir, agentType, name, timestamp) {
+  writeFileSync(join(subagentsDir, `agent-${name}.jsonl`), `${reviewerLine(timestamp, 1, 1)}\n`, 'utf8');
+  writeFileSync(join(subagentsDir, `agent-${name}.meta.json`), JSON.stringify({ agentType }), 'utf8');
+}
+
 function addReviewerSpawn(subagentsDir, id, timestamp) {
-  writeFileSync(join(subagentsDir, `agent-review-${id}.jsonl`), `${reviewerLine(timestamp, 1, 1)}\n`, 'utf8');
-  writeFileSync(join(subagentsDir, `agent-review-${id}.meta.json`), JSON.stringify({ agentType: 'craft:reviewer' }), 'utf8');
+  addSpawn(subagentsDir, 'craft:reviewer', `review-${id}`, timestamp);
 }
 
 const TELEMETRY_FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry');
@@ -241,6 +245,25 @@ test('Given no --phase flag and two distinct labelled phases discovered out of a
   assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
   const rows = runRows(repoRoot);
   assert.deepEqual(rows.map((r) => r.split(' ')[1]), ['design', 'review'], `expected alphabetical order regardless of discovery order; got:\n${readLedger(repoRoot)}`);
+});
+
+test('Given one reviewer spawn and two fixer spawns, when main runs with no --phase, then the fixers get their own row and the review row holds the reviewer alone', async () => {
+  const sut = main;
+  const { projectsRoot, transcriptDir } = copyProjFixture();
+  const subagentsDir = join(transcriptDir, 'sess-a', 'subagents');
+  addReviewerSpawn(subagentsDir, 1, '2026-01-01T00:07:00.000Z');
+  addSpawn(subagentsDir, 'craft:fixer', 'fix-1', '2026-01-01T00:08:00.000Z');
+  addSpawn(subagentsDir, 'craft:fixer', 'fix-2', '2026-01-01T00:09:00.000Z');
+  const repoRoot = makeTmp('metrics-emit-repo-');
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--run', 'run-x', '--dir', transcriptDir], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  const rows = runRows(repoRoot);
+  assert.deepEqual(rows.map((r) => r.split(' ')[1]), ['design', 'fix', 'review'], `expected a fix row of its own; got:\n${readLedger(repoRoot)}`);
+  assert.match(rows[1], /\bturns=2\b/, `expected both fixer spawns in the fix row; got: ${rows[1]}`);
+  assert.match(rows[2], /\bturns=1\b/, `expected the reviewer alone in the review row; got: ${rows[2]}`);
 });
 
 // ── 5. the ledger header is written once, then only appended to ───────────

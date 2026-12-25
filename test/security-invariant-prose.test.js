@@ -6,12 +6,12 @@ const { sliceProse, assertIncludesAll } = require('./helpers/region-slice');
 
 const ROOT = path.resolve(__dirname, '..');
 const reviewer = fs.readFileSync(path.join(ROOT, 'agents', 'reviewer.md'), 'utf8');
-const reviewSkill = fs.readFileSync(path.join(ROOT, 'skills', 'review', 'SKILL.md'), 'utf8');
+const fixer = fs.readFileSync(path.join(ROOT, 'agents', 'fixer.md'), 'utf8');
 
 const SECURITY_RULE_START = /^- If your dimension is security:/;
 const SECURITY_RULE_END = /^- Tag each emitted finding/;
-const FIX_STEP_START = /^3\. \*\*Fixes — session-owned:\*\*/;
-const FIX_STEP_END = /^4\. \*\*Converge per dimension/;
+const FIXER_SECURITY_START = /^- A security finding that opens with `INVARIANT:`/;
+const FIXER_SECURITY_END = /^- One commit per dimension/;
 
 test('Given the reviewer agent, when its security rule is read, then a hand-written reader is reviewed against an invariant', () => {
   const sut = sliceProse(reviewer, SECURITY_RULE_START, SECURITY_RULE_END);
@@ -67,28 +67,28 @@ test('Given the reviewer agent, when its security rule is read, then a search th
   ]);
 });
 
-test('Given the review skill, when step 3 is read, then a failing property test pins the invariant before the fix and the next cycle', () => {
-  const sut = sliceProse(reviewSkill, FIX_STEP_START, FIX_STEP_END);
+test('Given the fixer agent, when its security rules are read, then a failing property test pins the invariant before the fix', () => {
+  const sut = sliceProse(fixer, FIXER_SECURITY_START, FIXER_SECURITY_END);
 
   assertIncludesAll(sut, [
-    'An actionable security finding that opens with `INVARIANT:` is fixed by class, not by input',
+    'is fixed by class',
     'Before the fix, pin the invariant with a seeded property test beside one case row per reported class',
     'It must fail: one that passes does not reach the class',
     'It runs a fixed count of inputs that keeps the gate fast, never a fixed time',
-    'prefer the rule that makes every bad shape harmless over one more refusal',
-    'The test lands in the fix commit, so the round\'s gate runs the search before the next cycle',
+    'Prefer the rule that makes every bad shape harmless over one more refusal',
+    'The test lands with the fix',
   ]);
 });
 
-test('Given the review skill, when step 3 is read, then a search the session runs is bounded, rated and never forced', () => {
-  const sut = sliceProse(reviewSkill, FIX_STEP_START, FIX_STEP_END);
+test('Given the fixer agent, when its security rules are read, then a search it runs is bounded, rated and never forced', () => {
+  const sut = sliceProse(fixer, FIXER_SECURITY_START, FIXER_SECURITY_END);
 
   assertIncludesAll(sut, [
-    'First read the security rule in `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md"`',
-    'a search you run for it keeps those bounds, and a test you write keeps its containment',
+    'Read the security rule at the path you were given first',
+    'a search you run keeps its bounds, a test you write keeps its containment',
     'A `PROBE` one names no class yet: run its search first',
-    'Each class it shows becomes a finding of this cycle with its own severity, before any fix',
-    'An invariant that holds is recorded as `RULED-OUT`, as the reviewer would',
-    'A search that the host refuses is a blocker, never forced',
+    'Each class it shows is a new finding: answer `FOUND` before you fix it',
+    'An invariant that holds is `REFUTED`, with the seed and the count',
+    'A search that the host refuses is `BLOCKED`, never forced',
   ]);
 });

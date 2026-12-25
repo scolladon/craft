@@ -18,6 +18,7 @@ const ROLES = [
   'backlog-ticker', 'designer', 'docs-writer', 'harness-triager', 'impact-triager', 'part-implementer',
   'planner', 'refactor-executor', 'requirements-writer', 'reviewer',
   'rule-breaker',
+  'fixer',
 ];
 
 const PROVENANCE_REF = /\b(ADR-?\d+|P\d+|Part\s+\d+|backlog\s*#\d+)\b/i;

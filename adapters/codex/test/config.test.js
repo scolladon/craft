@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { delimiter, dirname, join } from 'node:path';
+import { resolveCodexModel, resolveCodexEffort } from '../src/model-tier-map.js';
 
 const ADAPTER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HOOKS_JSON_PATH = join(ADAPTER_DIR, 'hooks.json');
@@ -153,9 +154,9 @@ function templateLines() {
 
 // Line-scoped on purpose: a whole-file match would also accept the key commented out
 // or sitting under another table, where codex ignores it.
-function featuresTableLines(lines) {
-  const start = lines.findIndex((line) => line.trim() === FEATURES_HEADER);
-  assert.notEqual(start, -1, `config.template.toml has no ${FEATURES_HEADER} table header`);
+function tableLines(lines, header) {
+  const start = lines.findIndex((line) => line.trim() === header);
+  assert.notEqual(start, -1, `config.template.toml has no ${header} table header`);
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => TABLE_HEADER_PATTERN.test(line));
   return end === -1 ? rest : rest.slice(0, end);
@@ -163,7 +164,7 @@ function featuresTableLines(lines) {
 
 describe('config.template.toml - tty sessions off', () => {
   it('Given config.template.toml, when the [features] table is read up to the next table header, then it holds unified_exec_tty = false', () => {
-    const sut = featuresTableLines(templateLines());
+    const sut = tableLines(templateLines(), FEATURES_HEADER);
 
     const result = sut.some((line) => TTY_OFF_LINE_PATTERN.test(line));
 
@@ -176,5 +177,16 @@ describe('config.template.toml - tty sessions off', () => {
     const result = sut.filter((line) => line.trim() === FEATURES_HEADER);
 
     assert.equal(result.length, 1);
+  });
+});
+
+describe('config.template.toml - agent tables', () => {
+  it('Given config.template.toml, when the craft-fixer table is read, then it holds the opus tier of the tier map', () => {
+    const sut = tableLines(templateLines(), '[agents.craft-fixer]');
+
+    const result = sut.map((line) => line.trim());
+
+    assert.ok(result.includes(`model = "${resolveCodexModel('opus')}"`), `craft-fixer model lines: ${result}`);
+    assert.ok(result.includes(`model_reasoning_effort = "${resolveCodexEffort('opus')}"`), `craft-fixer effort lines: ${result}`);
   });
 });

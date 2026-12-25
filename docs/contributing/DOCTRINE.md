@@ -133,3 +133,9 @@ whose home is the owner's user doctrine.
 - **Rule:** The path lists of those lines follow the text, because the rulings hint matches on paths and would stop reaching the rules. The statements of the lines stay as written.
 - **Evidence:** R-873 (tested)
 - **Counter-cases:** none
+
+## D-22 — A new behaviour that only the next run can meet ships on, and waits for that run before a release
+- **Trigger:** A new behaviour is ready, no real run has exercised it, and no release sits between the merge and the first run that meets it.
+- **Rule:** Turn it on at the merge with no opt-in and no switch, and cut no release before one real run, or its eval, has passed on it.
+- **Evidence:** R-823, R-833, R-889
+- **Counter-cases:** none

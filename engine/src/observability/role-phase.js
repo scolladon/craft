@@ -20,6 +20,10 @@
  * inherited-member guard below cannot be bypassed. Exporting the table would let a
  * future binding write a bare `ROLE_TO_PHASE[role]` keyed by a transcript-controlled
  * string and reintroduce the defect the guard exists to prevent.
+ *
+ * A role that serves several phases has a label of its own, which is no phase
+ * name: the fixer is booked under `fix`, so the `review` label holds the
+ * reviewers only.
  */
 const ROLE_TO_PHASE = Object.freeze({
   'designer': 'design',
@@ -34,6 +38,7 @@ const ROLE_TO_PHASE = Object.freeze({
   'refactor-executor': 'refactoring',
   'impact-triager': 'impact-triage',
   'rule-breaker': 'decisions',
+  'fixer': 'fix',
 });
 
 /**
