@@ -11,7 +11,8 @@ const GITIGNORE = path.join(ROOT, '.gitignore');
 const MAINTAINER_SMOKES = path.join(ROOT, 'docs', 'contributing', 'maintainer-smokes.md');
 const SELF = __filename;
 const EVAL_CLI_PATTERN = /\bplugin\s+eval\b/;
-const EVALS_PATH_PATTERN = /\bevals\//;
+// A path joined from segments holds the folder name as a quoted word, with no slash after it.
+const EVALS_PATH_PATTERN = /\bevals\/|(["'])evals\1/;
 const RESULTS_IGNORE_LINE = '/evals/results/';
 const REQUIRED_FLAGS = ['--no-publish', '--max-cost-usd'];
 const FORBIDDEN_FLAGS = ['--trust-plugin', '--publish-report'];
@@ -210,6 +211,14 @@ test('Given the sections of the run skill, when the agent-facing surfaces are li
 
 test('Given synthetic content, when checked for eval references, then the CLI and an evals path count and unrelated text does not', () => {
   const samples = ['claude plugin eval .', 'cat evals/x/prompt.md', 'run_suite process test'];
+
+  const result = samples.map(referencesEvals);
+
+  assert.deepStrictEqual(result, [true, true, false]);
+});
+
+test('Given a path joined from segments, when checked for eval references, then a quoted evals segment counts and a longer word does not', () => {
+  const samples = ["path.join(root, 'evals', 'x')", 'path.join(root, "evals", "x")', "path.join(root, 'retrievals', 'x')"];
 
   const result = samples.map(referencesEvals);
 
