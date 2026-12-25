@@ -5,9 +5,9 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { FROM_TOP, TO_END, normaliseWhitespace, sliceProse, sliceRegion } = require('./helpers/region-slice');
+const { readRunSkill, readWholeRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
-const RUN_SKILL_PATH = path.join(ROOT, 'skills', 'run', 'SKILL.md');
 const INTEGRATE_SKILL_PATH = path.join(ROOT, 'skills', 'integrate', 'SKILL.md');
 const TEARDOWN_SCRIPT_PATH = path.join(ROOT, 'scripts', 'worktree-teardown.sh');
 const RUN_RECORD_SPEC_PATH = path.join(ROOT, 'docs', 'contributing', 'specs', 'run-record.md');
@@ -50,7 +50,11 @@ const PREAMBLE_SKILL_FILES = [
   'skills/validation/SKILL.md',
 ];
 
-const runSkill = fs.readFileSync(RUN_SKILL_PATH, 'utf8');
+const runSkill = readRunSkill('core');
+const resolveSkill = readRunSkill('resolve');
+const rebuildSkill = readRunSkill('rebuild');
+const doneSkill = readRunSkill('done');
+const wholeSkill = readWholeRunSkill();
 const runRecordSpec = fs.readFileSync(RUN_RECORD_SPEC_PATH, 'utf8');
 
 test('Given skills/run/SKILL.md §0, when the resolve region up to Phase walk is read, then it names the on-disk ledger path', () => {
@@ -60,19 +64,20 @@ test('Given skills/run/SKILL.md §0, when the resolve region up to Phase walk is
 });
 
 test('Given skills/run/SKILL.md §0 step 4, when the open-record region is read, then it opens the ledger, flushes per line and seeds RESOLVE/AWAITING', () => {
-  const result = sliceProse(runSkill, /^4\. Open the \*\*run record\*\*/, /^## Phase walk/);
+  const result = sliceProse(resolveSkill, /^4\. Open the \*\*run record\*\*/, TO_END);
+  const beforeWalk = sliceProse(runSkill, FROM_TOP, /^## Phase walk/);
 
   assert.match(result, /run-ledger\.sh"? open <run-id>/);
-  assert.ok(result.includes(FLUSH_PER_LINE), 'expected the flush-per-line sentence');
+  assert.ok(beforeWalk.includes(FLUSH_PER_LINE), 'expected the flush-per-line sentence');
   assert.ok(result.includes('RESOLVE:'), 'expected the RESOLVE: token');
   assert.ok(result.includes('AWAITING(propose):'), 'expected the AWAITING(propose): token');
-  assert.ok(!result.includes('buffer the lines in-session'), 'the pre-worktree buffer wording must be gone');
+  assert.ok(!normaliseWhitespace(wholeSkill).includes('buffer the lines in-session'), 'the pre-worktree buffer wording must be gone');
 });
 
 test("Given skills/run/SKILL.md §0 step 4, when the open-record region is read, then a refused open is a STOP whose only discard path is close on the user's choice", () => {
   const sut = sliceProse;
 
-  const result = sut(runSkill, /^4\. Open the \*\*run record\*\*/, /^## Phase walk/);
+  const result = sut(resolveSkill, /^4\. Open the \*\*run record\*\*/, TO_END);
 
   assert.ok(result.includes('**A refused `open` is a STOP.**'), 'expected the refused-open paragraph');
   assert.ok(result.includes('`open` exits 3'), 'expected the refusal exit code');
@@ -121,7 +126,7 @@ test('Given the run-record spec token table, when the PHASE-START row is read, t
 });
 
 test('Given skills/run/SKILL.md §Done, when read, then the --since iso is the one run-ledger.sh stamped', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(result.includes('the iso `run-ledger.sh` stamped on that phase'));
 });
@@ -143,7 +148,7 @@ test('Given the run-record spec, when the token-vocabulary region is read, then 
 
 test('Given skills/run/SKILL.md, when scanned whole, then it carries every run-skill-emitted ledger token', () => {
   for (const token of RUN_SKILL_TOKENS) {
-    assert.ok(runSkill.includes(token), `expected ${token} in skills/run/SKILL.md`);
+    assert.ok(wholeSkill.includes(token), `expected ${token} in skills/run/SKILL.md`);
   }
 });
 
@@ -156,7 +161,7 @@ test('Given the run-record spec, when read, then it names the run directory and 
 });
 
 test('Given skills/run/SKILL.md §Done, when the done region is read, then it names the on-disk ledger path', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(result.includes(LEDGER_PATH), `expected ${LEDGER_PATH} in the §Done region`);
 });
@@ -171,7 +176,7 @@ test('Given skills/run/SKILL.md, when scanned for section order, then Rebuild af
 });
 
 test('Given skills/run/SKILL.md, when the Rebuild-after-compaction section is read, then it names the run-state derivation, the locate fallback and the resume table', () => {
-  const result = sliceProse(runSkill, /^## Rebuild after compaction/, /^## Done/);
+  const result = sliceProse(rebuildSkill, /^## Rebuild after compaction/, TO_END);
 
   assert.ok(result.includes('run-state.js'));
   assert.ok(result.includes('locate --run'));
@@ -181,7 +186,7 @@ test('Given skills/run/SKILL.md, when the Rebuild-after-compaction section is re
 });
 
 test('Given skills/run/SKILL.md §Done, when read, then it derives the delta from the ledger, closes the run ledger and drops the residual-flush wording', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(!result.includes('.delta.json'), 'no delta file: Done reads the ledger itself');
   assert.ok(result.includes('run-ledger.sh close'));
@@ -194,27 +199,27 @@ test('Given the run-record spec, when read, then it carries no residual-flush wo
 });
 
 test('Given skills/run/SKILL.md §Done, when read, then save(repoRoot, view, delta, deps) is still called exactly once, atomically', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(result.includes('save(repoRoot, view, delta, deps)'));
   assert.ok(result.includes('**once**, atomically'));
 });
 
 test('Given skills/run/SKILL.md §Done, when read, then the buffered-and-flushed-once anti-regression sentence survives verbatim', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(result.includes(BUFFERED_FLUSH_SENTENCE));
 });
 
 test("Given skills/run/SKILL.md §Done, when read, then the delta is derived from the ledger's lines carrying this run's run-id", () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(result.includes(LEDGER_PATH));
   assert.ok(/this run's run-id/i.test(result));
 });
 
 test('Given skills/run/SKILL.md §Done, when read, then the delta is derived there because the ledger outlives the worktree teardown', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.match(result, /outlives/i);
   assert.ok(result.includes('worktree-teardown.sh'));
@@ -222,8 +227,8 @@ test('Given skills/run/SKILL.md §Done, when read, then the delta is derived the
 
 test('Given the ledger and the memory store are distinct artifacts, when skills/run/SKILL.md is read, then both paths appear as separate literals', () => {
   assert.notStrictEqual(LEDGER_PATH, STORE_PATH);
-  assert.ok(runSkill.includes(LEDGER_PATH));
-  assert.ok(runSkill.includes(STORE_PATH));
+  assert.ok(wholeSkill.includes(LEDGER_PATH));
+  assert.ok(wholeSkill.includes(STORE_PATH));
 });
 
 test('Given the run-local ruling adds no ledger-preservation step, when scripts/worktree-teardown.sh is read, then it names neither the ledger file nor a ledger', () => {
@@ -304,14 +309,14 @@ test('Given the run-record spec, when the absent-file, write-cadence and failure
 });
 
 test('Given skills/run/SKILL.md §Done, when the metrics procedure is read, then it names the emitter wrapper and the run-id flag', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(result.includes('scripts/emit-metrics.sh'), 'expected the emitter wrapper to be named');
   assert.ok(result.includes('--run'), 'expected the --run flag to be named');
 });
 
 test('Given skills/run/SKILL.md §Done, when the metrics procedure is read, then it carries no instruction to locate, open or fold a sub-agent transcript', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   for (const term of ['subagents/', 'toolUseId', 'message.id']) {
     assert.ok(!result.includes(term), `expected no "${term}" in the §Done region`);
@@ -319,7 +324,7 @@ test('Given skills/run/SKILL.md §Done, when the metrics procedure is read, then
 });
 
 test('Given skills/run/SKILL.md §Done, when the metrics procedure is read, then it states the re-run obligation for a phase that ran twice in one session', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   assert.ok(result.includes('--phase'), 'expected the --phase flag to be named');
   assert.ok(result.includes('--since'), 'expected the --since flag to be named');
@@ -327,14 +332,14 @@ test('Given skills/run/SKILL.md §Done, when the metrics procedure is read, then
 });
 
 test('Given skills/run/SKILL.md §Done, when the metrics procedure is read, then both emitter calls scope to this session', () => {
-  const result = sliceProse(runSkill, /^## Done/, TO_END);
+  const result = sliceProse(doneSkill, /^## Done/, TO_END);
 
   const sessionFlags = result.split('--session "$CLAUDE_CODE_SESSION_ID"').length - 1;
   assert.ok(sessionFlags >= 2, `expected the run-level and the --phase call to pass --session, found ${sessionFlags}`);
 });
 
 test('Given skills/run/SKILL.md §Done, when the final message is read, then it relays the Compactions line', () => {
-  const result = sliceProse(runSkill, /^Final message:/, TO_END);
+  const result = sliceProse(doneSkill, /^Final message:/, TO_END);
 
   assert.ok(result.includes('`Compactions:` line verbatim'), 'expected the final message to relay the Compactions line');
 });
@@ -433,10 +438,9 @@ test('Given skills/integrate/SKILL.md step 5, when read, then it no longer close
 });
 
 test('Given the run skill and the run-record spec, when read, then both place the ledger in the git common dir and the spec lists only the verbs the script has', () => {
-  const runSkillText = fs.readFileSync(RUN_SKILL_PATH, 'utf8');
   const spec = fs.readFileSync(RUN_RECORD_SPEC_PATH, 'utf8');
 
-  assert.ok(runSkillText.includes('<git-common-dir>/craft-runs/<run-id>.md'));
+  assert.ok(wholeSkill.includes('<git-common-dir>/craft-runs/<run-id>.md'));
   assert.ok(spec.includes('<git-common-dir>/craft-runs/<run-id>.md'));
   assert.ok(spec.includes('`open`/`append`/`defer`/`verdict`/`cross`/`close`'));
   assert.ok(!spec.includes('snapshot') && !spec.includes('.delta.json'));
@@ -459,7 +463,8 @@ test('Given skills/review/SKILL.md, when the findings file is described, then it
 test('Given every run-ledger.sh invocation the skills, the spec and the hooks name, when compared with the verbs the script dispatches, then each is one the script has', () => {
   const script = fs.readFileSync(path.join(ROOT, 'scripts', 'run-ledger.sh'), 'utf8');
   const verbs = new Set([...script.matchAll(/^ {2}([a-z]+)\) (?:shift; )?cmd_/gm)].map((match) => match[1]));
-  const skillFiles = fs.readdirSync(path.join(ROOT, 'skills')).map((dir) => path.join(ROOT, 'skills', dir, 'SKILL.md')).filter((file) => fs.existsSync(file));
+  const skillsDir = path.join(ROOT, 'skills');
+  const skillFiles = fs.readdirSync(skillsDir, { recursive: true }).filter((file) => /^[^/]+\/[^/]+\.md$/.test(file)).map((file) => path.join(skillsDir, file));
   const hookFiles = fs.readdirSync(path.join(ROOT, 'hooks')).filter((file) => file.endsWith('.sh')).map((file) => path.join(ROOT, 'hooks', file));
   const surfaces = [...skillFiles, RUN_RECORD_SPEC_PATH, ...hookFiles];
 
@@ -474,9 +479,9 @@ test('Given every run-ledger.sh invocation the skills, the spec and the hooks na
 });
 
 test('Given skills/run/SKILL.md §0 step 4, when the open-record region is read, then the heredoc seeds EFFECTIVE between RESOLVE and AWAITING', () => {
-  const result = sliceProse(runSkill, /^4\. Open the \*\*run record\*\*/, /^## Phase walk/);
+  const result = sliceProse(resolveSkill, /^4\. Open the \*\*run record\*\*/, TO_END);
 
-  const resolve = result.indexOf('RESOLVE: <craft flags');
+  const resolve =result.indexOf('RESOLVE: <craft flags');
   const effective = result.indexOf('EFFECTIVE: <Resolution.effective[].id comma-joined>');
   const awaiting = result.indexOf('AWAITING(propose): <ids');
   assert.ok(effective > resolve && resolve >= 0, 'expected EFFECTIVE after RESOLVE');

@@ -370,9 +370,15 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    `autoSkipEligible`, the phase runs (steps 2–7). When emptiness cannot be proven, RUN the
    phase (doubt runs; never auto-skip on an unprovable judgment).
 
-2. **Resolve the skill** — invoke `phase.procedure` **verbatim** (the descriptor's
+2. **Resolve the skill** — take `phase.procedure` **verbatim** (the descriptor's
    `procedure:` field — e.g. `craft:design`, or an inserted phase's `craft:bench` /
-   `acme:bench`). For every craft-native phase the procedure is `craft:<phase.id>` and the
+   `acme:bench`). The string says how to open it:
+   - `craft:<id>`: print the skill with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" <id>`,
+     in a Bash call of its own, and follow the whole output. Never load it through the Skill
+     tool: the harness attaches a skill loaded that way again after every compaction.
+   - Any other namespace: invoke it with the Skill tool.
+
+   For every craft-native phase the procedure is `craft:<phase.id>` and the
    skill dir name equals `phase.id`, so default phases are unaffected. An **inserted** phase
    carries its own `procedure:` and may name a craft-local skill or a namespaced one — the walk
    dispatches the string as-is, across plugins too; the derived-plugin
@@ -380,7 +386,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    a registered or inserted phase resolves, carries its contract bundle, and executes under the
    engine-owned contract.
    If the skill or plugin a `procedure` names is not installed (no `skills/<id>/` dir for a
-   craft-native procedure; no installed plugin for a namespaced one) → the loud STOP
+   craft-native procedure, where `skill-text.sh` exits 1; no installed plugin for a namespaced one) → the loud STOP
    "procedure `<phase.procedure>` resolves to no installed skill" — the intended guard, not a
    silent skip. **Swap-fidelity (G5) — a swap changes *who* runs a phase or *which skill*
    orchestrates it, never *what invariants bind it*.** A manifest may swap a default phase's

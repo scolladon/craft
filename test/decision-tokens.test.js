@@ -5,6 +5,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { TO_END, sliceProse } = require('./helpers/region-slice');
+const { readRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -102,13 +103,12 @@ test('Given skills/documentation/SKILL.md, when scanned, then it pins RULE(<key>
 });
 
 test('Given skills/run/SKILL.md, when its decisions resume row is read, then a key with a recorded outcome is not tested again', () => {
-  const sut = readRegion(RUN_SKILL_PATH, /^## Rebuild after compaction/, /^## Done/);
+  const sut = sliceProse(readRunSkill('rebuild'), /^## Rebuild after compaction/, TO_END);
 
   assert.ok(sut.includes(RULE_RESUME_PHRASE));
 });
 
 test('Given skills/run/SKILL.md, when its Done section is read, then it carries the MEMORY-RETRACT derivation rule', () => {
-  const content = fs.readFileSync(RUN_SKILL_PATH, 'utf8');
-  const done = content.slice(content.indexOf('\n## Done'));
+  const done = sliceProse(readRunSkill('done'), /^## Done/, TO_END);
   assert.ok(done.includes('MEMORY-RETRACT(') && done.includes('retract:'), 'Expected the MEMORY-RETRACT derivation rule in the Done section');
 });
