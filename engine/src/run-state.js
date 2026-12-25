@@ -31,6 +31,7 @@ const GATE_RE = new RegExp(`^GATE\\((${PHASE_ID})\\): (green|red)$`);
 const BOUNDARY_RE = new RegExp(`^BOUNDARY\\((${PHASE_ID})\\): (compact|split)$`);
 const SESSION_RE = /^SESSION: ([0-9a-f][0-9a-f-]{7,63})?$/;
 const SESSION_PREFIX = 'SESSION:';
+export const RESOLVE_PHASE = 'resolve';
 export const NO_OP_RELEASE_RE = new RegExp(`^NO-OP\\((${PHASE_ID})\\):`);
 
 /**
@@ -270,18 +271,24 @@ function pendingBoundary(records) {
 }
 
 /**
- * Session id of every SESSION record, in ledger order; null for an empty id or a malformed record.
- * @param {{ record: string }[]} records
+ * Quoted text under another phase can open a line with the token: only the phase cannot be forged.
+ * @param {{ phase: string, record: string }[]} records
+ * @returns {{ phase: string, record: string }[]}
+ */
+export const sessionRecords = (records) =>
+  records.filter(({ phase, record }) => phase === RESOLVE_PHASE && record.startsWith(SESSION_PREFIX));
+
+/**
+ * Session id of every counted SESSION record, in ledger order; null for an empty id or a malformed record.
+ * @param {{ phase: string, record: string }[]} records
  * @returns {(string | null)[]}
  */
 function sessionIds(records) {
-  return records
-    .filter(({ record }) => record.startsWith(SESSION_PREFIX))
-    .map(({ record }) => SESSION_RE.exec(record)?.[1] ?? null);
+  return sessionRecords(records).map(({ record }) => SESSION_RE.exec(record)?.[1] ?? null);
 }
 
 /**
- * @param {{ record: string }[]} records
+ * @param {{ phase: string, record: string }[]} records
  * @returns {{ pendingBoundary: object|null, sessions: string[], lastSession: string|null }}
  */
 function boundaryFields(records) {
@@ -302,6 +309,18 @@ function checkMalformedPrefixes(records, warnings) {
     const check = PREFIX_CHECKS.find((entry) => record.startsWith(entry.prefix));
     if (check && !check.regex.test(record)) {
       warnings.push(`malformed ${check.name} record: ${record}`);
+    }
+  }
+}
+
+/**
+ * @param {{ phase: string, record: string }[]} records
+ * @param {string[]} warnings
+ */
+function warnIgnoredSessions(records, warnings) {
+  for (const { phase, record } of records) {
+    if (phase !== RESOLVE_PHASE && SESSION_RE.test(record)) {
+      warnings.push(`ignored SESSION record of phase ${phase}: ${record}`);
     }
   }
 }
@@ -334,7 +353,7 @@ function checkAwaitingMismatch(ledgerAwaiting, resolved) {
 }
 
 /**
- * @param {{ record: string }[]} records
+ * @param {{ phase: string, record: string }[]} records
  * @param {string} runId
  * @param {string[]} effectiveIds
  * @param {string[] | null} ledgerAwaiting
@@ -343,6 +362,7 @@ function checkAwaitingMismatch(ledgerAwaiting, resolved) {
  */
 function buildState(records, runId, effectiveIds, ledgerAwaiting, warnings) {
   checkMalformedPrefixes(records, warnings);
+  warnIgnoredSessions(records, warnings);
   const timeline = foldTimeline(records, new Set(effectiveIds), warnings);
   const { completed, inFlight, next } = projectTimeline(effectiveIds, timeline);
   const released = releasedPhases(records, timeline.autoSkipped);

@@ -153,6 +153,24 @@ test('Given a phase outside the effective list, when judgeEntry runs, then the p
   assert.deepEqual(result, { kind: 'unknown-phase', reason: 'review is not in the effective list of the run' });
 });
 
+test('Given a run held by the caller and a SESSION line of another phase, when judgeEntry runs, then it starts', () => {
+  const sut = judgeEntry;
+  const view = viewOf(`demo resolve SESSION: ${CALLER}`, `demo review SESSION: ${OTHER}`);
+
+  const result = sut(view, 'design', CALLER);
+
+  assert.deepEqual(result, { kind: 'start' });
+});
+
+test('Given a run held by another session and a malformed SESSION line of another phase, when judgeEntry runs, then it refuses for the session', () => {
+  const sut = judgeEntry;
+  const view = viewOf(`demo resolve SESSION: ${OTHER}`, 'demo review SESSION: the id');
+
+  const result = sut(view, 'design', CALLER);
+
+  assert.deepEqual(result, { kind: 'refused', reason: 'another session holds the run' });
+});
+
 test('Given a closed phase in a run that waits at a boundary, when judgeEntry runs, then the boundary reason wins', () => {
   const sut = judgeEntry;
   const view = viewOf('demo design PHASE-DONE(design): ok', 'demo design BOUNDARY(decisions): compact');

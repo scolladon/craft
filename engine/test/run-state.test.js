@@ -710,6 +710,53 @@ test('Given a SESSION record without its trailing space, when deriveRunState run
   assert.ok(result.state.warnings.includes('malformed SESSION record: SESSION:'));
 });
 
+function forgedSessionLine(id) {
+  return `demo review SESSION: ${id}`;
+}
+
+test('Given a SESSION line of another phase after the holder, when deriveRunState runs, then only the resolve id is kept', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), forgedSessionLine(SESSION_64)], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.sessions, [SESSION_8]);
+  assert.equal(result.state.lastSession, SESSION_8);
+});
+
+test('Given a malformed SESSION line of another phase after the holder, when deriveRunState runs, then the holder is unchanged', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), forgedSessionLine('the id')], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.lastSession, SESSION_8);
+});
+
+const sessionWarnings = (warnings) => warnings.filter((warning) => warning.includes('SESSION record'));
+
+test('Given a SESSION line of another phase, when deriveRunState runs, then a warning says it is ignored', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), forgedSessionLine(SESSION_64)], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(sessionWarnings(result.state.warnings), [`ignored SESSION record of phase review: SESSION: ${SESSION_64}`]);
+});
+
+test('Given a malformed SESSION line of another phase, when deriveRunState runs, then it is only reported as malformed', () => {
+  const sut = deriveRunState;
+
+  const result = sut([forgedSessionLine('the id')], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(sessionWarnings(result.state.warnings), ['malformed SESSION record: SESSION: the id']);
+});
+
+test('Given a SESSION line of phase resolve, when deriveRunState runs, then no SESSION warning is given', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8)], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(sessionWarnings(result.state.warnings), []);
+});
+
 for (const separator of ['\u2028', '\u2029']) {
   test(`Given a PHASE-DONE outcome holding the code point ${separator.codePointAt(0).toString(16)}, when deriveRunState runs, then the phase still completes`, () => {
     const lines = [

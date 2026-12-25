@@ -77,6 +77,7 @@ const namesOf = (world) => world.calls.map((call) => call.name);
 const callOf = (world, name) => world.calls.find((call) => call.name === name);
 const appendsOf = (world) => world.calls.filter((call) => call.name === APPEND);
 const session = (id) => `demo resolve SESSION: ${id}`;
+const forgedSession = (id) => `demo review SESSION: ${id}`;
 
 const BAD_ARGUMENTS = [
   ['no argument', []],
@@ -159,6 +160,7 @@ const HOLDERS = [
   ['a run held by this session', [session(OTHER), session(CALLER)]],
   ['a run with no SESSION line', []],
   ['a run of another id that names another session', ['other resolve SESSION: bbbb2222']],
+  ['a run held by this session and a SESSION line of another phase', [session(CALLER), forgedSession(OTHER)]],
 ];
 
 for (const [label, ledger] of HOLDERS) {
@@ -197,6 +199,11 @@ const OTHER_HOLDERS = [
   ['another session on the ledger', [session(CALLER), session(OTHER)], { CLAUDE_CODE_SESSION_ID: CALLER }],
   ['an empty SESSION line and a session with an id', [session('')], { CLAUDE_CODE_SESSION_ID: CALLER }],
   ['a SESSION line and a session with no id', [session(OTHER)], {}],
+  [
+    'another session on the ledger and a SESSION line of another phase',
+    [session(OTHER), forgedSession(CALLER)],
+    { CLAUDE_CODE_SESSION_ID: CALLER },
+  ],
 ];
 
 for (const [label, ledger, env] of OTHER_HOLDERS) {
@@ -223,6 +230,16 @@ test('Given an empty SESSION line and a session with no id, when run-rebuild run
 
   assert.doesNotMatch(io.stderr.joined(), /another session holds the run/);
   assert.deepEqual(appendsOf(world), []);
+});
+
+test('Given a run held by this session and a SESSION line of another phase, when run-rebuild runs, then it is not refused', () => {
+  const world = makeWorld({ answers: SECTION, ledger: [session(CALLER), forgedSession(OTHER)] });
+  const io = makeIo();
+  const sut = main;
+
+  sut([RUN], io, world.deps);
+
+  assert.doesNotMatch(io.stderr.joined(), /another session holds the run/);
 });
 
 const CONFIG = 'config-resolve.js';
