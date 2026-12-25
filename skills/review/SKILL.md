@@ -106,7 +106,8 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
        security finding. Accepted, it gets its `RULED-OUT` record and stops counting for convergence.
        Rejected, it needs a direction.
      - `BLOCKED`: Decide, or ask the user.
-     - `FOUND`: Add it to the cycle's findings file: it counts for convergence.
+     - `FOUND`: Append it at the end of the cycle's findings file: it counts for convergence, and from
+       then on its id is its place in that file.
      - `HELD`: step 5.
      - A changed file that no `HELD` line names never goes into a commit of yours.
 

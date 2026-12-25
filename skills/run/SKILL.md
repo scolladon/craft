@@ -516,8 +516,8 @@ bring their own `procedure`, dispatched verbatim (step 2).
   which is how the PR trailer names it. A fold adds no feature behaviour, so it never
   triggers the scope-expansion rule above.
   Three or more folds of one step go to one `craft:fixer` instead: the contract block of
-  `implementation`, the findings and these limits in the prompt, one commit per fold. The session
-  checks each commit and appends its line.
+  `implementation`, then these limits and the folds in the prompt, one line each as `fold#<n>` with
+  its commit message; one commit per fold. The session checks each commit and appends its line.
 
   **Defer**: through `run-ledger.sh defer <run-id> <phase>`, one entry on stdin:
 
@@ -578,7 +578,8 @@ bring their own `procedure`, dispatched verbatim (step 2).
   `models.<role>` → the descriptor's `model:` field (the canonical per-role tier;
   the agent-def frontmatter pin is the Claude binding of that same tier) →
   `models.fallback` → engine default `sonnet` → session model (pass the resolved
-  tier as the spawn's model param). A role the descriptor does not name uses its agent-def pin.
+  tier as the spawn's model param). For a role the descriptor does not name, its
+  agent-def pin takes the place of the `model:` field.
   If a spawn dies on a model-availability error
   (NOT a task blocker, which uses the blocker protocol), classify it. A transient
   overload (`529` as an HTTP status or API error code, never a bare substring, or

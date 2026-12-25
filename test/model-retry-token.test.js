@@ -26,7 +26,7 @@ const PER_SPAWN_PHRASE = 'allowance is per spawn';
 const DEGRADED_SKIP_PHRASE = 'later spawns and retries skip straight to the fallback';
 const IN_FLIGHT_PHRASE = 'a retry already in flight finishes on its tier';
 const BARE_SUBSTRING_GUARD_PHRASE = 'never a bare substring';
-const UNNAMED_ROLE_PHRASE = 'a role the descriptor does not name uses its agent-def pin';
+const UNNAMED_ROLE_PHRASE = 'for a role the descriptor does not name, its agent-def pin takes the place of the `model:` field';
 const RETIRED_SKILL_PHRASE = '(model down/overloaded/unknown';
 const RETIRED_MODEL_SPEC_PHRASES = [
   'a model-availability error marks the tier degraded',
