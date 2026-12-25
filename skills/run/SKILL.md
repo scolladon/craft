@@ -112,7 +112,8 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    first.
 
    **Stop protocol, `compact`.** Append the boundary line, with `$ledger` expanded as in
-   **Run ledger**, and read that call's result:
+   **Run ledger**, and read that call's result. The lines that close the phase before go first in
+   that call, through their own append: the boundary line stays the ledger's last record.
    ```
    "$ledger" append <run-id> <q> <<<'BOUNDARY(<q>): compact'
    ```
@@ -272,30 +273,18 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    slot-1 prepend, alongside the memory hint — no second injection surface. An empty slice
    means the phase runs its own probes. See `docs/contributing/specs/intention.md`.
 
-   **Rulings hint (advisory).** For the `requirements`, `design`, `decisions` and `planning` phases only, build
-   the hint with one call (`<rulings-file>` = `paths.rulings`, else `docs/RULINGS.md`), the phase
-   touched set on stdin:
-
-   ```
-   git diff --name-only <base>...HEAD | node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/rulings-hint.js" --register "<rulings-file>"
-   ```
-
-   Append the brief path (`requirements`, `design`) or the design doc path (`decisions`, `planning`) to stdin.
-   Prepend non-empty output into the SAME slot-1 prepend. It reads the working tree, so
-   `planning` sees the lines this run's `decisions` phase committed. A second section lists the
-   precedents by trade-off; it prints even when no path matches. A proposal that re-opens a
+   **Rulings hint (advisory).** For the `requirements`, `design`, `decisions` and `planning` phases
+   only, the entry call saves this hint and prints its path. Name that path in the SAME slot-1 prepend,
+   to be read whole before any choice; a phase with no role reads it itself. The hint reads the working
+   tree, so `planning` sees the lines this run's `decisions` phase committed. A second section lists
+   the precedents by trade-off; it is there even when no path matches. A proposal that re-opens a
    listed ruling escalates.
 
    **Owner hint (advisory).** For the `requirements` and `design` phases only, write down what a
    spawned agent may not hold: the owner's public rules, the owner's instructions and the notes the
    harness keeps between sessions. The public rules are those of the user doctrine file that
-   `CRAFT_USER_DOCTRINE` names. Print them with this call:
-
-   ```
-   node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.js"
-   ```
-
-   Then prepend this into the SAME slot-1 prepend:
+   `CRAFT_USER_DOCTRINE` names: the `owner` block holds them. Prepend this into the SAME slot-1
+   prepend:
 
    ```
    Owner principles (rank options with these):
@@ -304,11 +293,11 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    - memory: <rule in a few words>
    ```
 
-   The lines the bin prints on stdout come first, unchanged. Never compose or rephrase an `OWNER`
+   The lines of the `owner` block come first, unchanged. Never compose or rephrase an `OWNER`
    line. A line that starts with `craft-owner-hint:` is a message on stderr for the owner, never a
    rule: keep it out of the hint. The session then leaves out an instruction or a note that an
    `OWNER` line already states. Never print `CRAFT_USER_DOCTRINE` and never open the file it
-   names: a shell that reads the file stores private text in the transcript. With empty stdout,
+   names: a shell that reads the file stores private text in the transcript. With no `owner` block,
    write the hint from the instructions and the notes alone.
 
    Of your own lines, keep only rules that could rank a design option, one per line. The whole

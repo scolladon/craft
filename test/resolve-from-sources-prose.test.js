@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { TO_END, sliceRegion, sliceProse, normaliseWhitespace } = require('./helpers/region-slice.js');
+const { TO_END, sliceRegion, sliceProse, normaliseWhitespace, assertIncludesAll } = require('./helpers/region-slice.js');
 
 const ROOT = path.join(__dirname, '..');
 const PRODUCER_CONTRACT = 'contracts/producer.md';
@@ -97,12 +97,12 @@ test('Given the run skill assembly step, When read, Then the owner hint is bound
 });
 
 const OWNER_HINT_RULES = [
-  ['the bin lines lead the owner hint', 'The lines the bin prints on stdout come first, unchanged.'],
+  ['the bin lines lead the owner hint', 'The lines of the `owner` block come first, unchanged.'],
   ['a bin note is never a rule of the owner hint', 'A line that starts with `craft-owner-hint:` is a message on stderr for the owner, never a rule: keep it out of the hint.'],
   ['an owner line is never composed', 'Never compose or rephrase an `OWNER` line.'],
   ['a repeated rule is left out of the owner hint', 'leaves out an instruction or a note that an `OWNER` line already states'],
   ['the user doctrine file is neither printed nor opened', 'Never print `CRAFT_USER_DOCTRINE` and never open the file it names'],
-  ['empty bin output leaves the session lines', 'With empty stdout, write the hint from the instructions and the notes alone.'],
+  ['empty bin output leaves the session lines', 'With no `owner` block, write the hint from the instructions and the notes alone.'],
   ['the decisions phase runs the bin itself', 'that phase runs the bin itself'],
 ];
 for (const [name, sentence] of OWNER_HINT_RULES) {
@@ -123,6 +123,12 @@ test('Given the run skill assembly step, When read, Then the rulings hint also r
   const sut = assembleStep();
 
   assert.ok(sut.includes('**Rulings hint (advisory).** For the `requirements`, `design`, `decisions` and `planning` phases only'));
+});
+
+test('Given the run skill assembly step, When read, Then the rulings hint is a path read whole before any choice', () => {
+  const sut = assembleStep();
+
+  assertIncludesAll(sut, ['to be read whole before any choice', 'a phase with no role reads it itself']);
 });
 
 test('Given the run skill spawn invariant, When read, Then the injected block carries the owner hint', () => {

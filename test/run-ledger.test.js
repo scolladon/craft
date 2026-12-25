@@ -465,6 +465,27 @@ test('Given a batch mixing a RESOLVE line and a PHASE-START line, when append ru
   });
 });
 
+test('Given an open run, when a close and a BOUNDARY append are chained in one shell call, then the boundary is the ledger\'s last record', () => {
+  withRun({ worktree: false }, (run) => {
+    const chain = [
+      '"$ledger" append demo design <<\'EOF\' && "$ledger" append demo implementation <<<\'BOUNDARY(implementation): compact\'',
+      'PHASE-DONE(design): ok',
+      'EOF',
+      '',
+    ].join('\n');
+    const sut = (cwd) => spawnSync('/bin/bash', ['-c', chain], { cwd, env: { ...pinnedGitEnv(), ledger: LEDGER_SCRIPT }, encoding: 'utf8' });
+
+    const result = sut(run.main);
+
+    if (result.error) throw result.error;
+    assert.strictEqual(result.status, 0);
+    assert.deepStrictEqual(ledgerRecordsOf(run.ledgerPath), [
+      'demo design PHASE-DONE(design): ok',
+      'demo implementation BOUNDARY(implementation): compact',
+    ]);
+  });
+});
+
 test('Given an open run, when append receives a malformed PHASE-START, a bad phase id, a PHASE-DONE and a HARNESS-BG, then each is written verbatim', () => {
   withRun({ worktree: false }, (run) => {
     const sut = runLedger;

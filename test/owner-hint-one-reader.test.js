@@ -48,12 +48,12 @@ function linesNaming(relativePath, needle) {
     .map((line) => [relativePath, line.trim()]);
 }
 
-test('Given the shipped tree, when searched for the owner hint bin, then only the phase entry and the two skills name it, and the skills pass it nothing', () => {
+test('Given the shipped tree, when searched for the owner hint bin, then only the phase entry and the decisions skill name it, and the skill passes it nothing', () => {
   const sut = SHIPPED_DIRS.flatMap(listFiles);
 
   const result = sut.flatMap((file) => linesNaming(file, BIN_NAME));
 
-  assert.deepStrictEqual(result, [[ENTRY_MODULE, ENTRY_CALL], [DECISIONS_SKILL, CALL], [RUN_SKILL, CALL]]);
+  assert.deepStrictEqual(result, [[ENTRY_MODULE, ENTRY_CALL], [DECISIONS_SKILL, CALL]]);
 });
 
 test('Given the shipped tree, when searched for the user doctrine variable, then only the reader module and the two skills name it', () => {

@@ -70,6 +70,15 @@ test('Given the phase walk, when step 0 is read, then it holds the boundary deci
   ]);
 });
 
+test('Given the compact stop protocol, when the append is read, then the closing lines go first in that call', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assertIncludesAll(sut, [
+    'The lines that close the phase before go first in that call',
+    "the boundary line stays the ledger's last record",
+  ]);
+});
+
 test('Given the phase walk, when step 0 is read, then it holds the split stop protocol, driven and undriven', () => {
   const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
 
