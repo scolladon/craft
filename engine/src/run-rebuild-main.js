@@ -160,7 +160,7 @@ const headOf = ({ title, located, driven, flags }) => [title, located, driven, f
 // A crossing that did not compact left the rebuild text and the Resolution in the context.
 // With no report nobody knows whether it did.
 // equivalent mutant (`''` fallback -> another string): neither opens with "not compacted: "
-const keptContext =(crossing) => KEPT_OUTCOME_PATTERN.test(crossing?.outcome ?? '');
+const keptContext = (crossing) => KEPT_OUTCOME_PATTERN.test(crossing?.outcome ?? '');
 
 const namedSection = () =>
   printCallLine(LABEL, 'rebuild', `skill-text.sh ${REBUILD_TEXT.join(' ')}`);
