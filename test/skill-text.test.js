@@ -154,6 +154,7 @@ async function largestLessonsHint() {
   const lesson = [head, ...Array(caps.MAX_HOW_TO_APPLY_LINES).fill(line)].join('\n');
   return (args) => {
     const asked = Number(args[args.indexOf('--max') + 1]);
+    assert.ok(asked > 0, 'no lesson count asked');
     return `Lessons (advisory — open the path for context and evidence):\n${`${lesson}\n`.repeat(asked)}`;
   };
 }

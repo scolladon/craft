@@ -353,6 +353,12 @@ test('Given the Rebuild section, when step 2 is read, then it re-derives from th
   assert.ok(sut.includes('last `resolve RESOLVE:` line'));
 });
 
+test('Given the Join block, when the flags to re-read are named, then it takes the last RESOLVE line', () => {
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
+
+  assertIncludesAll(sut, ['Take the last `resolve RESOLVE:` line']);
+});
+
 test('Given the reorient hook, when the rebuild list is read, then it names the last RESOLVE line', () => {
   assert.ok(reorient.includes('last resolve RESOLVE: line'));
 });

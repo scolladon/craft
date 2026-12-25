@@ -41,6 +41,28 @@ const ENTRIES = [
   `run=demo; node "${BIN}" "$run" requirements`,
   `CRAFT_ROOT=/p node "${BIN}" demo requirements`,
   `out=$(node "${BIN}" demo requirements)`,
+  `/usr/bin/node "${BIN}" demo requirements`,
+  `"/usr/bin/node" "${BIN}" demo requirements`,
+  `'/usr/bin/node' "${BIN}" demo requirements`,
+  `$(which node) "${BIN}" demo requirements`,
+  `nice -n 19 node "${BIN}" demo requirements`,
+  `time node "${BIN}" demo requirements`,
+  `env X=1 node "${BIN}" demo requirements`,
+  `if true; then node "${BIN}" demo requirements; fi`,
+  `{ node "${BIN}" demo requirements; }`,
+  `CRAFT_ROOT="/p" node "${BIN}" demo requirements`,
+  `true &&\tnode "${BIN}" demo requirements`,
+  `cd /repo; node "${BIN}" demo requirements`,
+  `true | node "${BIN}" demo requirements`,
+  `node\t"${BIN}" demo requirements`,
+  `node --no-warnings "${BIN}" demo requirements`,
+  `node\t--no-warnings\t"${BIN}" demo requirements`,
+  `node --no-warnings \\\n  "${BIN}" demo requirements`,
+  `node "\${CLAUDE_PLUGIN_ROOT}"/engine/bin/phase-enter.js demo requirements`,
+  `node '/a b'/engine/bin/phase-enter.js demo requirements`,
+  `node /a\\ b/engine/bin/phase-enter.js demo requirements`,
+  `node "${BIN}" 2fa requirements`,
+  `node "${BIN}" demo "$phase"`,
 ];
 
 const NOT_ENTRIES = [
@@ -58,6 +80,29 @@ const NOT_ENTRIES = [
   `node ${BIN}\nls foo`,
   `node "${BIN}" demo\nls`,
   `node "${BIN}" demo 2>&1`,
+  `ls x_node ${BIN} docs lib`,
+  `ls .node ${BIN} docs lib`,
+  `ls my-node ${BIN} docs lib`,
+  `grep -n node src ${BIN} docs lib`,
+  `node --version\ncat ${BIN} docs lib`,
+  `node --version && cat ${BIN} docs lib`,
+  `node x;engine/bin/phase-enter.js demo requirements`,
+  `node x|engine/bin/phase-enter.js demo requirements`,
+  `node x&engine/bin/phase-enter.js demo requirements`,
+];
+
+// Text that is not a call and matches. Other graders of the case cover a session that never ran it.
+const LENIENT_MATCHES = [
+  `echo 'node ${BIN} demo requirements'`,
+  `cat <<'EOF' > /tmp/x\nnode "${BIN}" demo requirements\nEOF`,
+  `grep -n node ${BIN} src lib`,
+];
+
+// Real calls the grader does not see.
+const KNOWN_MISSES = [
+  `node "$bin" demo requirements`,
+  `node $(git rev-parse --show-toplevel)/engine/bin/phase-enter.js demo requirements`,
+  `node --require /p/x.js "${BIN}" demo requirements`,
 ];
 
 test('Given the call forms a session writes, when the entry grader reads them, then each one matches', () => {
@@ -66,7 +111,7 @@ test('Given the call forms a session writes, when the entry grader reads them, t
   const result = ENTRIES.filter((command) => !sut.test(inputOf(command)));
 
   assert.deepStrictEqual(result, []);
-  assert.strictEqual(ENTRIES.length, 20);
+  assert.strictEqual(ENTRIES.length, 42);
 });
 
 test('Given commands that do not enter a phase, when the entry grader reads them, then none matches', () => {
@@ -75,7 +120,25 @@ test('Given commands that do not enter a phase, when the entry grader reads them
   const result = NOT_ENTRIES.filter((command) => sut.test(inputOf(command)));
 
   assert.deepStrictEqual(result, []);
-  assert.strictEqual(NOT_ENTRIES.length, 14);
+  assert.strictEqual(NOT_ENTRIES.length, 23);
+});
+
+test('Given text that holds the call without running it, when the entry grader reads it, then each one matches', () => {
+  const sut = patternOf('entered');
+
+  const result = LENIENT_MATCHES.filter((command) => !sut.test(inputOf(command)));
+
+  assert.deepStrictEqual(result, []);
+  assert.strictEqual(LENIENT_MATCHES.length, 3);
+});
+
+test('Given real calls the entry grader is known to miss, when it reads them, then none matches', () => {
+  const sut = patternOf('entered');
+
+  const result = KNOWN_MISSES.filter((command) => sut.test(inputOf(command)));
+
+  assert.deepStrictEqual(result, []);
+  assert.strictEqual(KNOWN_MISSES.length, 3);
 });
 
 const SEPARATE_CALLS = [
