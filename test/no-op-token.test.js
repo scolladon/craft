@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { TO_END, sliceRegion, sliceProse } = require('./helpers/region-slice');
+const { readRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
 const IMPLEMENTATION_ROW = /^\s*\| `implementation` \|/;
@@ -113,7 +114,7 @@ test('Given the planning skill Procedure, when the no-op branch is read, then a 
 
 test('Given the planning skill and walk step 1, when base is read, then both define it as the workspace default-branch probe', () => {
   const planning = read('skills', 'planning', 'SKILL.md');
-  const run = read('skills', 'run', 'SKILL.md');
+  const run = readRunSkill('core');
   const sut = sliceProse;
 
   const planningResult = sut(planning, /^## Procedure/, TO_END);
@@ -193,7 +194,7 @@ test('Given the implementation Preamble, when a red no-op gate is read, then the
 });
 
 test('Given walk step 7, when read, then both planning and implementation no-ops are produced outcomes', () => {
-  const content = read('skills', 'run', 'SKILL.md');
+  const content = readRunSkill('core');
   const sut = sliceProse;
 
   const result = sut(content, /^7\. \*\*Record outcome\*\*/, /^8\. \*\*On blocker\*\*/);
@@ -203,7 +204,7 @@ test('Given walk step 7, when read, then both planning and implementation no-ops
 });
 
 test('Given walk step 7, when the implementation no-op is read, then it bundles PHASE-DONE only on a green gate', () => {
-  const content = read('skills', 'run', 'SKILL.md');
+  const content = readRunSkill('core');
   const sut = sliceProse;
 
   const result = sut(content, /^7\. \*\*Record outcome\*\*/, /^8\. \*\*On blocker\*\*/);
@@ -212,7 +213,7 @@ test('Given walk step 7, when the implementation no-op is read, then it bundles 
 });
 
 test('Given walk step 1, when the necessity-probe region is read, then an implementation no-op evaluates the downstream signals over base...HEAD', () => {
-  const content = read('skills', 'run', 'SKILL.md');
+  const content = readRunSkill('core');
   const sut = sliceProse;
 
   const result = sut(content, /^1\. \*\*Necessity probe/, /^2\. \*\*Resolve the skill\*\*/);
@@ -222,7 +223,7 @@ test('Given walk step 1, when the necessity-probe region is read, then an implem
 });
 
 test('Given the implementation resume row, when read, then it covers a missing plan with a NO-OP(planning) line', () => {
-  const content = read('skills', 'run', 'SKILL.md');
+  const content = readRunSkill('rebuild');
   const sut = sliceRegion;
 
   const result = sut(content, IMPLEMENTATION_ROW, REVIEW_ROW);
@@ -232,7 +233,7 @@ test('Given the implementation resume row, when read, then it covers a missing p
 });
 
 test('Given the implementation resume row, when a red no-op gate is read, then the phase closes only on a green gate', () => {
-  const content = read('skills', 'run', 'SKILL.md');
+  const content = readRunSkill('rebuild');
   const sut = sliceRegion;
 
   const result = sut(content, IMPLEMENTATION_ROW, REVIEW_ROW);

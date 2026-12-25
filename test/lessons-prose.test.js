@@ -4,10 +4,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { TO_END, sliceProse } = require('./helpers/region-slice');
+const { readRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), 'utf8');
-const RUN_SKILL = read('skills', 'run', 'SKILL.md');
+const RUN_SKILL = readRunSkill('core');
 const VALIDATION_SKILL = read('skills', 'validation', 'SKILL.md');
 const INTENTION_SPEC = read('docs', 'contributing', 'specs', 'intention.md');
 const RUN_RECORD_SPEC = read('docs', 'contributing', 'specs', 'run-record.md');
@@ -15,7 +16,6 @@ const RUN_RECORD_SPEC = read('docs', 'contributing', 'specs', 'run-record.md');
 const LESSONS_HINT_START = /^ {3}\*\*Lessons hint \(advisory\)\./;
 const NEXT_PHASE_MARKER = /^ {3}\*\*Phase-start marker\./;
 const INT_LOAD_START = /^1c-int\. /;
-const NEXT_STEP_1D = /^1d\. /;
 const WALK_STEP_1_START = /^1\. \*\*Necessity probe/;
 const WALK_STEP_2_START = /^2\. /;
 const DOC_ROW_START = /^ *\| `documentation` \|/;
@@ -90,7 +90,7 @@ test('Given the Lessons hint, when read, then the frontmatter is never injected'
 });
 
 test('Given 1c-int and the Agent spawns slot 1, when read, then both name the lessons hint', () => {
-  const sut = [sliceProse(RUN_SKILL, INT_LOAD_START, NEXT_STEP_1D), sliceProse(RUN_SKILL, SPAWNS_START, AFTER_SPAWNS)];
+  const sut = [sliceProse(readRunSkill('load'), INT_LOAD_START, TO_END),sliceProse(RUN_SKILL, SPAWNS_START, AFTER_SPAWNS)];
 
   const result = sut.map((region) => region.includes('lessons hint') || region.includes('Lessons hint'));
 
@@ -136,7 +136,7 @@ test('Given the cross-phase invariants, when read, then lessons is never awaited
 });
 
 test('Given the resume table, when read, then it has a lessons row', () => {
-  const sut = sliceProse(RUN_SKILL, RESUME_START, RESUME_END);
+  const sut = sliceProse(readRunSkill('rebuild'), RESUME_START, RESUME_END);
 
   const result = sut.match(/\| `lessons` \|[^|]*\|[^|]*\|/);
 
