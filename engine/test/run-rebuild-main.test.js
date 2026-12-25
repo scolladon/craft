@@ -292,8 +292,22 @@ test('Given --cross on a waiting boundary, when run-rebuild runs, then lines 1 a
 const KEPT_OUTCOMES = [
   'not compacted: context 5000 below 120000',
   'not compacted: the person spoke first',
-  'not compacted: no report from the mod',
 ];
+const PRINT_CALL_LINE = 'craft-rebuild: rebuild left out, print it in a call of its own: skill-text.sh run rebuild load';
+
+// With no report nobody knows what the context holds, whatever newlines end the line.
+for (const stdin of ['not compacted: no report from the mod\n', 'not compacted: no report from the mod\n\n']) {
+  test(`Given the stdin ${JSON.stringify(stdin)}, when run-rebuild crosses, then it prints the three blocks`, () => {
+    const world = rebuildWorld();
+    const io = makeIo(stdin);
+    const sut = main;
+
+    const result = sut([RUN, '--cross', NEXT], io, world.deps);
+
+    assert.equal(result, 0);
+    assert.match(io.stdout.joined(), /\ncraft-rebuild: printed below: state, rebuild, resolution\n/);
+  });
+}
 
 for (const outcome of KEPT_OUTCOMES) {
   test(`Given a crossing that is ${outcome}, when run-rebuild crosses, then it prints the state and names the print call`, () => {
@@ -309,7 +323,7 @@ for (const outcome of KEPT_OUTCOMES) {
       CROSSED_LINE,
       'craft-rebuild: not driven',
       'craft-rebuild: flags none, manifest none',
-      'craft-rebuild: rebuild left out, print it in a call of its own: skill-text.sh run rebuild load',
+      PRINT_CALL_LINE,
       'craft-rebuild: printed below: state',
       '===== state =====',
       '{"next":"design"}',
@@ -490,6 +504,27 @@ test('Given a crossing and a rebuild that is blocked, when run-rebuild crosses, 
 
   assert.equal(result, BLOCKED_EXIT);
   assert.equal(io.stdout.joined(), blockedOutput([`craft-rebuild: demo crossed ${NEXT}: ${OUTCOME}`, CROSSED_LINE]));
+});
+
+test('Given a crossing that kept the context and a blocked rebuild, when run-rebuild crosses, then it names the print call with no block', () => {
+  const world = rebuildWorld({ ledger: [] });
+  const outcome = 'not compacted: the person spoke first';
+  const io = makeIo(`${outcome}\n`);
+  const sut = main;
+
+  const result = sut([RUN, '--cross', NEXT], io, world.deps);
+
+  assert.equal(result, BLOCKED_EXIT);
+  assert.equal(io.stdout.joined(), [
+    `craft-rebuild: demo crossed ${NEXT}: ${outcome}`,
+    CROSSED_LINE,
+    'craft-rebuild: blocked, the reason is on stderr. When you do not hold the rebuild section, '
+      + 'print it with the call below, then follow its exit table',
+    PRINT_CALL_LINE,
+    'craft-rebuild: printed below: nothing',
+    '',
+  ].join('\n'));
+  assert.equal(namesOf(world).includes(SKILL), false);
 });
 
 test('Given a SESSION line that cannot be appended, when run-rebuild crosses, then it exits 4 naming the crossing', () => {

@@ -641,8 +641,8 @@ its `Boundary outcome:` line without the trailing full stop. When that line is m
 exits 2 on it, the outcome is `not compacted: no report from the mod`. Exit 1 or 3, here or at the
 rebuild call, prints no section: reply one line with the stderr's reason, write nothing, end the turn.
 
-Follow the `rebuild` section it prints. On a `not compacted` outcome it prints none: walk on from
-`<next>`, after you answer the person who spoke. Print the section only when it is not in the context.
+Follow the `rebuild` section it prints. On exit 0 with none printed, walk on from `<next>`.
+If a compaction dropped that section, make the rebuild call of **Rebuild after compaction**.
 
 On a person's message, print the section when it is not in the context, before the crossing
 call it gives:

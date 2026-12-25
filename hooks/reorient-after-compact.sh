@@ -76,7 +76,7 @@ Ledger: %s
 Rebuild: make this one Bash call before any other act, then follow the section it prints. The craft run skill is already attached: do not load it again.
 %s %s
 When the message opens with %scraft: continue run%s, make the call of Boundary crossing in the run skill instead: it crosses and rebuilds in one.
-It re-ran §0 steps 0b, 1 and 1b with the flags on the last RESOLVE: line, and run-state. load() the memory store; consult() the intention view.
+It re-ran §0 steps 0b, 1 and 1b with the flags on the last resolve RESOLVE: line, and run-state. load() the memory store; consult() the intention view.
 4. When sessions is not empty and lastSession is not the CLAUDE_CODE_SESSION_ID of this session (null matches only a session that has no id), another session holds the run: append nothing, say so in one line and stop. A pendingBoundary is settled first, per step 3 of the rebuild section. Otherwise resume every inFlight phase per the resume table, then walk from next.
 %s
 ' "$run_id" "$backtick" "$backtick" "$backtick" "$backtick" "$ledger" "$rebuild_call" "$run_id" "$backtick" "$backtick" "$tail_block"

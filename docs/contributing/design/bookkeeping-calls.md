@@ -228,8 +228,8 @@ run-rebuild.js <run-id> --cross <next> <<<'<outcome>'  on the plugin's continue 
 | 4 | the ledger is there and the rebuild is blocked: flags, manifest, resolution or run-state | blocker `{ rebuild, reason, ≤3 options }`. The header says whether the crossing was made |
 
 Exits 1, 2 and 3 keep the meaning they have for `cross`. Exit 4 still prints the `rebuild` and `load`
-text, so the session can do the steps by hand. After an exit 4 with a crossing made, the next call has
-no `--cross`.
+text, so the session can do the steps by hand, unless the crossing kept the context (below). After an
+exit 4 with a crossing made, the next call has no `--cross`.
 
 **The flags.** The `RESOLVE:` line is text a session wrote. Only one under the `resolve` phase is read:
 text another phase appends can open a line with the same word. The module splits it on blanks and accepts
@@ -251,16 +251,26 @@ craft-rebuild: printed below: state, rebuild, resolution
 ===== resolution =====   the JSON of pipeline-resolve, compact
 ```
 
-A crossing whose outcome opens with `not compacted` took nothing out of the context. It prints the
-header and the `state` block, names the text by its print call and leaves out `resolution`:
+A crossing whose outcome is `not compacted` with a reason took nothing out of the context.
+`not compacted: no report from the mod` proves nothing and gets the three blocks. A kept context gets
+the header and the `state` block, the text named by its print call and no `resolution`:
 
 ```
 craft-rebuild: rebuild left out, print it in a call of its own: skill-text.sh run rebuild load
 craft-rebuild: printed below: state
 ```
 
-The session walks on from `<next>`, after it answers a person who spoke. It prints the text only when
-it is not in the context. The `rebuild` text is not read on this path.
+On exit 0 the session walks on from `<next>`. The `rebuild` text is not read on this path. A session
+that a compaction did reach, before the crossing or after it, makes the call with no `--cross`.
+
+A blocked rebuild on a kept context prints no block. Its header holds a blocked line of its own and the
+print call:
+
+```
+craft-rebuild: blocked, the reason is on stderr. When you do not hold the rebuild section, print it with the call below, then follow its exit table
+craft-rebuild: rebuild left out, print it in a call of its own: skill-text.sh run rebuild load
+craft-rebuild: printed below: nothing
+```
 
 Line 2 is the line `cross` prints, never silenced. The bound is the same module as in section 2.
 `resolution` is last, so it is the block that goes to a file first. Expected size here: 16,500 for the
@@ -415,8 +425,8 @@ its `Boundary outcome:` line without the trailing full stop. When that line is m
 exits 2 on it, the outcome is `not compacted: no report from the mod`. Exit 1 or 3, here or at the
 rebuild call, prints no section: reply one line with the stderr's reason, write nothing, end the turn.
 
-Follow the `rebuild` section it prints. On a `not compacted` outcome it prints none: walk on from
-`<next>`, after you answer the person who spoke. Print the section only when it is not in the context.
+Follow the `rebuild` section it prints. On exit 0 with none printed, walk on from `<next>`.
+If a compaction dropped that section, make the rebuild call of **Rebuild after compaction**.
 
 On a person's message, print the section when it is not in the context, before the crossing
 call it gives:
@@ -448,7 +458,7 @@ The stub of §0 does not change: `resolve load` and `done` keep a call of their 
 | `skills/run/resolve.md`, after step 0a | "**One call.** Run 0-driver, 0b, 1 and 1b in one Bash call, and print the exit code of each. Stop at the first that must pass and does not: exit 1 of the driver probe is not a failure." |
 | `skills/review/SKILL.md` step 3, at the `contract-assemble.js` call | "Chain it to the call that appends the last `FINDINGS` line of the cycle. One print serves every fixer of the phase." |
 | `skills/decisions/SKILL.md` step 4.3 | "Chain the `contract-assemble.js` call to an append or a read that the step needs." |
-| `hooks/reorient-after-compact.sh` | The print call becomes `node <root>/engine/bin/run-rebuild.js <run-id>`, both paths in `shell_word` form. One line is added: "When the message opens with `craft: continue run`, make the call of Boundary crossing in the run skill instead: it crosses and rebuilds in one." Items 1 to 3 become: "It re-ran §0 steps 0b, 1 and 1b with the flags on the last RESOLVE: line, and run-state. load() the memory store; consult() the intention view." Item 4 and the first paragraph stay |
+| `hooks/reorient-after-compact.sh` | The print call becomes `node <root>/engine/bin/run-rebuild.js <run-id>`, both paths in `shell_word` form. One line is added: "When the message opens with `craft: continue run`, make the call of Boundary crossing in the run skill instead: it crosses and rebuilds in one." Items 1 to 3 become: "It re-ran §0 steps 0b, 1 and 1b with the flags on the last resolve RESOLVE: line, and run-state. load() the memory store; consult() the intention view." Item 4 and the first paragraph stay |
 | `docs/contributing/specs/run-record.md` | Cadence item 2 names `phase-enter.js` as the caller of `append` for `PHASE-START`, and says that a close rides in the next call. **Compaction survival** names `run-rebuild.js` |
 | `docs/guides/customizing.md` | "prints the run ledger's path and the rebuild procedure" becomes "prints the run ledger's path and the one call that rebuilds the run" |
 | `CHANGELOG.md` | one line under Unreleased, Changed |

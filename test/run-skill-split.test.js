@@ -181,12 +181,12 @@ test('Given the crossing stub, when read, then one call crosses and rebuilds, an
   ]);
 });
 
-test('Given the crossing stub, when the outcome is not compacted, then the run walks on without a new print', () => {
+test('Given the crossing stub, when the call prints no section, then only exit 0 walks on', () => {
   const sut = sliceProse(readRunSkill('core'), CROSSING_STUB_START, REBUILD_STUB_START);
 
   assertIncludesAll(sut.replace(/\s+/g, ' '), [
-    'On a `not compacted` outcome it prints none: walk on from `<next>`, after you answer the person who spoke.',
-    'Print the section only when it is not in the context.',
+    'On exit 0 with none printed, walk on from `<next>`.',
+    'If a compaction dropped that section, make the rebuild call of **Rebuild after compaction**.',
   ]);
 });
 

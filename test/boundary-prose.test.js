@@ -354,7 +354,7 @@ test('Given the Rebuild section, when step 2 is read, then it re-derives from th
 });
 
 test('Given the reorient hook, when the rebuild list is read, then it names the last RESOLVE line', () => {
-  assert.ok(reorient.includes('last RESOLVE: line'));
+  assert.ok(reorient.includes('last resolve RESOLVE: line'));
 });
 
 test('Given the Done section, when the metrics call is read, then it calls once per session id from sessions[]', () => {

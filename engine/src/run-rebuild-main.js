@@ -22,7 +22,8 @@ const EXIT_BLOCKED = 4;
 
 const LABEL = 'craft-rebuild';
 const BLOCKED_LINE = `${LABEL}: blocked, do steps 1 to 3 by hand: the reason is on stderr`;
-const LINT_SCRIPT = scriptPath('manifest-lint.sh');
+const KEPT_BLOCKED_LINE = `${LABEL}: blocked, the reason is on stderr. When you do not hold the rebuild section, print it with the call below, then follow its exit table`;
+const LINT_SCRIPT =scriptPath('manifest-lint.sh');
 const DRIVER_SCRIPT = scriptPath('driver-state.sh');
 const CONFIG_BIN = binPath('config-resolve.js');
 const RESOLVE_BIN = binPath('pipeline-resolve.js');
@@ -37,7 +38,7 @@ const FOLDER_PREFIX = 'craft-rebuild.';
 const CROSS_FLAG = '--cross';
 const RESOLVE_PHASE = 'resolve';
 const SESSION_PREFIX = 'SESSION:';
-const NOT_COMPACTED = 'not compacted';
+const KEPT_OUTCOME_PATTERN = /^not compacted: (?!no report from the mod)/;
 
 const DEFAULT_DEPS = Object.freeze({
   run,
@@ -156,11 +157,14 @@ const compact = (json) => JSON.stringify(JSON.parse(json));
 const headOf = ({ title, located, driven, flags }) => [title, located, driven, flags].filter(Boolean);
 
 // A crossing that did not compact left the rebuild text and the Resolution in the context.
-const keptContext = (crossing) => crossing?.outcome.startsWith(NOT_COMPACTED) ?? false;
+// With no report nobody knows whether it did.
+const keptContext = (crossing) => KEPT_OUTCOME_PATTERN.test(crossing?.outcome ?? '');
+
+const namedSection = () =>
+  printCallLine(LABEL, 'rebuild', `skill-text.sh ${REBUILD_TEXT.join(' ')}`);
 
 function printState(state, known, ports) {
-  const named = printCallLine(LABEL, 'rebuild', `skill-text.sh ${REBUILD_TEXT.join(' ')}`);
-  print(ports, [...headOf(known), named], [['state', compact(state)]]);
+  print(ports, [...headOf(known), namedSection()], [['state', compact(state)]]);
 }
 
 function printRebuild(state, resolution, known, ports) {
@@ -195,8 +199,13 @@ function rebuild(request, crossing, known, ports) {
   return printOpen(request, crossing, known, ports);
 }
 
-// The section still goes out, so the session can do the steps by hand.
-function printBlocked(known, ports) {
+// The section still goes out, so the session can do the steps by hand. A context that kept it
+// gets the call that prints it, not a second copy.
+function printBlocked(crossing, known, ports) {
+  if (keptContext(crossing)) {
+    print(ports, [...headOf(known), KEPT_BLOCKED_LINE, namedSection()], []);
+    return EXIT_BLOCKED;
+  }
   const { code, stdout } = child(ports, SHELL, [SKILL_SCRIPT, ...REBUILD_TEXT]);
   const blocks = code === EXIT_OK ? [['rebuild', stdout]] : [];
   print(ports, [...headOf(known), BLOCKED_LINE], blocks);
@@ -215,7 +224,7 @@ function rebuildOrBlock(request, crossing, ports) {
   } catch (error) {
     if (error instanceof CallStop) return fail(error, ports);
     note(ports, error.message);
-    return printBlocked(known, ports);
+    return printBlocked(crossing, known, ports);
   }
 }
 
