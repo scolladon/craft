@@ -192,16 +192,17 @@ The tokens below are greppable only: no regex row, and `run-state` does not cons
 Two hooks bind a session to a run and never write the ledger:
 
 - `hooks/reorient-after-compact.sh` (`SessionStart` `compact`) prints the ledger path and
-  the rebuild steps into the freshly-compacted session, so the summary is not the only
-  surviving memory of the run.
+  the `run-rebuild.js` call into the freshly-compacted session, so the summary is not the
+  only surviving memory of the run.
 - `hooks/steer-compact-summary.sh` (`PreCompact`, empty matcher) steers the summary the
   compactor is about to write, so it keeps the run-id, ledger path and in-flight phases
   verbatim.
 
 Both bind by run-key: they grep the transcript for the run-key `open` printed, and a
 transcript miss or a non-repo cwd is a silent no-op — no output, exit 0, never a block.
-A rebuild reads the ledger and re-runs `run-state` (see `skills/run/rebuild.md`
-"Rebuild after compaction") to restore
+A rebuild is one call of that bin, which crosses when the plugin's prompt asks for it, reads
+the ledger and runs `run-state` (see `skills/run/rebuild.md` "Rebuild after compaction") to
+restore
 `completed`/`inFlight`/`next`/`awaitingHarnesses`/`parts`/`findings`/`background`.
 
 ## The absent-file case

@@ -515,7 +515,7 @@ threshold will compact mid-task exactly like the orchestrator would.
 
 craft ships two hooks that fire on an automatic compaction and are silent outside a craft
 run: `reorient-after-compact.sh` (`SessionStart`, matcher `compact`) prints the run ledger's
-path and the rebuild procedure back into context, and `steer-compact-summary.sh`
+path and the one call that rebuilds the run back into context, and `steer-compact-summary.sh`
 (`PreCompact`) steers the summariser to keep the run-id, ledger path and in-flight phase.
 Both no-op when no run is active.
 
