@@ -336,7 +336,9 @@ on that figure, and the arithmetic above stays under 100 k.
 - The rebuild citation names `skills/run/rebuild.md`.
 
 `model.md`, `execution.md` and `memory.md` cite invariants that stay in the core. They do not change.
-Register lines and older design docs keep their paths (R-811).
+Older design docs keep their paths. The 52 register lines that named `skills/run/SKILL.md` in their
+path list name `skills/run/**` instead (R-873): the rulings hint matches on paths, and it returned 3
+rulings for a section file against 39 for the core.
 
 ### Parts
 
