@@ -34,10 +34,10 @@ removes. "Ceiling" is the whole call.
 | Ledger append alone, no phase token | 4 | 0 | 4 | 0.07 M to 0.09 M |
 | First resolve (§0) | 5 | 2 | 3 | 0.03 M to 0.06 M |
 | `BOUNDARY` append | 5 | 5 | 0 | 0 |
+| Other: one print of the `done` section, two metrics calls | 3 | 3 | 0 | 0 |
 | Total | 64 (2.01 M) | | 36 | 0.49 M to 0.72 M |
 
-The rows add up to 61 calls. The measure does not break down the 3 others, and no figure below uses
-them.
+No figure below uses the last group.
 
 Entry and rebuild carry 80 % of the gain. Building this costs about 16.7 M, so the payback is 23 to 34
 runs. The owner said go on these figures.
