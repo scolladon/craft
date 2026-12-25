@@ -1,4 +1,8 @@
 'use strict';
+const assert = require('node:assert');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const { assertIncludesAll, sliceProse } = require('./helpers/region-slice');
 const { readRunSkill } = require('./helpers/run-skill');
@@ -23,4 +27,66 @@ test('Given walk step 2, when a procedure has another namespace, then the Skill 
   const sut = readSkillStep();
 
   assertIncludesAll(sut, ['Any other namespace: invoke it with the Skill tool']);
+});
+
+const STUB_START = /^## 0 — Resolve/;
+const LEDGER_START = /^## Run ledger/;
+const STUB_STEPS = /`resolve` holds steps (.+?)\. `load` holds steps (.+?)\. Take them in this order: (.+?)\./;
+const JOIN_ID = 'Join';
+
+const stepIds = (sentence) => sentence.replaceAll('**', '').split(/, | and /);
+const stepOpening = (id) => new RegExp(id === JOIN_ID ? '^\\*\\*Join\\.\\*\\*' : `^${id}\\. `, 'm');
+
+test('Given the start stub, when its steps are listed, then each one opens a line in the file it names', () => {
+  const sut = sliceProse(readRunSkill('core'), STUB_START, LEDGER_START);
+
+  const [, resolveList, loadList, orderList] = sut.match(STUB_STEPS);
+  const held = [['resolve', stepIds(resolveList)], ['load', stepIds(loadList)]];
+
+  for (const [section, ids] of held) {
+    const text = readRunSkill(section);
+    for (const id of ids) assert.match(text, stepOpening(id), `step ${id} opens no line of ${section}`);
+  }
+  assert.deepStrictEqual(
+    stepIds(orderList).sort(),
+    held.flatMap(([, ids]) => ids).filter((id) => id !== JOIN_ID).sort(),
+  );
+});
+
+const TOKENS_START = /^### Run-record tokens/;
+
+test('Given the Run ledger section, when read, then it holds the rules of the whole run', () => {
+  const sut = sliceProse(readRunSkill('core'), LEDGER_START, TOKENS_START);
+
+  assertIncludesAll(sut, [
+    "appended in the tool call that produces it or in the orchestrator's very next tool call",
+    '**One ledger, one place, the whole run.**',
+    '**Only the orchestrator ever appends to this file**',
+  ]);
+});
+
+const ROOT = path.resolve(__dirname, '..');
+const SKILL_TEXT = path.join(ROOT, 'scripts', 'skill-text.sh');
+const RUN_SKILL_DIR = path.join(ROOT, 'skills', 'run');
+const PRINT_CALL = /skill-text\.sh" run ([a-z -]+)$/gm;
+const PRINTED_LIMIT = 28_000;
+const UNFILLED_ROOT = '${CLAUDE_PLUGIN_ROOT}';
+
+const printSections = (sections) => execFileSync('bash', [SKILL_TEXT, 'run', ...sections.split(' ')], { encoding: 'utf8' });
+
+const sectionFiles = () =>
+  fs.readdirSync(RUN_SKILL_DIR).filter((file) => file.endsWith('.md') && file !== 'SKILL.md').sort();
+
+test('Given the print calls of the core, when run, then each moment is under 28,000 characters with no unfilled root, and every section file is printed by one call', () => {
+  const sut = [...readRunSkill('core').matchAll(PRINT_CALL)].map((match) => match[1]);
+
+  const result = sut.map(printSections);
+
+  assert.ok(sut.includes('resolve load'), 'expected the start call');
+  for (const printed of result) {
+    assert.ok(printed.length < PRINTED_LIMIT, `printed ${printed.length} characters`);
+    assert.ok(!printed.includes(UNFILLED_ROOT), 'expected the root filled in');
+  }
+  const named = new Set(sut.flatMap((sections) => sections.split(' ').map((section) => `${section}.md`)));
+  assert.deepStrictEqual([...named].sort(), sectionFiles());
 });

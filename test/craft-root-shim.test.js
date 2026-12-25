@@ -28,7 +28,9 @@ const TARGET_FILES = [
   { file: 'skills/propose/SKILL.md', count: 2 },
   { file: 'skills/requirements/SKILL.md', count: 2 },
   { file: 'skills/review/SKILL.md', count: 3 },
-  { file: 'skills/run/SKILL.md', count: 19 },
+  { file: 'skills/run/SKILL.md', count: 14 },
+  { file: 'skills/run/load.md', count: 4 },
+  { file: 'skills/run/resolve.md', count: 3 },
   { file: 'skills/run/done.md', count: 2 },
   { file: 'skills/tune/SKILL.md', count: 5 },
   { file: 'skills/validation/SKILL.md', count: 4 },
@@ -47,7 +49,7 @@ const PRESERVED_PROSE = [
     text: 'engine/bin/usage-mine.js not found — check CLAUDE_PLUGIN_ROOT',
   },
   {
-    file: 'skills/run/SKILL.md',
+    file: 'skills/run/load.md',
     text: 'at the repo ROOT (the worktree/checkout root — NEVER `${CLAUDE_PLUGIN_ROOT}`, hard',
   },
 ];

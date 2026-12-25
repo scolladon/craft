@@ -6,8 +6,8 @@ const RUN_SKILL_DIR = path.resolve(__dirname, '..', '..', 'skills', 'run');
 const CORE_FILE = 'SKILL.md';
 const FILE_OF = {
   core: CORE_FILE,
-  resolve: CORE_FILE,
-  load: CORE_FILE,
+  resolve: 'resolve.md',
+  load: 'load.md',
   rebuild: CORE_FILE,
   done: 'done.md',
 };
