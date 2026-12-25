@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { pinnedGitEnv } = require('./helpers/tmp-git-repo');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'skill-text.sh');
@@ -138,6 +139,58 @@ for (const [label, args] of USAGE_CASES) {
     assert.strictEqual(result.stdout, '');
   });
 }
+
+const MANIFEST = '.claude/workflow.md';
+const ENTRY_RUN = 'demo';
+const PHASE_LINE = /^- id: (\S+)$/gm;
+
+// The ledger, git and the owner's lines are answered here. Every other piece is the real
+// one, under a pinned environment: nothing of the caller's own settings reaches it.
+function inARunOfItsOwn(ledger) {
+  const answered = (stdout = '') => ({ code: 0, stdout, stderr: '' });
+  return (file, args, input) => {
+    if (file === 'git' || args[0].endsWith('owner-hint.js')) return answered();
+    if (args[0].endsWith('run-ledger.sh')) return answered(args[1] === 'locate' ? `${ENTRY_RUN} ${ledger}\n` : '');
+    const child = spawnSync(file, args, { input, encoding: 'utf8', env: pinnedGitEnv() });
+    return { code: child.status, stdout: child.stdout, stderr: child.stderr };
+  };
+}
+
+async function loadEntry() {
+  const { main } = await import('../engine/src/phase-enter-main.js');
+  const ledger = 'ledger.md';
+  const scratchFolder = () => ({ placeholder: path.join(os.tmpdir(), 'craft-enter.XXXXXX'), save: (name) => `${name}.txt` });
+  const deps = {
+    run: inARunOfItsOwn(ledger),
+    scratchFolder,
+    readFile: (file) => (file === ledger ? '' : fs.readFileSync(path.join(ROOT, file), 'utf8')),
+    env: {},
+  };
+  return (phase) => {
+    const written = { stdout: '', stderr: '' };
+    const sink = (name) => ({ write: (text) => { written[name] += text; } });
+    const argv = [ENTRY_RUN, phase, '--skill', phase, '--manifest', MANIFEST];
+    const status = main(argv, { stdout: sink('stdout'), stderr: sink('stderr') }, deps);
+    return { phase, status, ...written };
+  };
+}
+
+test('Given every phase of the default pipeline, when it is entered with this manifest, then the output holds its skill and stays under the bound', async () => {
+  const phases = [...fs.readFileSync(PIPELINE, 'utf8').matchAll(PHASE_LINE)].map((match) => match[1]);
+  const sut = await loadEntry();
+  const before = process.cwd();
+  process.chdir(ROOT);
+  try {
+    const result = phases.map(sut);
+
+    assert.notStrictEqual(phases.length, 0);
+    const offenders = result.filter(({ phase, status, stdout }) =>
+      status !== 0 || stdout.length >= PHASE_SKILL_MAX_CHARS || !stdout.includes(`\n===== skill ${phase} =====\n`));
+    assert.deepStrictEqual(offenders.map(({ phase, stderr }) => `${phase}: ${stderr}`), []);
+  } finally {
+    process.chdir(before);
+  }
+});
 
 test('Given every procedure of the default pipeline, when skill-text prints it, then each stays under the bound with the root filled in', () => {
   const ids = [...fs.readFileSync(PIPELINE, 'utf8').matchAll(PROCEDURE_LINE)].map((match) => match[1]);
