@@ -28,7 +28,7 @@ const ADAPTER_TEST_PATTERN = /^[^/]+\/test\/.*\.test\.js$/;
 const MIN_AGENT_FACING_SURFACES = 4;
 const MIN_CI_SURFACES = 10;
 const AGENT_FACING_GLOBS = [
-  { dir: path.join(ROOT, 'skills'), pattern: /(^|\/)SKILL\.md$/ },
+  { dir: path.join(ROOT, 'skills'), pattern: /\.md$/ },
   { dir: path.join(ROOT, 'agents'), pattern: /^[^/]+\.md$/ },
   { dir: path.join(ROOT, 'docs', 'guides'), pattern: /\.md$/ },
 ];
@@ -197,6 +197,15 @@ test('Given README.md, the guides, skills and agents, when their fenced claude p
 
   assert.ok(sut.length >= MIN_AGENT_FACING_SURFACES);
   assert.deepStrictEqual([...missingRequiredFlags(result), ...carryingForbiddenFlags(result)], []);
+});
+
+test('Given the sections of the run skill, when the agent-facing surfaces are listed, then each one is scanned', () => {
+  const sections = ['resolve', 'load', 'rebuild', 'done'].map(name => path.join('skills', 'run', `${name}.md`));
+  const sut = agentFacingSurfaces;
+
+  const result = sut().map(s => s.label);
+
+  assert.deepStrictEqual(sections.filter(section => !result.includes(section)), []);
 });
 
 test('Given synthetic content, when checked for eval references, then the CLI and an evals path count and unrelated text does not', () => {

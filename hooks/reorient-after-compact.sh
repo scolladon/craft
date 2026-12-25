@@ -62,10 +62,11 @@ backtick='`'
 printf 'craft reorient — if you are not the craft orchestrator driving run %s, ignore everything after this paragraph. Craft sub-agent: your task is still the prompt you were spawned with; re-derive your progress from %sgit status%s, %sgit log%s and the files you wrote; never repeat a commit that already landed.
 Orchestrator: your context was just compacted. Trust the run ledger over the summary.
 Ledger: %s
-Rebuild (skills/run/SKILL.md, "Rebuild after compaction"):
+Rebuild: print the rebuild text with this one Bash call and follow it. The craft run skill is already attached: do not load it again.
+"%s/scripts/skill-text.sh" run rebuild load
 1. Re-run §0 steps 0b, 1 and 1b with the flags on this run'"'"'s last RESOLVE: line.
 2. load() the memory store; consult() the intention view.
 3. Pipe that Resolution into: node %s/engine/bin/run-state.js %s --run %s
-4. When sessions is not empty and lastSession is not the CLAUDE_CODE_SESSION_ID of this session (null matches only a session that has no id), another session holds the run: append nothing, say so in one line and stop. A pendingBoundary is settled first, per step 3 of that section. Otherwise resume every inFlight phase per the resume table, then walk from next.
+4. When sessions is not empty and lastSession is not the CLAUDE_CODE_SESSION_ID of this session (null matches only a session that has no id), another session holds the run: append nothing, say so in one line and stop. A pendingBoundary is settled first, per step 3 of the rebuild section. Otherwise resume every inFlight phase per the resume table, then walk from next.
 %s
-' "$run_id" "$backtick" "$backtick" "$backtick" "$backtick" "$ledger" "$craft_root" "$ledger" "$run_id" "$tail_block"
+' "$run_id" "$backtick" "$backtick" "$backtick" "$backtick" "$ledger" "$craft_root" "$craft_root" "$ledger" "$run_id" "$tail_block"

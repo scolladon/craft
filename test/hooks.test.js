@@ -949,6 +949,8 @@ test(
       assert.ok(result.stdout.includes('demo resolve RESOLVE: --profile lean'));
       assert.ok(!lines.some((line) => line.startsWith('other ')));
       assert.ok(result.stdout.includes('Ledger tail (last 3 of 3 lines of run demo):'));
+      assert.ok(lines.includes(`"${repoRoot}/scripts/skill-text.sh" run rebuild load`));
+      assert.ok(!result.stdout.includes('skills/run/SKILL.md'));
     } finally {
       bound.cleanup();
     }
