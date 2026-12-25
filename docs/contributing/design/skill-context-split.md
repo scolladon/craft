@@ -425,7 +425,7 @@ file ends with `TO_END`.
 | same file, resume row | `rebuild` | same |
 | same file, the rest | core | same |
 | `test/model-retry-token.test.js` | core; whole for the retired phrase | same |
-| `test/craft-root-shim.test.js` | core and four sections | counts: core 12 (11 before part 3), `resolve` 3, `load` 4, `rebuild` 3, `done` 2. The preserved prose line is in `load`. Add the missing row `skills/lessons/SKILL.md`, 1 |
+| `test/craft-root-shim.test.js` | core and four sections | counts: core 13 (12 before the phase-skill change), `resolve` 3, `load` 4, `rebuild` 3, `done` 2. The preserved prose line is in `load`. Add the missing row `skills/lessons/SKILL.md`, 1 |
 | `test/plugin-evals-local-only.test.js` | every `.md` under `skills/` | the pattern becomes `\.md$`, so the sections stay scanned |
 | `test/gate-token.test.js`, `test/intention-token.test.js`, `test/hygiene-gates-ci.test.js`, `test/fold-followups.test.js`, `test/resolve-from-sources-prose.test.js`, `test/owner-hint-one-reader.test.js` | core | no edit |
 | `test/prune-lens.test.js` | does not read the run skill's text | no edit |
