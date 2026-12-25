@@ -8,7 +8,7 @@ import { composeOutput } from './bounded-output.js';
 import { isRegularFile, safeLabel } from './cli-io.js';
 import {
   CallStop, LEDGER_SCRIPT, OUTPUT_LIMIT, PHASE_ID_PATTERN, RUN_ID_PATTERN, SHELL, SKILL_SCRIPT,
-  binPath, child, craftPath, ledgerPathOf, noteOf, piece, scriptPath,
+  binPath, child, craftPath, ledgerPathOf, locateRun, noteOf, piece, scriptPath, withoutFinalNewline,
 } from './merged-call.js';
 import { parseResolveFlags } from './resolve-flags.js';
 import { run, scratchFolder } from './run-command.js';
@@ -61,20 +61,13 @@ const note = noteOf(LABEL);
 const ledgerChild = (ports, verb, args, input) =>
   child(ports, SHELL, [LEDGER_SCRIPT, verb, ...args], input);
 
-const firstLine = (text) => text.replace(/\n$/, '');
 const exitOfCross = (code) => (code === EXIT_USAGE || code === EXIT_REFUSED ? code : EXIT_FAILED);
 
 function cross({ runId, next }, ports) {
   const outcome = ports.io.readStdin();
   const { code, stdout } = ledgerChild(ports, 'cross', [runId, next], outcome);
   if (code !== EXIT_OK) throw new CallStop(`nothing crossed (exit ${code})`, exitOfCross(code));
-  return { outcome: firstLine(outcome), located: firstLine(stdout) };
-}
-
-function locate({ runId }, ports) {
-  const { code, stdout } = ledgerChild(ports, 'locate', ['--run', runId]);
-  if (code !== EXIT_OK) throw new Error(`run-ledger.sh locate failed (exit ${code})`);
-  return firstLine(stdout);
+  return { outcome: withoutFinalNewline(outcome), located: withoutFinalNewline(stdout) };
 }
 
 const callerOf = ({ env }) => env.CLAUDE_CODE_SESSION_ID ?? '';
@@ -134,7 +127,7 @@ function flagsOf(request, located, ports) {
 function manifestOf(config, ports) {
   if (config === null) return ports.isFile(DEFAULT_MANIFEST) ? DEFAULT_MANIFEST : null;
   const args = [CONFIG_BIN, config];
-  return firstLine(piece(ports, 'config-resolve.js', process.execPath, args));
+  return withoutFinalNewline(piece(ports, 'config-resolve.js', process.execPath, args));
 }
 
 function resolutionOf(manifest, flagArgs, ports) {
@@ -179,7 +172,7 @@ const titleOf = ({ runId, next }, crossing) =>
   `${LABEL}: ${runId} ${crossing ? `crossed ${next}: ${crossing.outcome}` : 'nothing crossed'}`;
 
 function rebuild(request, crossing, known, ports) {
-  const located = crossing ? crossing.located : locate(request, ports);
+  const located = crossing ? crossing.located : locateRun(ports, request.runId);
   if (located === '') return printClosed(request, ports);
   known.located = located;
   if (crossing) takeRun(request, located, ports);

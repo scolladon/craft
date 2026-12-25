@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   CallStop, LEDGER_SCRIPT, PHASE_ID_PATTERN, RUN_ID_PATTERN, SKILL_SCRIPT,
-  binPath, child, craftPath, ledgerPathOf, noteOf, piece, scriptPath,
+  binPath, child, craftPath, ledgerPathOf, locateRun, noteOf, piece, scriptPath, withoutFinalNewline,
 } from '../src/merged-call.js';
 
 function makePorts(answer) {
@@ -92,7 +92,31 @@ test('Given a label, when a note is written, then the line opens with the label 
   assert.deepEqual(ports.written, ['craft-demo: no base revision\n']);
 });
 
-test('Given a ledger path that holds a blank, when it is cut from the located line, then the whole path comes back', () => {
+test('Given a text of two lines, when its final newline is dropped, then the first break stays', () => {
+  // Arrange
+  const sut = withoutFinalNewline;
+
+  // Act
+  const result = sut('a\nb\n');
+
+  // Assert
+  assert.equal(result, 'a\nb');
+});
+
+test('Given an open run, when it is located, then the ledger command is asked and its line comes back bare', () => {
+  // Arrange
+  const ports = makePorts({ code: 0, stdout: 'demo@key /tmp/demo.md\n', stderr: '' });
+  const sut = locateRun;
+
+  // Act
+  const result = sut(ports, 'demo');
+
+  // Assert
+  assert.equal(result, 'demo@key /tmp/demo.md');
+  assert.deepEqual(ports.calls[0].args, [LEDGER_SCRIPT, 'locate', '--run', 'demo']);
+});
+
+test('Given a ledger path that holds a blank,when it is cut from the located line, then the whole path comes back', () => {
   // Arrange
   const located = 'demo@2026-01-01T00:00:00Z /tmp/my repo/.git/craft-runs/demo.md';
   const sut = ledgerPathOf;

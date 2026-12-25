@@ -137,11 +137,12 @@ It composes the commands that exist. Each one stays the only home of its verdict
  4 skill-text.sh <id>                non-zero           -> exit 1     only with --skill
  5 git diff --name-only <base>...HEAD, plus each --path = the touched set
  6 lessons-hint.js, rulings-hint.js, owner-hint.js      advisory: stderr is relayed, never a stop
- 7 run-ledger.sh append PHASE-START  skipped when the phase is in flight; non-zero -> exit 1
- 8 print
+ 7 compose the output, save files     a file that cannot be saved -> exit 1
+ 8 run-ledger.sh append PHASE-START  skipped when the phase is in flight; non-zero -> exit 1
+ 9 print
 ```
 
-Nothing is written before step 7, and nothing is printed before step 8.
+Nothing is written to the ledger before step 8, and nothing is printed before step 9.
 
 | Exit | Meaning | On the ledger |
 |---|---|---|
@@ -150,7 +151,7 @@ Nothing is written before step 7, and nothing is printed before step 8.
 | 2 | bad arguments, an id outside its pattern, a phase that is not in `EFFECTIVE:`, `--descriptor-json -` | nothing |
 | 3 | the run waits at a boundary, the phase is already closed, or another session holds the run | nothing |
 
-If step 7 wrote the line and the output was lost, the same call again resumes the phase.
+If step 8 wrote the line and the output was lost, the same call again resumes the phase.
 
 **The judgment** is a pure function over `projectProgress(lines, runId)`, the view the mod already uses:
 

@@ -15,7 +15,8 @@ description: Craft requirements phase - produce the product-requirements doc via
    `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/templates/requirements.md"`.
 3. **Owner sources surface (advisory).** The spawn receives the rulings hint with its precedent
    index and the owner hint on slot 1 (see `skills/run/SKILL.md` step 4), and the doctrine path.
-   Standalone, build both hints here. An absent one is omitted and never stops the phase.
+   Standalone, build both hints with the calls of `skills/decisions/SKILL.md` Preamble 3, the brief
+   path in place of the design doc path. An absent one is omitted and never stops the phase.
 4. **Contract block.** Skip this item when the run already assembled the block. Standalone, run
    ```
    node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" \

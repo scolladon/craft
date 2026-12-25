@@ -638,8 +638,8 @@ node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-rebuild.js" <run-id> -
 
 `<next>` is the phase that prompt names, never the boundary the ledger waits at now. `<outcome>` is
 its `Boundary outcome:` line without the trailing full stop. When that line is missing, or the call
-exits 2 on it, the outcome is `not compacted: no report from the mod`. On exit 3, reply one line with
-the stderr's reason and end the turn. Write nothing.
+exits 2 on it, the outcome is `not compacted: no report from the mod`. Exit 1 or 3, here or at the
+rebuild call, prints no section: reply one line with the stderr's reason, write nothing, end the turn.
 
 On a person's message, print the section when it is not in the context, before the crossing
 call it gives:

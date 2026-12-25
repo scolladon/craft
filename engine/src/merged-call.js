@@ -46,5 +46,12 @@ export function piece(ports, name, file, args, input) {
   return stdout;
 }
 
+export const withoutFinalNewline = (text) => text.replace(/\n$/, '');
+
+/** The `<run-key> <ledger-path>` line of an open run, or empty when it has none. */
+export const locateRun = (ports, runId) => withoutFinalNewline(
+  piece(ports, 'run-ledger.sh locate', SHELL, [LEDGER_SCRIPT, 'locate', '--run', runId]),
+);
+
 // The ledger path follows the run key and may itself hold a blank.
 export const ledgerPathOf = (located) => located.slice(located.indexOf(' ') + 1);

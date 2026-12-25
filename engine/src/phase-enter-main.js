@@ -9,7 +9,7 @@ import { composeOutput, savedLine } from './bounded-output.js';
 import { parseManifestContent } from './frontmatter.js';
 import {
   CallStop, LEDGER_SCRIPT, OUTPUT_LIMIT, PHASE_ID_PATTERN, RUN_ID_PATTERN, SHELL, SKILL_SCRIPT,
-  binPath, child, ledgerPathOf, noteOf, piece,
+  binPath, child, ledgerPathOf, locateRun, noteOf, piece,
 } from './merged-call.js';
 import { hintsOf, judgeEntry } from './phase-entry.js';
 import { run, scratchFolder } from './run-command.js';
@@ -72,11 +72,8 @@ function parseRequest([runId = '', phase = '', ...tokens]) {
 
 const note = noteOf(LABEL);
 
-const ledgerPiece = (ports, verb, args, input) =>
-  piece(ports, `run-ledger.sh ${verb}`, SHELL, [LEDGER_SCRIPT, verb, ...args], input);
-
 function ledgerLines(runId, ports) {
-  const located = ledgerPiece(ports, 'locate', ['--run', runId]).replace(/\n$/, '');
+  const located = locateRun(ports, runId);
   if (located === '') throw new CallStop(`no open run ${runId}`, EXIT_FAILED);
   return ports.readFile(ledgerPathOf(located)).split('\n');
 }
@@ -154,8 +151,9 @@ function hintTexts(request, ports) {
   return Object.fromEntries(hintsOf(request.phase).map((name) => [name, textOf(name)]));
 }
 
-const appendStart = ({ runId, phase }, ports) =>
-  ledgerPiece(ports, 'append', [runId, phase], `PHASE-START(${phase}):\n`);
+const appendStart = ({ runId, phase }, ports) => piece(
+  ports, 'run-ledger.sh append', SHELL, [LEDGER_SCRIPT, 'append', runId, phase], `PHASE-START(${phase}):\n`,
+);
 
 function blocksOf({ skill }, { contract, lessons = '', owner = '', skillBody }) {
   const blocks = [
@@ -172,21 +170,23 @@ function rulingsLines(folder, text = '') {
   return text === '' ? [] : [savedLine(LABEL, 'rulings', folder.save('rulings', text), text)];
 }
 
-function print(request, ports, verdict, texts) {
+// Saves every file the output names.
+function outputOf(request, ports, verdict, texts) {
   const folder = ports.scratchFolder(FOLDER_PREFIX);
   const status = `${LABEL}: ${request.runId} ${request.phase} ${STATUS_OF[verdict.kind]}`;
   const head = [status, ...rulingsLines(folder, texts.rulings)];
-  ports.io.stdout.write(composeOutput({ label: LABEL, head }, blocksOf(request, texts), OUTPUT_LIMIT, folder));
+  return composeOutput({ label: LABEL, head }, blocksOf(request, texts), OUTPUT_LIMIT, folder);
 }
 
-// Nothing is written before every piece is in hand, and nothing is printed before the start is on record.
+// The start is recorded once nothing else can fail, and nothing is printed before it is on record.
 function enter(request, ports) {
   const verdict = judge(request, ports);
   const contract = contractText(request, ports);
   const skillBody = skillText(request, ports);
   const hints = hintTexts(request, ports);
+  const output = outputOf(request, ports, verdict, { contract, skillBody, ...hints });
   if (verdict.kind === 'start') appendStart(request, ports);
-  print(request, ports, verdict, { contract, skillBody, ...hints });
+  ports.io.stdout.write(output);
   return EXIT_OK;
 }
 

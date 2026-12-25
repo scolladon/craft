@@ -404,7 +404,8 @@ test('Given every hint answers, when phase-enter runs, then the blocks are in or
     '===== skill design =====', 'SKILL',
     '',
   ]));
-  assert.deepEqual(world.saved, [{ name: 'rulings', text: 'RULINGS\n', callsBefore: world.calls.length }]);
+  assert.deepEqual(world.saved, [{ name: 'rulings', text: 'RULINGS\n', callsBefore: world.calls.length - 1 }]);
+  assert.equal(namesOf(world).at(-1), APPEND);
 });
 
 const ADVISORY_REPLIES = [
@@ -450,7 +451,7 @@ test('Given a skill that does not fit, when phase-enter runs, then it is left ou
   assert.deepEqual(world.saved, []);
 });
 
-test('Given a file that cannot be saved, when phase-enter runs, then it names the cause, prints nothing and exits 1', () => {
+test('Given a file that cannot be saved, when phase-enter runs, then it names the cause, records and prints nothing and exits 1', () => {
   const world = makeWorld({ answers: HINTS });
   const scratchFolder = () => ({ standIn:SCRATCH, save: () => { throw new Error('disk full'); } });
   const io = makeCaptureIo();
@@ -461,4 +462,5 @@ test('Given a file that cannot be saved, when phase-enter runs, then it names th
   assert.equal(result, FAILED_EXIT);
   assert.equal(io.stderr.joined(), 'craft-enter: disk full\n');
   assert.equal(io.stdout.joined(), '');
+  assert.equal(namesOf(world).includes(APPEND), false);
 });

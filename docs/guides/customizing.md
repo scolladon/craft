@@ -197,8 +197,8 @@ Sample: [`hygiene-gate/`](../../examples/hygiene-gate/)
 | **extends** — derived local plugin *(Tier 2)* | register phases/agents/profiles/backlog-adapters from your own plugin | deepest power; shareable; versioned; most setup; depends on cross-plugin dispatch | [`derived-plugin/`](../../examples/derived-plugin/) |
 
 † Phase **dispatch** and *contract execution* for an inserted phase both ship: the walk passes the
-resolved descriptor to `contract-assemble`, so a brand-new inserted id executes under the
-engine-owned contract. The toolkit example shows insert alongside four other points.
+resolved descriptor to `phase-enter.js`, which assembles the contract from it, so a brand-new
+inserted id executes under the engine-owned contract. The toolkit example shows insert alongside four other points.
 
 Default-off phases turn on the same way (one line): see [`requirements/`](../../examples/requirements/)
 and [`architecture/`](../../examples/architecture/).
