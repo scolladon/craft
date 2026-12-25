@@ -9,7 +9,7 @@ const FILE_OF = {
   resolve: CORE_FILE,
   load: CORE_FILE,
   rebuild: CORE_FILE,
-  done: CORE_FILE,
+  done: 'done.md',
 };
 
 const readFile = (file) => fs.readFileSync(path.join(RUN_SKILL_DIR, file), 'utf8');

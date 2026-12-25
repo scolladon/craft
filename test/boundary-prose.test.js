@@ -4,18 +4,22 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { TO_END, sliceRegion, sliceProse, assertIncludesAll } = require('./helpers/region-slice');
+const { readRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
-const run = fs.readFileSync(path.join(ROOT, 'skills', 'run', 'SKILL.md'), 'utf8');
+const run = readRunSkill('core');
+const resolve = readRunSkill('resolve');
+const load = readRunSkill('load');
+const rebuild = readRunSkill('rebuild');
+const done = readRunSkill('done');
 const review = fs.readFileSync(path.join(ROOT, 'skills', 'review', 'SKILL.md'), 'utf8');
 const reorient = fs.readFileSync(path.join(ROOT, 'hooks', 'reorient-after-compact.sh'), 'utf8');
 
 const STEP_0A = /^0a\. /;
-const STEP_0B = /^0b\. /;
 const STEP_1B = /^1b\. /;
 const STEP_1C = /^1c\. /;
+const STEP_1C_MEM = /^1c-mem\. /;
 const STEP_4 = /^4\. Open the \*\*run record\*\*/;
-const STEP_4_END = /^### Run-record tokens/;
 const TOKENS_START = /^### Run-record tokens/;
 const WALK_START = /^## Phase walk/;
 const WALK_STEP_0 = /^0\. \*\*Boundary check\.\*\*/;
@@ -115,13 +119,13 @@ test('Given the phase walk, when step 0 is read, then every command names the ph
 });
 
 test('Given a person answers a stop, when the Boundary crossing section is read, then the run walks on in the same turn', () => {
-  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
   assertIncludesAll(sut, ['then walk on from `<next>` in the same turn', 'unless it asks the run to wait']);
 });
 
 test('Given a split stop, when a message does not ask to continue the run, then the boundary is left for the new session', () => {
-  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
   assertIncludesAll(sut, [
     'after a `split` stop, a message that does not ask to continue the run here',
@@ -130,7 +134,7 @@ test('Given a split stop, when a message does not ask to continue the run, then 
 });
 
 test('Given a boundary is already crossed or the run is held elsewhere, when the exit codes are read, then both causes are named and the mod is not named as a writer', () => {
-  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
   assertIncludesAll(sut, [
     'by this session or another one',
@@ -141,7 +145,7 @@ test('Given a boundary is already crossed or the run is held elsewhere, when the
 });
 
 test('Given a late message answers an earlier stop, when the crossing command is read, then it names the boundary that message is about', () => {
-  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
   assertIncludesAll(sut, [
     `"$ledger" cross <run-id> <next> <<<'<outcome>'`,
@@ -150,13 +154,13 @@ test('Given a late message answers an earlier stop, when the crossing command is
 });
 
 test('Given a copy of the session crossed the boundary, when the exit codes are read, then that copy names itself as the holder', () => {
-  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
   assertIncludesAll(sut, ["last `SESSION:` line names another session, append one with this session's id"]);
 });
 
 test('Given another session holds the run, when the rebuild reads the run state, then it stops before the walk resumes', () => {
-  const sut = sliceProse(run, REBUILD_STEP_3, REBUILD_STEP_4);
+  const sut = sliceProse(rebuild, REBUILD_STEP_3, REBUILD_STEP_4);
 
   const holder = indexIn(sut, 'when `sessions` is not empty and `lastSession` is not `$CLAUDE_CODE_SESSION_ID`; a null `lastSession` matches only a session that has no id');
   const stop = indexIn(sut, 'Append nothing, say so in one line and end the turn', holder);
@@ -171,7 +175,7 @@ test('Given the reorient hook, when the rebuild list is read, then the holder ch
 });
 
 test('Given a compaction lands at a boundary stop, when the rebuild reads the run state, then the pending boundary is settled before the walk resumes', () => {
-  const sut = sliceProse(run, REBUILD_STEP_3, REBUILD_STEP_4);
+  const sut = sliceProse(rebuild, REBUILD_STEP_3, REBUILD_STEP_4);
 
   assertIncludesAll(sut, [
     '`pendingBoundary`',
@@ -182,25 +186,25 @@ test('Given a compaction lands at a boundary stop, when the rebuild reads the ru
 });
 
 test('Given cross fails on a join, when the Join block is read, then every non-zero exit stops the session', () => {
-  const sut = sliceProse(run, JOIN_START, STEP_0B);
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
 
   assertIncludesAll(sut, ['Any other non-zero exit is a STOP too', 'These steps replace the rest of §0']);
 });
 
 test('Given the append after a join fails, when the Join block is read, then the missing lines are written before the run goes on', () => {
-  const sut = sliceProse(run, JOIN_START, STEP_0B);
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
 
   assertIncludesAll(sut, ['append the missing lines before you go on', 'the run still names the old session as its holder']);
 });
 
 test('Given a run to join, when the Join block is read, then the phase to cross comes from the last line of the ledger', () => {
-  const sut = sliceProse(run, JOIN_START, STEP_0B);
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
 
   assertIncludesAll(sut, ["`<next>` is the phase on the ledger's last line"]);
 });
 
 test('Given the run skill, when the Boundary crossing section is read, then it sits before the rebuild section and holds the next-turn rule', () => {
-  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
   assertIncludesAll(sut, [
     'run-ledger.sh cross',
@@ -219,13 +223,13 @@ test('Given the run skill, when the headings are ordered, then Boundary crossing
 });
 
 test('Given the run skill section 0, when step 0a is read, then it strips --boundaries and --join', () => {
-  const sut = sliceProse(run, STEP_0A, STEP_0B);
+  const sut = sliceProse(resolve, STEP_0A, STEP_1C);
 
   assertIncludesAll(sut, ['--boundaries <continue|compact|split>', '--join <run-id>']);
 });
 
 test('Given the run skill section 0, when the Join block is read, then it holds the pinned join call and both refusals', () => {
-  const sut = sliceProse(run, JOIN_START, STEP_0B);
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
 
   assertIncludesAll(sut, [
     JOIN_CALL,
@@ -239,21 +243,21 @@ test('Given the run skill section 0, when the Join block is read, then it holds 
 });
 
 test('Given the Join block, when the join call is read, then the RESOLVE line sits in the quoted heredoc before the closing word', () => {
-  const sut = sliceProse(run, JOIN_START, STEP_0B);
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
 
-  const resolve = indexIn(sut, 'RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>');
-  assert.ok(indexIn(sut, JOIN_CALL) < resolve);
-  assert.ok(resolve < indexIn(sut, 'EOF', resolve));
+  const resolveLine = indexIn(sut, 'RESOLVE: <first RESOLVE flags minus --policy, plus the joining --policy, or none>');
+  assert.ok(indexIn(sut, JOIN_CALL) < resolveLine);
+  assert.ok(resolveLine < indexIn(sut, 'EOF', resolveLine));
 });
 
 test('Given the run skill, when step 1b is read, then it forwards --boundaries only when parsed and names the Resolution field', () => {
-  const sut = sliceProse(run, STEP_1B, STEP_1C);
+  const sut = sliceProse(load, STEP_1B, STEP_1C_MEM);
 
   assertIncludesAll(sut, ['[--boundaries <mode>]', 'Resolution.boundaries: { mode, before: [s1, s2, s3] }']);
 });
 
 test('Given the run skill, when step 4 is read, then it appends SESSION: for a mode other than continue and nothing in continue', () => {
-  const sut = sliceProse(run, STEP_4, STEP_4_END);
+  const sut = sliceProse(resolve, STEP_4, TO_END);
 
   assertIncludesAll(sut, [SESSION_SUFFIX, 'SESSION:', 'no extra line', 'no extra call']);
 });
@@ -272,7 +276,7 @@ test('Given the run-record tokens, when the list is read, then it names the boun
 });
 
 test('Given the Rebuild section, when step 2 is read, then it re-derives from the last RESOLVE line', () => {
-  const sut = sliceProse(run, REBUILD_STEP_2, REBUILD_STEP_3);
+  const sut = sliceProse(rebuild, REBUILD_STEP_2, REBUILD_STEP_3);
 
   assert.ok(sut.includes("last `RESOLVE:` line"));
 });
@@ -282,7 +286,7 @@ test('Given the reorient hook, when the rebuild list is read, then it names the 
 });
 
 test('Given the Done section, when the metrics call is read, then it calls once per session id from sessions[]', () => {
-  const sut = sliceProse(run, DONE_START, TO_END);
+  const sut = sliceProse(done, DONE_START, TO_END);
 
   assertIncludesAll(sut, ['sessions[]', '--session <sid>', 'once per id']);
 });
@@ -326,7 +330,7 @@ test('Given the run-record tokens, when the list is read, then it names the cycl
 });
 
 test('Given the Boundary crossing section, when a size cut inside review is walked on from, then review re-enters at that cycle', () => {
-  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
   assertIncludesAll(sut, [
     'After a size cut inside `review`, `<next>` is `review-c<N>`',
@@ -335,7 +339,7 @@ test('Given the Boundary crossing section, when a size cut inside review is walk
 });
 
 test('Given the resume table, when the review row is read, then it resumes the highest cycle from its cycle line', () => {
-  const sut = sliceProse(run, REVIEW_RESUME_ROW, VALIDATION_RESUME_ROW);
+  const sut = sliceProse(rebuild, REVIEW_RESUME_ROW, VALIDATION_RESUME_ROW);
 
   assertIncludesAll(sut, [
     'the highest `c<N>` on a `CYCLE(review):` or `FINDINGS` line',
@@ -347,7 +351,7 @@ test('Given the resume table, when the review row is read, then it resumes the h
 });
 
 test('Given the resume table, when the review row is read, then a cycle line it cannot trust re-spawns every dimension on the full scope', () => {
-  const sut = sliceProse(run, REVIEW_RESUME_ROW, VALIDATION_RESUME_ROW);
+  const sut = sliceProse(rebuild, REVIEW_RESUME_ROW, VALIDATION_RESUME_ROW);
 
   assertIncludesAll(sut, [
     'Trust a `CYCLE` line only when `since` matches `^[0-9a-f]{7,40}$`, `git merge-base --is-ancestor <since> HEAD` exits 0, `<since>..HEAD` holds a commit, and `dims` names at least one dimension and only dimensions of `phase.harness`',
@@ -574,7 +578,7 @@ test('Given the run-record token table, when its SESSION row is read, then it al
 });
 
 test('Given the Done section, when it states the single metrics call, then it covers a run whose sessions have no id', () => {
-  const sut = sliceProse(run, DONE_START, TO_END);
+  const sut = sliceProse(done, DONE_START, TO_END);
 
   assert.ok(sut.includes('a run whose sessions have no id'));
 });
