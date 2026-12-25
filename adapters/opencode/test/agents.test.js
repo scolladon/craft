@@ -16,6 +16,7 @@ const ROLE_TIERS = {
   reviewer: 'opus',
   'impact-triager': 'opus',
   'rule-breaker': 'opus',
+  fixer: 'opus',
   'requirements-writer': 'opus',
   'part-implementer': 'sonnet',
   'harness-triager': 'sonnet',
@@ -158,7 +159,7 @@ describe('craft-<role>.md — model tier consistency with model-tier-map.js', ()
 describe('craft-<role>.md — permission capability contract', () => {
   const COMMITTING_ROLES = [
     'designer', 'planner', 'requirements-writer', 'part-implementer',
-    'refactor-executor', 'harness-triager', 'docs-writer',
+    'refactor-executor', 'harness-triager', 'docs-writer', 'fixer',
   ];
   const ALWAYS_DENIED = ['task', 'question', 'webfetch', 'websearch', 'external_directory'];
 
@@ -192,6 +193,12 @@ describe('craft-<role>.md — permission capability contract', () => {
     const result = readPermission('rule-breaker');
 
     assert.equal(result.bash, 'deny');
+  });
+
+  it('Given the fixer, which edits the change, when permissions are parsed, then edit is allow', () => {
+    const result = readPermission('fixer');
+
+    assert.equal(result.edit, 'allow');
   });
 
   it('Given the backlog-ticker (the session commits its flip, not the ticker), when permissions are parsed, then bash is deny', () => {

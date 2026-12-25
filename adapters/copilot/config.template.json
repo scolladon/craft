@@ -15,6 +15,7 @@
       "craft-reviewer": { "model": "inherit", "effortLevel": "inherit" },
       "craft-impact-triager": { "model": "inherit", "effortLevel": "inherit" },
       "craft-rule-breaker": { "model": "inherit", "effortLevel": "inherit" },
+      "craft-fixer": { "model": "inherit", "effortLevel": "inherit" },
       "craft-requirements-writer": { "model": "inherit", "effortLevel": "inherit" },
       "craft-part-implementer": { "model": "inherit", "effortLevel": "inherit" },
       "craft-harness-triager": { "model": "inherit", "effortLevel": "inherit" },

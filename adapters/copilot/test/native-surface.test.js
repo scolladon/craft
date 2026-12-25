@@ -19,6 +19,7 @@ const ROLE_TIERS = {
   reviewer: 'opus',
   'impact-triager': 'opus',
   'rule-breaker': 'opus',
+  fixer: 'opus',
   'requirements-writer': 'opus',
   'part-implementer': 'sonnet',
   'harness-triager': 'sonnet',
