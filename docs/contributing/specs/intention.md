@@ -215,7 +215,8 @@ not serve lessons.
   `schemaVersion` stays 1.
 - The per-phase entry point is the `lessons-hint` bin (`engine/bin/lessons-hint.js`): scope paths
   on stdin, `--phase`, `--max`, `--dir`, and it prints the ready slot-1 block or nothing. It reads
-  lessons only from the committed base revision, so injection is ratified-only: a lesson drafted
+  lessons only from the committed base revision, which `engine/src/base-revision.js` finds (the
+  head of `origin`, else `main`, else `master`), so injection is ratified-only: a lesson drafted
   on the run's branch reaches no phase until it is merged. It never gates.
 - The orchestrator calls it at every phase entry and never reads lesson files itself; it holds no
   in-session lessons state.

@@ -6,6 +6,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { resolveBase } from './base-revision.js';
 import { consult, sliceLessons } from './intention.js';
 
 const EXIT_OK = 0;
@@ -16,7 +17,6 @@ const NOTE_PREFIX = 'craft-lessons-hint:';
 const HEADER = 'Lessons (advisory — open the path for context and evidence):';
 const DEFAULT_MAX = 3;
 const DEFAULT_DIR = 'docs/lessons';
-const DEFAULT_BASE_CANDIDATES = ['origin/HEAD', 'main', 'master'];
 const INDENT = '  ';
 const FLAGS = new Set(['--phase', '--max', '--dir', '--base']);
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
@@ -38,21 +38,6 @@ function parseArgs(argv) {
   if (!options.phase) return null;
   if (!POSITIVE_INTEGER.test(String(options.max))) return null;
   return { ...options, max: Number(options.max) };
-}
-
-function resolveBase(explicit, git) {
-  const candidates = explicit ? [explicit] : DEFAULT_BASE_CANDIDATES;
-  const found = candidates.find((rev) => {
-    // equivalent mutant (empty catch block): Array.find coerces the undefined return to false
-    try {
-      git(['rev-parse', '--verify', '--quiet', rev]);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-  if (!found) throw new Error(`no resolvable base revision (tried ${candidates.join(', ')})`);
-  return found;
 }
 
 function listLessonPaths(base, dir, git) {
