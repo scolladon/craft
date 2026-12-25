@@ -17,8 +17,12 @@ export function savedLine(label, name, path, text) {
   return `${label}: ${name} saved, read it whole: ${path} (${text.length} characters)`;
 }
 
+export function printCallLine(label, name, printCall) {
+  return `${label}: ${name} left out, print it in a call of its own: ${printCall}`;
+}
+
 function leftOutLine(label, { name, text, printCall }, pathOf) {
-  if (printCall) return `${label}: ${name} left out, print it in a call of its own: ${printCall}`;
+  if (printCall) return printCallLine(label, name, printCall);
   return savedLine(label, name, pathOf(name, text), text);
 }
 

@@ -4,8 +4,7 @@ This section applies after a `BOUNDARY(<next>):` stop of walk step 0. Skip it in
 run: it never stops.
 
 The first act on the next message is `run-ledger.sh cross`, before anything else. On the plugin's
-continue prompt, the `run-rebuild.js --cross` call of the run skill made the crossing, added the
-`SESSION:` line when it was needed, and rebuilt. The call below is for a person's message, and for a
+continue prompt, the run skill's `run-rebuild.js --cross` call made it. The call below is for a person's message, and for a
 `compact` stop with no acknowledgement. One case is exempt: after a `split` stop, a message that
 does not ask to continue the run here. Answer it and leave the boundary as it is, so the new session
 can still join.
@@ -24,10 +23,8 @@ to re-enter the in-flight `review` phase at the fan-out of cycle N.
 
 The outcome is one line of the grammar below. Where it comes from depends on the message:
 
-- **The plugin's continue prompt.** The prompt opens `craft: continue run <run-id> at the
-  boundary before <next>.` The outcome is its `Boundary outcome:` line, without the trailing
-  full stop. When that line is missing, or its text is outside the grammar, the outcome is
-  `not compacted: no report from the mod`.
+- **The plugin's continue prompt.** The outcome is its `Boundary outcome:` line, as the run skill
+  says, else `not compacted: no report from the mod`.
 - **A person's message.** The outcome is `not compacted: the person spoke first` after a
   `compact` stop, and `continued in the yielding session` after a `split` stop.
 
@@ -47,8 +44,6 @@ What the exit code says:
 
 - **Any exit 0.** This session holds the run now. When the ledger's last `SESSION:` line names
   another session, append one with this session's id: a copy of that session crossed.
-- **Exit 0 on the plugin's prompt.** Follow **Rebuild after compaction**, then walk from
-  `<next>`.
 - **Exit 0 on a person's message.** Answer that message first, as with any message mid-run,
   then walk on from `<next>` in the same turn, unless it asks the run to wait.
 - **Exit 3.** The boundary is already crossed, by this session or another one, or another
@@ -67,7 +62,7 @@ instead of trusting the summary it just produced.
 
 | Exit | Meaning | What the session does |
 |---|---|---|
-| 0 | rebuilt, or the run has no open ledger (line 1 says which) | follow the printed section |
+| 0 | rebuilt, or the run has no open ledger (line 1 says which) | follow what it prints |
 | 1 | the crossing failed; nothing was crossed | surface stderr, end the turn |
 | 2 | bad arguments, or the outcome was refused; nothing was crossed | call again with `not compacted: no report from the mod` |
 | 3 | the boundary is already crossed, or another session holds the run | one line, end the turn, write nothing |
@@ -87,7 +82,7 @@ The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `st
 2. **Re-derive the Resolution.** Re-run §0 steps 0b, 1 and 1b with the flags on the
    ledger's last `resolve RESOLVE:` line; re-`load()` the memory store (1c-mem) and re-`consult()`
    the intention view (1c-int), and re-run
-   `driver-state.sh active` (no ledger token records it: the env is the source of truth).
+   `driver-state.sh active` (the env is the source of truth).
 3. **Pipe that Resolution into `run-state`:**
    ```
    node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-state.js" <ledger-path> --run <run-id>
@@ -98,8 +93,8 @@ The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `st
    the printed state, and surface its `warnings`. Another session holds the run
    when `sessions` is not empty and `lastSession` is not `$CLAUDE_CODE_SESSION_ID`; a null
    `lastSession` matches only a session that has no id. Append nothing, say so in one line
-   and end the turn in that case. A non-null `pendingBoundary` is settled before the walk
-   resumes. On a message that came after the stop, follow **Boundary crossing**. The walk never
+   and end the turn in that case. Settle a non-null `pendingBoundary`.
+   On a message that came after the stop, follow **Boundary crossing**. The walk never
    resumes while a boundary is pending. When the compaction landed inside the stop turn itself, finish the stop
    protocol: in `split`, run its driven or undriven end; in `compact`, the acknowledgement is
    gone, so cross with `not compacted: no report from the mod` and walk on.
@@ -111,7 +106,7 @@ The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `st
 
    | In-flight phase | Resume from |
    |---|---|
-   | any agent phase except review | the phase's committed artifact (design doc, plan, register lines, commits). A dead or lost spawn is a fresh respawn from the artifact (existing invariant). |
+   | any agent phase except review | the phase's committed artifact (design doc, plan, register lines, commits). A dead or lost spawn is a fresh respawn from the artifact. |
    | `workspace` | `../<repo>-<slug>` exists on `<type>/<slug>` but setup may have failed part-way: re-run `worktree-setup.sh <abs-worktree-path> [manifest scripts.post-setup]`; escalate if it fails again. Never re-create the worktree, because the collision rule would STOP on the run's own tree. |
    | `decisions` | register lines are committed one at a time; the user's answers survive as verbatim user messages. A key with a `RULE(<key>):` line is not tested again: take its outcome, and the text of a survivor, from that line. |
    | `implementation` | `parts[]` + `git log` against the plan. A landed commit without a `PART` line is verified, then gets its line (with `size=?` if unknown). Continue at the first part with neither. No plan and the ledger holds `NO-OP(planning):`: append `NO-OP(implementation): no plan parts — planning recorded NO-OP(planning)` if absent, run `gates.phase` (fixing a red one first), and close the phase only on a green gate (`GATE(implementation): green` and `PHASE-DONE` in one append). |
@@ -127,9 +122,8 @@ The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `st
 outcome from it. Run `driver-state.sh active`. Exit 1 (undriven): tell the user no open
 ledger exists for `<run-id>` (closed, or never opened) and stop, writing nothing. Driven
 (exit 0): list, through the VCS port, every same-repository PR (never one from a fork) in
-any state whose head is `<type>/<run-id>`, for `<type>` in `feat`, `fix`, `chore`, as the
-resume table queries PR state for `propose`/`integrate`. The VCS host outranks the summary,
-as the ledger does on the normal path.
+any state whose head is `<type>/<run-id>`, for `<type>` in `feat`, `fix`, `chore`. The VCS host
+outranks the summary.
 - **Exactly one such PR, merged** — run the election of §Done's **Driver hand-off** (print the `done` section; rules in
   **Election (driven runs only)**) from `<main-repo-dir>`, since the worktree went at
   `integrate`: write `next.md` and `next.prompt` in a fresh `mktemp -d` dir outside every

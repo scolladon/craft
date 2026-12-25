@@ -289,6 +289,36 @@ test('Given --cross on a waiting boundary, when run-rebuild runs, then lines 1 a
   assert.equal(namesOf(world).includes(LOCATE), false);
 });
 
+const KEPT_OUTCOMES = [
+  'not compacted: context 5000 below 120000',
+  'not compacted: the person spoke first',
+  'not compacted: no report from the mod',
+];
+
+for (const outcome of KEPT_OUTCOMES) {
+  test(`Given a crossing that is ${outcome}, when run-rebuild crosses, then it prints the state and names the print call`, () => {
+    const world = rebuildWorld();
+    const io = makeIo(`${outcome}\n`);
+    const sut = main;
+
+    const result = sut([RUN, '--cross', NEXT], io, world.deps);
+
+    assert.equal(result, 0);
+    assert.equal(io.stdout.joined(), [
+      `craft-rebuild: demo crossed ${NEXT}: ${outcome}`,
+      CROSSED_LINE,
+      'craft-rebuild: not driven',
+      'craft-rebuild: flags none, manifest none',
+      'craft-rebuild: rebuild left out, print it in a call of its own: skill-text.sh run rebuild load',
+      'craft-rebuild: printed below: state',
+      '===== state =====',
+      '{"next":"design"}',
+      '',
+    ].join('\n'));
+    assert.equal(namesOf(world).includes(SKILL), false);
+  });
+}
+
 test('Given two RESOLVE lines, when run-rebuild runs, then the last one gives the flags', () => {
   const world = rebuildWorld({ ledger: [resolveLine('--profile old'), resolveLine('--profile lean --skip design')] });
   const io = makeIo();

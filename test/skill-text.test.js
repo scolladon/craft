@@ -144,24 +144,40 @@ const MANIFEST = '.claude/workflow.md';
 const ENTRY_RUN = 'demo';
 const PHASE_LINE = /^- id: (\S+)$/gm;
 
-// The ledger, git and the owner's lines are answered here. Every other piece is the real
-// one, under a pinned environment: nothing of the caller's own settings reaches it.
-function inARunOfItsOwn(ledger) {
+const LESSON_PATH_CHARS = 120;
+
+// The longest hint the lesson corpus rules allow, for the count the entry asks for.
+async function largestLessonsHint() {
+  const caps = await import('../engine/src/lesson.js');
+  const head = `- ${'t'.repeat(caps.MAX_TITLE_CHARS)} — when ${'g'.repeat(caps.MAX_TRIGGER_CHARS)} → ${'p'.repeat(LESSON_PATH_CHARS)}`;
+  const line = `  ${'h'.repeat(caps.MAX_LESSON_LINE_CHARS)}`;
+  const lesson = [head, ...Array(caps.MAX_HOW_TO_APPLY_LINES).fill(line)].join('\n');
+  return (args) => {
+    const asked = Number(args[args.indexOf('--max') + 1]);
+    return `Lessons (advisory — open the path for context and evidence):\n${`${lesson}\n`.repeat(asked)}`;
+  };
+}
+
+// The ledger, git and the owner's lines are answered here, and the lessons when a text is
+// given. Every other piece is the real one, under a pinned environment: nothing of the
+// caller's own settings reaches it.
+function inARunOfItsOwn(ledger, lessonsOf) {
   const answered = (stdout = '') => ({ code: 0, stdout, stderr: '' });
   return (file, args, input) => {
     if (file === 'git' || args[0].endsWith('owner-hint.js')) return answered();
+    if (lessonsOf && args[0].endsWith('lessons-hint.js')) return answered(lessonsOf(args));
     if (args[0].endsWith('run-ledger.sh')) return answered(args[1] === 'locate' ? `${ENTRY_RUN} ${ledger}\n` : '');
     const child = spawnSync(file, args, { input, encoding: 'utf8', env: pinnedGitEnv() });
     return { code: child.status, stdout: child.stdout, stderr: child.stderr };
   };
 }
 
-async function loadEntry() {
+async function loadEntry(lessonsOf) {
   const { main } = await import('../engine/src/phase-enter-main.js');
   const ledger = 'ledger.md';
   const scratchFolder = () => ({ standIn:path.join(os.tmpdir(), 'craft-enter.XXXXXX'), save: (name) => `${name}.txt` });
   const deps = {
-    run: inARunOfItsOwn(ledger),
+    run: inARunOfItsOwn(ledger, lessonsOf),
     scratchFolder,
     readFile: (file) => (file === ledger ? '' : fs.readFileSync(path.join(ROOT, file), 'utf8')),
     env: {},
@@ -177,7 +193,7 @@ async function loadEntry() {
 
 test('Given every phase of the default pipeline, when it is entered with this manifest, then the output holds its skill and stays under the bound', async () => {
   const phases = [...fs.readFileSync(PIPELINE, 'utf8').matchAll(PHASE_LINE)].map((match) => match[1]);
-  const sut = await loadEntry();
+  const sut = await loadEntry(await largestLessonsHint());
   const before = process.cwd();
   process.chdir(ROOT);
   try {
@@ -187,6 +203,21 @@ test('Given every phase of the default pipeline, when it is entered with this ma
     const offenders = result.filter(({ phase, status, stdout }) =>
       status !== 0 || stdout.length >= PHASE_SKILL_MAX_CHARS || !stdout.includes(`\n===== skill ${phase} =====\n`));
     assert.deepStrictEqual(offenders.map(({ phase, stderr }) => `${phase}: ${stderr}`), []);
+  } finally {
+    process.chdir(before);
+  }
+});
+
+test('Given one phase and no stand-in for the lessons, when it is entered, then the real commands give its blocks', async () => {
+  const sut = await loadEntry();
+  const before = process.cwd();
+  process.chdir(ROOT);
+  try {
+    const result = sut('design');
+
+    assert.strictEqual(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('\n===== contract =====\n'), result.stdout);
+    assert.ok(result.stdout.includes('\n===== skill design =====\n'), result.stdout);
   } finally {
     process.chdir(before);
   }

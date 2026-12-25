@@ -170,17 +170,27 @@ const CROSSING_STUB_START = /^## Boundary crossing/;
 const REBUILD_STUB_START = /^## Rebuild after compaction/;
 const DONE_START = /^## Done/;
 
-test('Given the crossing stub, when read, then one call crosses, rebuilds and prints the rebuild section', () => {
+test('Given the crossing stub, when read, then one call crosses and rebuilds, and its printed section is followed', () => {
   const sut = sliceProse(readRunSkill('core'), CROSSING_STUB_START, REBUILD_STUB_START);
 
   assertIncludesAll(sut, [
-    'which crosses, rebuilds and prints the `rebuild` section',
+    'which crosses and rebuilds',
+    'Follow the `rebuild` section it prints.',
     'engine/bin/run-rebuild.js" <run-id> --cross <next>',
     "On a person's message, print the section when it is not in the context, before the crossing call it gives",
   ]);
 });
 
-test('Given the rebuild stub, when read, then it forbids a reload of the run skill and makes the rebuild call first', () => {
+test('Given the crossing stub, when the outcome is not compacted, then the run walks on without a new print', () => {
+  const sut = sliceProse(readRunSkill('core'), CROSSING_STUB_START, REBUILD_STUB_START);
+
+  assertIncludesAll(sut.replace(/\s+/g, ' '), [
+    'On a `not compacted` outcome it prints none: walk on from `<next>`, after you answer the person who spoke.',
+    'Print the section only when it is not in the context.',
+  ]);
+});
+
+test('Given the rebuild stub,when read, then it forbids a reload of the run skill and makes the rebuild call first', () => {
   const sut = sliceProse(readRunSkill('core'), REBUILD_STUB_START, DONE_START);
 
   assertIncludesAll(sut, [

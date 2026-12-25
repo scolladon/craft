@@ -630,7 +630,7 @@ invariant.
 
 This section applies after a `BOUNDARY(<next>):` stop of walk step 0. The plugin's continue prompt
 opens `craft: continue run <run-id> at the boundary before <next>.` The first act on it is one Bash
-call, which crosses, rebuilds and prints the `rebuild` section:
+call, which crosses and rebuilds:
 
 ```
 node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-rebuild.js" <run-id> --cross <next> <<<'<outcome>'
@@ -640,6 +640,9 @@ node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-rebuild.js" <run-id> -
 its `Boundary outcome:` line without the trailing full stop. When that line is missing, or the call
 exits 2 on it, the outcome is `not compacted: no report from the mod`. Exit 1 or 3, here or at the
 rebuild call, prints no section: reply one line with the stderr's reason, write nothing, end the turn.
+
+Follow the `rebuild` section it prints. On a `not compacted` outcome it prints none: walk on from
+`<next>`, after you answer the person who spoke. Print the section only when it is not in the context.
 
 On a person's message, print the section when it is not in the context, before the crossing
 call it gives:

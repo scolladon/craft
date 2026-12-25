@@ -216,12 +216,12 @@ run-rebuild.js <run-id> --cross <next> <<<'<outcome>'  on the plugin's continue 
  4 last RESOLVE: line of phase        config-resolve.js, manifest-lint.sh, pipeline-resolve.js
    resolve -> flags
  5 run-state.js, driver-state.sh active
- 6 print
+ 6 print                              less after a crossing that did not compact
 ```
 
 | Exit | Meaning | What the session does |
 |---|---|---|
-| 0 | rebuilt, or the run has no open ledger (line 1 says which) | follow the printed section |
+| 0 | rebuilt, or the run has no open ledger (line 1 says which) | follow what it prints |
 | 1 | the crossing failed; nothing was crossed | surface stderr, end the turn |
 | 2 | bad arguments, or the outcome was refused; nothing was crossed | call again with `not compacted: no report from the mod` |
 | 3 | the boundary is already crossed, or another session holds the run | one line, end the turn, write nothing |
@@ -250,6 +250,17 @@ craft-rebuild: printed below: state, rebuild, resolution
 ===== rebuild =====      the text of `skill-text.sh run rebuild load`
 ===== resolution =====   the JSON of pipeline-resolve, compact
 ```
+
+A crossing whose outcome opens with `not compacted` took nothing out of the context. It prints the
+header and the `state` block, names the text by its print call and leaves out `resolution`:
+
+```
+craft-rebuild: rebuild left out, print it in a call of its own: skill-text.sh run rebuild load
+craft-rebuild: printed below: state
+```
+
+The session walks on from `<next>`, after it answers a person who spoke. It prints the text only when
+it is not in the context. The `rebuild` text is not read on this path.
 
 Line 2 is the line `cross` prints, never silenced. The bound is the same module as in section 2.
 `resolution` is last, so it is the block that goes to a file first. Expected size here: 16,500 for the
@@ -393,7 +404,7 @@ this…" replaces it. "The lines the bin prints on stdout" becomes "The lines of
 
 This section applies after a `BOUNDARY(<next>):` stop of walk step 0. The plugin's continue prompt
 opens `craft: continue run <run-id> at the boundary before <next>.` The first act on it is one Bash
-call, which crosses, rebuilds and prints the `rebuild` section:
+call, which crosses and rebuilds:
 
 ```
 node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-rebuild.js" <run-id> --cross <next> <<<'<outcome>'
@@ -401,8 +412,11 @@ node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/run-rebuild.js" <run-id> -
 
 `<next>` is the phase that prompt names, never the boundary the ledger waits at now. `<outcome>` is
 its `Boundary outcome:` line without the trailing full stop. When that line is missing, or the call
-exits 2 on it, the outcome is `not compacted: no report from the mod`. On exit 3, reply one line with
-the stderr's reason and end the turn. Write nothing.
+exits 2 on it, the outcome is `not compacted: no report from the mod`. Exit 1 or 3, here or at the
+rebuild call, prints no section: reply one line with the stderr's reason, write nothing, end the turn.
+
+Follow the `rebuild` section it prints. On a `not compacted` outcome it prints none: walk on from
+`<next>`, after you answer the person who spoke. Print the section only when it is not in the context.
 
 On a person's message, print the section when it is not in the context, before the crossing
 call it gives:

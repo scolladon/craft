@@ -4,7 +4,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { composeOutput } from './bounded-output.js';
+import { composeOutput, printCallLine } from './bounded-output.js';
 import { isRegularFile, safeLabel } from './cli-io.js';
 import {
   CallStop, LEDGER_SCRIPT, OUTPUT_LIMIT, PHASE_ID_PATTERN, RUN_ID_PATTERN, SHELL, SKILL_SCRIPT,
@@ -37,6 +37,7 @@ const FOLDER_PREFIX = 'craft-rebuild.';
 const CROSS_FLAG = '--cross';
 const RESOLVE_PHASE = 'resolve';
 const SESSION_PREFIX = 'SESSION:';
+const NOT_COMPACTED = 'not compacted';
 
 const DEFAULT_DEPS = Object.freeze({
   run,
@@ -154,17 +155,31 @@ const compact = (json) => JSON.stringify(JSON.parse(json));
 
 const headOf = ({ title, located, driven, flags }) => [title, located, driven, flags].filter(Boolean);
 
+// A crossing that did not compact left the rebuild text and the Resolution in the context.
+const keptContext = (crossing) => crossing?.outcome.startsWith(NOT_COMPACTED) ?? false;
+
+function printState(state, known, ports) {
+  const named = printCallLine(LABEL, 'rebuild', `skill-text.sh ${REBUILD_TEXT.join(' ')}`);
+  print(ports, [...headOf(known), named], [['state', compact(state)]]);
+}
+
+function printRebuild(state, resolution, known, ports) {
+  const section = sectionText(ports);
+  const blocks = [['state', compact(state)], ['rebuild', section], ['resolution', compact(resolution)]];
+  print(ports, headOf(known), blocks);
+}
+
 // `known` collects the header lines as they become true.
-function printOpen(request, located, known, ports) {
+function printOpen(request, crossing, known, ports) {
+  const { located } = known;
   const { config, args, shown } = flagsOf(request, located, ports);
   const manifest = manifestOf(config, ports);
   known.flags = `${LABEL}: flags ${shown}, manifest ${manifest === null ? 'none' : safeLabel(manifest)}`;
   const resolution = resolutionOf(manifest, args, ports);
   const state = stateOf(request, located, resolution, ports);
   known.driven = `${LABEL}: ${drivenState(ports)}`;
-  const section = sectionText(ports);
-  const blocks = [['state', compact(state)], ['rebuild', section], ['resolution', compact(resolution)]];
-  print(ports, headOf(known), blocks);
+  if (keptContext(crossing)) printState(state, known, ports);
+  else printRebuild(state, resolution, known, ports);
   return EXIT_OK;
 }
 
@@ -177,7 +192,7 @@ function rebuild(request, crossing, known, ports) {
   known.located = located;
   if (crossing) takeRun(request, located, ports);
   else judgeHolder(request, located, ports);
-  return printOpen(request, located, known, ports);
+  return printOpen(request, crossing, known, ports);
 }
 
 // The section still goes out, so the session can do the steps by hand.
