@@ -102,13 +102,13 @@ test('Given skills/documentation/SKILL.md, when scanned, then it pins RULE(<key>
   assert.ok(result > 0, 'Expected literal RULE(<key>): in skills/documentation/SKILL.md');
 });
 
-test('Given skills/run/SKILL.md, when its decisions resume row is read, then a key with a recorded outcome is not tested again', () => {
+test('Given skills/run/rebuild.md, when its decisions resume row is read, then a key with a recorded outcome is not tested again', () => {
   const sut = sliceProse(readRunSkill('rebuild'), /^## Rebuild after compaction/, TO_END);
 
   assert.ok(sut.includes(RULE_RESUME_PHRASE));
 });
 
-test('Given skills/run/SKILL.md, when its Done section is read, then it carries the MEMORY-RETRACT derivation rule', () => {
+test('Given skills/run/done.md, when its Done section is read, then it carries the MEMORY-RETRACT derivation rule', () => {
   const done = sliceProse(readRunSkill('done'), /^## Done/, TO_END);
   assert.ok(done.includes('MEMORY-RETRACT(') && done.includes('retract:'), 'Expected the MEMORY-RETRACT derivation rule in the Done section');
 });
