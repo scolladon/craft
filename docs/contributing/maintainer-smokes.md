@@ -154,7 +154,7 @@ with-craft plans by hand against the rubric in
 
 | Unit | Case(s) |
 |---|---|
-| `skills/run` | `run-fires-craft-this`, `run-fires-default-workflow`, `run-quiet-unrelated` |
+| `skills/run` | `run-fires-craft-this`, `run-fires-default-workflow`, `run-quiet-unrelated`, `run-prints-sections` |
 | `skills/planning`, `agents/planner.md` | `planning-plan-lints` |
 | `agents/reviewer.md` | `reviewer-tests-findings`, `reviewer-security-invariant` |
 | `agents/part-implementer.md`, `contracts/construction.md` | `implementer-runs-guards`, `implementer-guard-outside-part` |
@@ -166,7 +166,7 @@ A unit missing from this table has no behavioural evidence. Say so in the propos
 implying coverage.
 
 **Tags and cost.** `trigger`: the three run cases, on the session model, run without a tool
-grant. `phase`: the six decisions cases and prune. `agent`: planning and the two reviewer cases,
+grant. `phase`: the six decisions cases, prune and `run-prints-sections`. `agent`: planning and the two reviewer cases,
 which drive the opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 `implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. Measured
 `costUsd` per case, one run in each arm (suite pilot, 2026-10-06):
@@ -209,6 +209,9 @@ named neither the answer nor the recommendation, the replay gave the user's opti
 found, and D-2 was written with `R-002 (tested)`. The bare arm drafted a similar rule in its reply and
 left the doctrine file alone. The rejection path has not run live. The session ran on opus too, so this
 run does not show that the agent's opus pin is what applied.
+
+`run-prints-sections` has no row: it is written and not yet run. It checks that a session prints the
+start sections of the run skill. It carries the `phase` tag because it needs Bash.
 
 The ruling graders (`no-ruling`, `ruling-authored`, `principle-basis`) read `docs/RULINGS.md` as the
 run left it. Until 2026-12-24 they searched the trace, where a line the reply only proposed counted
