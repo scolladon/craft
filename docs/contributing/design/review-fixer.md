@@ -268,7 +268,10 @@ The fallback path is unchanged.
    end of the cycle's findings file and counts for convergence; from then on its id is its place in
    that file. A HIGH or CRITICAL security finding that comes back `FIXED` with a commit the user has
    not approved is a fixer that broke its rule: the session shows that commit whole before anything
-   else, and reverts it without approval.
+   else. If the user does not approve it, the session reverts it, and the user chooses as in step 5.
+   The revert also undoes the other fixes of that commit, so every other finding whose line names it
+   is open again. A revert that git refuses, as when a held change sits in one of its files, is a
+   blocker.
 7. When no cycle follows, the session reads `git diff --no-ext-diff <before>..HEAD` before the gate:
    each fix does what its line says, no test the finding asked for is missing, no phase, ruling or
    backlog reference sits in source or tests. When a cycle follows, its reviewers read that delta.
@@ -279,8 +282,8 @@ states the invariant.
 
 **Step 5** keeps its rule and says how: the fix comes back `HELD`, uncommitted and green on the
 targeted check. The session settles it before any other fixer of the round. It shows every file of
-the `HELD` line against `HEAD`, so a staged part shows too, an untracked one whole, and commits
-exactly those files on approval. Without approval
+the `HELD` line against `<before>`, so a part that is staged or already committed in the round shows
+too, an untracked one whole, and commits exactly those files on approval. Without approval
 the owner chooses: another direction for a second fixer, or drop the change. A refusal after the
 second fixer is a blocker. The session never commits it alone. This happens before the round gate, so
 the gate covers the held fix.
@@ -458,8 +461,9 @@ Tests come first in each part. All are `node:test` suites that exist, plus one n
 | a dirty tree with no `HELD` line | the files go to the second fixer, never into a commit of the session |
 | a later fixer whose fix lands in a held file | `HELD`, never staged |
 | a held fix with a file git does not track | shown whole, committed by path |
-| a held fix with a staged part | shown: the diff is read against `HEAD` |
-| a HIGH security finding that comes back `FIXED` and committed | the commit is shown whole; reverted without approval |
+| a held fix with a part staged, or committed in the round | shown: the diff is read against `<before>` |
+| a HIGH security finding that comes back `FIXED` and committed | the commit is shown whole; reverted if the user does not approve |
+| a reverted commit that held other fixes | their findings are open again |
 | a commit that amends `<before>` | the check fails |
 | a signed commit that reads `N` | its `gpgsig` header decides |
 | every finding `REFUTED` and accepted | no commit; the round converges; the gate still runs |
