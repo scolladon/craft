@@ -295,7 +295,9 @@ Rebuild: print the rebuild text with this one Bash call and follow it. The craft
 
 The hook prints each path of a call in the form a shell reads back as one word (`printf %q`): the
 path of the script here, and the paths of `run-state.js` and of the ledger in step 3 of the block. A
-root that holds a space, a quote or a dollar sign then still pastes as one word.
+root that holds a space, a quote or a dollar sign then still pastes as one word. The hook writes the
+word in the C locale, so it is plain ASCII: in a UTF-8 locale bash 3.2 escapes one byte of a letter
+such as `É` and leaves the next one raw, and the session then reads a path that does not exist.
 
 `<craft_root>` is the absolute root the hook already computes. It becomes one more `printf` argument,
 before the root of the `run-state.js` line. In item 4, "that section" becomes "the rebuild section". The
@@ -401,8 +403,9 @@ In the same file, over the real tree:
 holds `<root>/scripts/skill-text.sh run rebuild load`, the root in the form a shell reads back as one
 word, and the sentence that forbids a reload, and does not hold `skills/run/SKILL.md`. The existing
 assertions stay. `test/reorient-print-call.test.js` pastes both calls of the block into a shell, for
-roots that hold a quote, a dollar sign, a backtick, a substitution or a space and for 16 seeded roots:
-each call must run the file of its root with its arguments whole.
+roots that hold a quote, a dollar sign, a backtick, a substitution, a space or a letter outside ASCII,
+for 16 seeded roots and for one root per fragment of the generator. The hook runs in a UTF-8 locale
+there. Each call must run the file of its root with its arguments whole.
 
 ### Existing tests
 

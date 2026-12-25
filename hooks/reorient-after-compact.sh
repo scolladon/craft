@@ -51,8 +51,11 @@ reorient_tail() {
 
 # shell_word <text>: <text> in the form a shell reads back as one word. The
 # calls of the block are pasted into a Bash call, and a path may hold a space,
-# a quote or a dollar sign.
+# a quote or a dollar sign. The C locale makes the word plain ASCII: in a UTF-8
+# locale bash 3.2 escapes one byte of a letter and leaves the next one raw, and
+# the block is then no longer valid UTF-8 for its reader.
 shell_word() {
+  local LC_ALL=C
   printf '%q' "$1"
 }
 

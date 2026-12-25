@@ -641,7 +641,7 @@ function runHookWithPayload(hookName, payload, envOverrides = {}) {
 }
 
 // The reorient block prints each path of a call in the form a shell reads back as one word.
-const shellWord = (text) => execFileSync('/bin/bash', ['-c', 'printf %q "$1"', 'shell-word', text], { encoding: 'utf8' });
+const shellWord = (text) => execFileSync('/bin/bash', ['-c', 'printf %q "$1"', 'shell-word', text], { encoding: 'utf8', env: { LC_ALL: 'C' } });
 
 function compactionPayload({ transcriptPath, cwd } = {}) {
   return {

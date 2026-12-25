@@ -23,9 +23,14 @@ const NOT_FOUND = -1;
 // One row per class of character that stays active inside double quotes, plus the space
 // that splits an unquoted word.
 const CLASS_ROOTS = ['a"b', 'a$HOME', 'a`echo X`', 'a$(echo X)', 'a b'];
+// Letters outside ASCII: in a UTF-8 locale an old bash escapes one byte of such a letter and
+// leaves the next one raw, so the reader of the block gets a path that no longer exists.
+const NON_ASCII_ROOTS = ['École', 'À', '日本', 'Łódź'];
+// The hook runs in the locale of the session, a UTF-8 one as a rule, and its output is read as UTF-8.
+const HOOK_LOCALE = 'en_US.UTF-8';
 // Every fragment is legal in a folder name. A substitution runs the builtin echo only.
 const FRAGMENTS = ['a', ' ', '\t', '"', "'", '$HOME', '$(echo X)', '`echo X`', '\\', '&', ';', '|', '*', '?', '[', '!',
-  '#', '%s', '~', '=', '<', '>', '(', ')', '{', '}'];
+  '#', '%s', '~', '=', '<', '>', '(', ')', '{', '}', 'É', '日'];
 // The draw of a seed may miss a fragment, and a tab in a root changes the form of the whole
 // word: one root per fragment reaches each of them alone.
 const FRAGMENT_ROOTS = FRAGMENTS.map((fragment) => `a${fragment}b`);
@@ -68,7 +73,7 @@ function emittedCalls(root, base) {
   const run = spawnSync('/bin/bash', [path.join(root, 'hooks', HOOK)], {
     input: JSON.stringify({ transcript_path: path.join(base, 'transcript.jsonl'), cwd: base }),
     encoding: 'utf8',
-    env: { PATH: process.env.PATH },
+    env: { PATH: process.env.PATH, LC_ALL: HOOK_LOCALE },
     timeout: SPAWN_TIMEOUT_MS,
   });
   const lines = run.stdout.split('\n');
@@ -116,7 +121,7 @@ function withThrowaway(act) {
   }
 }
 
-for (const name of CLASS_ROOTS) {
+for (const name of [...CLASS_ROOTS, ...NON_ASCII_ROOTS]) {
   test(`Given a plugin root named ${JSON.stringify(name)}, when the calls of the reorient block are pasted into a shell, then each one runs the file of that root with its arguments whole`, () => {
     withThrowaway((base) => {
       const sut = problemsOf;
