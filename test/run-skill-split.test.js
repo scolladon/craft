@@ -4,6 +4,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { mulberry32 } = require('../engine/test-helpers/git-differential-harness.js');
 const { assertIncludesAll, sliceProse } = require('./helpers/region-slice');
 const { readRunSkill } = require('./helpers/run-skill');
 
@@ -28,6 +29,53 @@ test('Given walk step 2, when a procedure has another namespace, then the Skill 
   const sut = readSkillStep();
 
   assertIncludesAll(sut, ['Any other namespace: invoke it with the Skill tool']);
+});
+
+const SKILL_TEXT_SOURCE = path.resolve(__dirname, '..', 'scripts', 'skill-text.sh');
+const SCRIPT_NAME_PATTERN = /^readonly NAME_PATTERN='(.+)'$/m;
+const STEP_ID_RULE = /An id that does not match `(.+?)` never reaches a Bash call: it is the STOP below/;
+const SHELL_INERT = /^[A-Za-z0-9_-]+$/;
+const ID_SEED = 20261225;
+const SEEDED_IDS = 400;
+const MAX_ID_FRAGMENTS = 4;
+// Every character a shell acts on when the id is written bare into a Bash call, among inert words.
+const ID_FRAGMENTS = ['design', 'a', 'x1', '-', ';', ' ', '\n', '\t', '|', '&', '<', '>', '(', ')', '$', '`', '\\', '"', "'",
+  '*', '?', '[', ']', '{', '}', '!', '#', '~', '=', '%', '$(echo X)', '`echo X`', '../'];
+
+const statedIdPattern = () => new RegExp(readSkillStep().match(STEP_ID_RULE)[1]);
+
+function seededIds(seed, count) {
+  const random = mulberry32(seed);
+  const pick = () => ID_FRAGMENTS[Math.floor(random() * ID_FRAGMENTS.length)];
+  return Array.from({ length: count }, () =>
+    Array.from({ length: 1 + Math.floor(random() * MAX_ID_FRAGMENTS) }, pick).join(''));
+}
+
+test('Given walk step 2, when its id rule is read, then it states the pattern the script enforces', () => {
+  const sut = readSkillStep();
+
+  const [, stated] = sut.match(STEP_ID_RULE);
+
+  const [, enforced] = fs.readFileSync(SKILL_TEXT_SOURCE, 'utf8').match(SCRIPT_NAME_PATTERN);
+  assert.strictEqual(stated, enforced);
+});
+
+test('Given an id that holds a command separator, when the id rule of walk step 2 judges it, then it is refused', () => {
+  const sut = statedIdPattern();
+
+  const result = sut.test('design;id');
+
+  assert.strictEqual(result, false);
+});
+
+test(`Given ${SEEDED_IDS} ids of seed ${ID_SEED}, when the id rule of walk step 2 judges each, then every id it lets through is inert in a shell`, () => {
+  const sut = statedIdPattern();
+  const ids = seededIds(ID_SEED, SEEDED_IDS);
+
+  const result = ids.filter((id) => sut.test(id));
+
+  assert.deepStrictEqual(result.filter((id) => !SHELL_INERT.test(id)), []);
+  assert.ok(result.length > 0, 'expected the seed to draw at least one id the rule lets through');
 });
 
 // The harness cuts an attached skill at 60,000 characters, after it fills in the root and the

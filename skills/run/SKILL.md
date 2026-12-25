@@ -190,6 +190,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    - `craft:<id>`: print the skill with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" <id>`,
      in a Bash call of its own, and follow the whole output. Never load it through the Skill
      tool: the harness attaches a skill loaded that way again after every compaction.
+     An id that does not match `^[a-z][a-z0-9-]*$` never reaches a Bash call: it is the STOP below.
    - Any other namespace: invoke it with the Skill tool.
 
    For every craft-native phase the procedure is `craft:<phase.id>` and the

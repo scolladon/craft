@@ -258,8 +258,13 @@ Walk step 2 opens like this. The rest of the step stays as it is.
    - `craft:<id>`: print the skill with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" <id>`,
      in a Bash call of its own, and follow the whole output. Never load it through the Skill
      tool: the harness attaches a skill loaded that way again after every compaction.
+     An id that does not match `^[a-z][a-z0-9-]*$` never reaches a Bash call: it is the STOP below.
    - Any other namespace: invoke it with the Skill tool.
 ````
+
+The id sentence keeps a `procedure:` string out of a shell: the id is written bare into the Bash
+call, and the name check of the script runs only after the shell has read the line. The Skill tool
+took the same string with no shell. A test holds the sentence to the pattern of the script.
 
 The guard sentence gains one clause: "no `skills/<id>/` dir for a craft-native procedure, where
 `skill-text.sh` exits 1".
@@ -285,8 +290,12 @@ stop at the printer, as they stop today at the driver probe, and `workflow-engag
 
 ```
 Rebuild: print the rebuild text with this one Bash call and follow it. The craft run skill is already attached: do not load it again.
-"<craft_root>/scripts/skill-text.sh" run rebuild load
+<craft_root>/scripts/skill-text.sh run rebuild load
 ```
+
+The hook prints each path of a call in the form a shell reads back as one word (`printf %q`): the
+path of the script here, and the paths of `run-state.js` and of the ledger in step 3 of the block. A
+root that holds a space, a quote or a dollar sign then still pastes as one word.
 
 `<craft_root>` is the absolute root the hook already computes. It becomes one more `printf` argument,
 before the root of the `run-state.js` line. In item 4, "that section" becomes "the rebuild section". The
@@ -387,8 +396,11 @@ In the same file, over the real tree:
 - Walk step 2 prints `craft:<id>`, and sends any other namespace to the Skill tool (part 3).
 
 `test/hooks.test.js`, the test "…prints the reorient block scoped to this run's tail": add that the output
-holds `"<root>/scripts/skill-text.sh" run rebuild load` and does not hold `skills/run/SKILL.md`. The
-existing assertions stay.
+holds `<root>/scripts/skill-text.sh run rebuild load`, the root in the form a shell reads back as one
+word, and the sentence that forbids a reload, and does not hold `skills/run/SKILL.md`. The existing
+assertions stay. `test/reorient-print-call.test.js` pastes both calls of the block into a shell, for
+roots that hold a quote, a dollar sign, a backtick, a substitution or a space and for 16 seeded roots:
+each call must run the file of its root with its arguments whole.
 
 ### Existing tests
 
