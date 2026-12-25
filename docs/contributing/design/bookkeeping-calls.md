@@ -612,7 +612,7 @@ a list of valid pairs, joined and parsed, comes back equal.
 | no `--cross`, a boundary that waits | exit 0, `pendingBoundary` in the state, no write |
 | no open ledger, with no `--cross` | exit 0, line 1 says so, the section is printed |
 | two `RESOLVE:` lines | the last one is used |
-| a `RESOLVE:` line that is missing or not modelled, a manifest that does not lint, an `AWAITING` mismatch | exit 4, the reason on stderr, the section on stdout; the header names a crossing already made |
+| a `RESOLVE:` line that is missing or not modelled, a manifest that does not lint, an `AWAITING` mismatch | exit 4, the reason on stderr, the section on stdout, or its print call when the crossing kept the context; the header names a crossing already made |
 | `CRAFT_DRIVER_STATE` set, unset, unusable | `driven`, `not driven`, `not driven` with the stderr relayed |
 | a Resolution too large for the bound | saved, and named in the header |
 
