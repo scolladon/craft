@@ -1,6 +1,6 @@
 ---
 name: review
-description: Craft phase 6 - parallel multi-dimension review with per-dimension convergence; the session applies every fix. Also useful standalone on any branch.
+description: Craft phase 6 - parallel multi-dimension review with per-dimension convergence; one fixer sub-agent applies the fixes. Also useful standalone on any branch.
 ---
 
 # craft:review
@@ -60,28 +60,72 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      dimensions of a cycle are the `dims` of its `CYCLE(review):` line, or all of them when it has
      none or when the run skill's resume table does not trust it.
    - Standalone (no craft run): skip the append; the file still lands.
-3. **Fixes — session-owned:** the **actionable set** is `status ∈ {absent, VERIFIED,
-   SUSPECT, PROBE}` — engage each of these (apply the fix, or
-   investigate and either fix it or record it as RULED-OUT). **`RULED-OUT` is
+3. **Triage, then one fixer:** the **actionable set** is `status ∈ {absent, VERIFIED,
+   SUSPECT, PROBE}` — each of these goes to the fixer, or is recorded as RULED-OUT. **`RULED-OUT` is
    record-only:** write it to the run record as "examined, not a defect" and drop it
-   from the fix set. Apply every accepted actionable finding yourself, batched per
-   dimension; each batch gates on the targeted checks (`gates.part` over touched
-   files) + `gates.review-batch` before its conventional commit (e.g.
-   `refactor(<scope>): apply code-review fixes`); `gates.phase` after the round. In a craft run,
-   append the round's `GATE(review):` line in the gate's own call or in the next one. A finding
-   whose locus is outside the review's diff scope is an impact, not an actionable finding:
-   it gets its verdict under the run skill invariant **Impacts: fold or defer at
-   discovery**.
-   An actionable security finding that opens with `INVARIANT:` is fixed by class, not by input.
-   First read the security rule in `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md"`: a search
-   you run for it keeps those bounds, and a test you write keeps its containment. Before the fix, pin
-   the invariant with a seeded property test beside one case row per reported class. It must fail: one
-   that passes does not reach the class. It runs a fixed count of inputs that keeps the gate fast,
-   never a fixed time. Then prefer the rule that makes every bad shape harmless over one more refusal.
-   The test lands in the fix commit, so the round's gate runs the search before the next cycle.
-   A `PROBE` one names no class yet: run its search first. Each class it shows becomes a finding of
-   this cycle with its own severity, before any fix. An invariant that holds is recorded as
-   `RULED-OUT`, as the reviewer would. A search that the host refuses is a blocker, never forced.
+   from the fix set.
+   - **Triage.** Judge each finding from its text and from what you already hold. Open no file to
+     check one: the fixer does. Edit no file of the change in this step.
+   - **Impact.** A finding whose locus is outside the review's diff scope is an impact, not an
+     actionable finding: it gets its verdict under the run skill invariant **Impacts: fold or
+     defer at discovery**.
+   - **Spawn one `craft:fixer`** in the foreground, for all dimensions of the round. With zero
+     findings to hand over, spawn none. `<before>` is `HEAD` before the first spawn of the round. The
+     contract block is the one of `implementation`: the one of `review` forbids an edit.
+     ```
+     node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" --descriptor-id implementation [--manifest <manifest-path>]
+     ```
+     The prompt names the findings by path and never copies their text:
+     ```
+     <contract block, with the lessons hint of this phase>
+     Working directory: <abs>
+     Range: <base>...HEAD    Design: <path>
+     Findings: <dir>/code.c1.json, <dir>/tests.c1.json, <dir>/security.c1.json
+     Not yours: tests#2 (RULED-OUT), code#4 (impact)
+     Held: security#1
+     Directions: security#1 — invariant: <sentence>; prefer <rule>
+     Gate: <gates.part> [&& <gates.review-batch>]
+     Commits: refactor(<scope>): apply <dimension>-review fixes
+     Security rule: ${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md
+     ```
+     `Held` lists every HIGH or CRITICAL security finding. `Security rule` is an absolute path, there
+     only with an `INVARIANT:` or a `PROBE` security finding. Leave out `Not yours`, `Held`,
+     `Directions` and `Security rule` when empty. The model is `models.fixer`, else the agent's own pin.
+   - **Directions** carry your judgment. One states the invariant: check the sentence of each
+     `INVARIANT:` finding. When a class comes back from an earlier cycle, restate the invariant yourself
+     before the spawn.
+   - **Check the hand-back** in one Bash call: `git status --porcelain`,
+     `git log --format='%h %s' <before>..HEAD`, `git diff --no-ext-diff --stat <before>..HEAD`, and
+     `git merge-base --is-ancestor <sha> HEAD` for a sha the log does not list. All four must hold:
+     every finding handed over has its line; every `FIXED` sha is an ancestor of `HEAD`; every commit
+     of the range is named by a line; the tree is clean but for the files of the `HELD` lines.
+   - **Answers.**
+     - A finding with no line, or `FIXED` with a sha that is not in `HEAD`, is not done, and never reads
+       as fixed.
+     - `REFUTED`: accept it from its text, but open the evidence yourself for a HIGH, a CRITICAL or a
+       security finding. Accepted, it gets its `RULED-OUT` record and stops counting for convergence.
+       Rejected, it needs a direction.
+     - `BLOCKED`: Decide, or ask the user.
+     - `FOUND`: Add it to the cycle's findings file: it counts for convergence.
+     - `HELD`: step 5.
+     - A changed file that no `HELD` line names never goes into a commit of yours.
+
+     Everything left open goes to one second fixer, with your direction or decision, and with the ids
+     already held still on its `Held` line. What is still open after it is a blocker.
+   - **Read the last round.** When no cycle follows, read `git diff --no-ext-diff <before>..HEAD` before
+     the gate: each fix does what its line says, no test a finding asked for is missing, no phase,
+     ruling or backlog reference sits in source or tests. When a cycle follows, its reviewers read that
+     delta.
+   - **Round gate.** Run `gates.phase` once, after the answers and the commits of step 5. The fixer
+     never gets that command. In a craft run, append the round's `GATE(review):` line in the gate's own
+     call or in the next one. A red gate goes to one fresh fixer as the finding `gate#1`, with the
+     path of the gate's output file. A second red is a blocker.
+   - **Resume.** A compaction can lose the hand-back while its commits are there: spawn a fixer on the
+     same files. It answers `FIXED` for what the tree already holds. Uncommitted work found then is
+     never committed as it is: it goes to that fixer, and a held finding stays held. `<before>` is
+     then the commit the reviewers of the cycle read.
+   - With `inline` execution, follow `agents/fixer.md` yourself. Standalone: same procedure, no ledger
+     line.
 4. **Converge per dimension, up to `max_cycles` cycles** (default 3), per
    `phase.harness.reviewPlan.stop_rule` (engine-emitted, binding). Both rules below
    count only **actionable** findings (Step 3) — a `RULED-OUT` record never blocks
@@ -99,6 +143,9 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    cycle — never continue a reviewer.
    A `BOUNDARY-DUE(review-c<N>):` line can follow the round's green gate. Take that offer before the
    fan-out of cycle N, as step 0 of the run skill's phase walk says; ignore it when no cycle follows.
-5. **Security gate:** HIGH/CRITICAL security findings — show the user the fix diff
-   BEFORE committing. Everything else: fix-all-then-converge, no user round-trip.
+5. **Security gate:** a HIGH or CRITICAL security fix is never committed before the user has seen its
+   diff. The fixer hands it back `HELD`: uncommitted and green on the targeted check. Show the user
+   `git diff --no-ext-diff`, and commit it yourself on approval, before the round gate, so that the gate
+   covers it. Without approval the user chooses: another direction for the second fixer, or drop the
+   change. Never commit it without approval. Everything else: fix-all-then-converge, no user round-trip.
 6. Record per-dimension outcomes in the run record.

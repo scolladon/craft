@@ -171,7 +171,7 @@ test('Given the refactoring skill steps 3 and 4, when read, then they defer and 
 });
 
 test('Given the review fix step, when read, then an out-of-scope finding is an impact', () => {
-  const sut = sliceProse(read('skills', 'review', 'SKILL.md'), /^3\. \*\*Fixes — session-owned:\*\*/, /^4\. \*\*Converge/);
+  const sut = sliceProse(read('skills', 'review', 'SKILL.md'), /^3\. \*\*Triage, then one fixer:\*\*/, /^4\. \*\*Converge/);
 
   assert.ok(sut.includes('Impacts: fold or defer at discovery'));
 });
