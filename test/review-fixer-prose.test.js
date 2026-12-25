@@ -58,6 +58,8 @@ test('Given step 3, when the check is read, then four things must hold', () => {
   const sut = sliceProse(review, STEP_3, STEP_4);
 
   assertIncludesAll(sut, [
+    '`<before>` is `HEAD` before the first spawn of the round',
+    '**Check the hand-back** in one Bash call',
     'git status --porcelain',
     'git log --format=\'%h %s\' <before>..HEAD',
     'git diff --no-ext-diff --stat <before>..HEAD',
@@ -69,8 +71,8 @@ test('Given step 3, when the check is read, then four things must hold', () => {
 });
 
 const ANSWER_RULES = [
-  ['a finding has no line', 'is not done, and never reads as fixed'],
-  ['a sha is not in HEAD', '`FIXED` with a sha that is not in `HEAD`'],
+  ['a finding has no line or a sha that is not in HEAD',
+    'A finding with no line, or `FIXED` with a sha that is not in `HEAD`, is not done, and never reads as fixed'],
   ['a refuted finding is accepted', 'it gets its `RULED-OUT` record and stops counting for convergence'],
   ['a serious finding is refuted', 'open the evidence yourself for a HIGH, a CRITICAL or a security finding'],
   ['a finding is blocked', 'Decide, or ask the user'],
@@ -94,6 +96,8 @@ test('Given step 3, when no cycle follows, then the session reads the round\'s d
 
   assertIncludesAll(sut, [
     'When no cycle follows, read `git diff --no-ext-diff <before>..HEAD` before the gate',
+    'each fix does what its line says',
+    'no test a finding asked for is missing',
     'When a cycle follows, its reviewers read that delta',
   ]);
 });
@@ -114,9 +118,17 @@ test('Given step 3, when a resume is read, then a fixer on the same files answer
 
   assertIncludesAll(sut, [
     'spawn a fixer on the same files',
+    'It answers `FIXED` for what the tree already holds',
     'Uncommitted work found then is never committed as it is',
     'a held finding stays held',
+    '`<before>` is then the commit the reviewers of the cycle read',
   ]);
+});
+
+test('Given step 3, when the execution is inline, then the session follows the fixer definition itself', () => {
+  const sut = sliceProse(review, STEP_3, STEP_4);
+
+  assertIncludesAll(sut, ['With `inline` execution, follow `agents/fixer.md` yourself']);
 });
 
 test('Given step 3, when read, then the invariant procedure is no longer there', () => {
