@@ -46,6 +46,8 @@ Shell variables do not survive between Bash calls, so the orchestrator expands t
 every call — never a bare `${CLAUDE_PLUGIN_ROOT}` path.
 
 **Flush-per-line.** Every ledger line is appended in the tool call that produces it or in the orchestrator's very next tool call — never held longer than that.
+A line rides in a call the work needs anyway: chain its append to that Bash call, or send the append
+in the same message as a call that is not Bash. Only a `BOUNDARY(` append has a call of its own.
 
 **One ledger, one place, the whole run.** The ledger stays at
 `craft-runs/<run-id>.md` from `open` to `close`, whatever the workspace strategy:
@@ -187,9 +189,9 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
 2. **Resolve the skill** — take `phase.procedure` **verbatim** (the descriptor's
    `procedure:` field — e.g. `craft:design`, or an inserted phase's `craft:bench` /
    `acme:bench`). The string says how to open it:
-   - `craft:<id>`: print the skill with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" <id>`,
-     in a Bash call of its own, and follow the whole output. Never load it through the Skill
-     tool: the harness attaches a skill loaded that way again after every compaction.
+   - `craft:<id>`: the entry call of step 4 prints the skill (`--skill <id>`). Follow the whole
+     text. Never load it through the Skill tool: the harness attaches a skill loaded that
+     way again after every compaction.
      An id that does not match `^[a-z][a-z0-9-]*$` never reaches a Bash call: it is the STOP below.
    - Any other namespace: invoke it with the Skill tool.
 
@@ -201,7 +203,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    a registered or inserted phase resolves, carries its contract bundle, and executes under the
    engine-owned contract.
    If the skill or plugin a `procedure` names is not installed (no `skills/<id>/` dir for a
-   craft-native procedure, where `skill-text.sh` exits 1; no installed plugin for a namespaced one) → the loud STOP
+   craft-native procedure, where the entry call exits 1 and names the file; no installed plugin for a namespaced one) → the loud STOP
    "procedure `<phase.procedure>` resolves to no installed skill" — the intended guard, not a
    silent skip. **Swap-fidelity (G5) — a swap changes *who* runs a phase or *which skill*
    orchestrates it, never *what invariants bind it*.** A manifest may swap a default phase's
@@ -217,37 +219,45 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    inline. The bin wires a live install-probe for craft-native `craft:<role>` refs (a typo'd role
    fails closed); external `my:`/`acme:` refs fail closed unless the ref is registered via
    `extends` (`extends.agents` ∪ the `role:` of every registered/inserted phase). **Inserted/registered-phase contract execution:** the walk passes the resolved descriptor to
-   `contract-assemble` via `--descriptor-json` (step 4), so a novel/registered `id` EXECUTEs
+   `phase-enter` via `--descriptor-json` (step 4), so a novel/registered `id` EXECUTEs
    under the engine-owned contract — the same core + declared bundles that wrap any default phase.
 
 3. **Resolve execution** — use `phase.execution` (`agent` | `inline`) from the
    Resolution. Apply manifest override (`phases.<id>.override`,
    `phases.<id>.context`) as before.
 
-4. **Assemble the injected block** — at phase entry run:
+4. **Assemble the injected block** — at phase entry make one Bash call. The lines that close the
+   phase before (step 7) go first, when the ledger does not hold them yet:
    ```
-   node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" \
-     --descriptor-id <phase.id> \
-     [--manifest <manifest-path>] \
-     [--inline]          # when phase.execution is "inline", or the phase has no role
-     [--contracts-dir "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/contracts"]
+   "$ledger" append <run-id> <closed phase> <<'EOF' &&
+   <closing lines>
+   EOF
+   node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/phase-enter.js" <run-id> <phase.id> \
+     [--skill <id>] [--manifest <manifest-path>] [--inline] [--descriptor-json <path>] [--path <repo-path>]…
    ```
-   For an inserted or registered phase (any phase whose `id` is not among the engine defaults),
-   append `--descriptor-json <path>` where `<path>` is a temp file the walk writes the
-   resolved descriptor JSON to (single object or array written via `writeFileSync`), or
-   `--descriptor-json -` to pipe the JSON on stdin. The flag value is a **file path** (or
-   the literal `-` for stdin) — the bin reads the content with `readFileSync(path)` / reads
-   stdin; passing JSON text inline as the arg value does not work. The bin resolves
-   `phase.id` against the loaded descriptor set so the registered id EXECUTEs; the
-   default-phase path passes no flag.
-   Via Bash, capturing stdout as the **injected contract block**. On non-zero
-   exit: STOP; surface stderr; refuse to proceed. On **agent** execution the
-   block is PREPENDED to the Task spawn prompt. On **inline** execution the
-   block is loaded into the session at phase entry and the session follows it. A phase
-   with no `role` is assembled with `--inline` too, and its block is loaded into the
-   session, whatever `phase.execution` says.
+   - `--skill`: the `<id>` of a `craft:<id>` procedure (step 2).
+   - `--inline`: when `phase.execution` is `inline`, or the phase has no role.
+   - `--descriptor-json`: for an inserted or registered phase (an `id` that is not among the engine
+     defaults), a temp file the walk writes the resolved descriptor to, one object or an array.
+   - `--path`, repeated: the phase's input artifact and the repo paths it names. That is the brief
+     for `requirements` and `design`, the design doc for `decisions` and `planning`, the plan parts'
+     `### Context` paths for `implementation`.
 
-   **Memory hint (advisory).** Before assembling the block, slice the in-session
+   The call builds everything, then appends `PHASE-START(<phase.id>):`, then prints. `append` stamps
+   that line with its own UTC clock. A phase already in flight keeps its first `PHASE-START`, so a
+   later `--since` derivation stays right. On a non-zero exit nothing is appended for this phase:
+   STOP; surface stderr; refuse to proceed.
+
+   The output opens with header lines, then holds one block per name: `contract`, `lessons`, `owner`,
+   `skill`. The rulings hint is saved to a file, and so is a block that would take the output past
+   28,000 characters: its header line says how to read it.
+
+   The `contract` block is the **injected contract block**. On **agent** execution it is PREPENDED
+   to the Task spawn prompt. On **inline** execution it is loaded into the session, which follows it.
+   A phase with no `role` is assembled with `--inline` too, and its block is loaded into the session,
+   whatever `phase.execution` says.
+
+   **Memory hint (advisory).** Before the spawn, slice the in-session
    `MemoryView` for this phase's concern(s) (see per-phase notes in each phase skill's
    Preamble). If the slice is non-empty, **prepend it into the injected contract block
    as part of the pre-chewed context** — this is slot 1 of the **Agent spawns**
@@ -307,35 +317,12 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    committed. With nothing to list, omit it. The `decisions` phase gets no hint here: that phase
    runs the bin itself.
 
-   **Lessons hint (advisory).** At **every** phase entry, build the hint with one call
-   (`<lessons-dir>` = `paths.lessons`, else `docs/lessons/`), the phase touched set on stdin:
-
-   ```
-   git diff --name-only <base>...HEAD | node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/lessons-hint.js" --phase <phase.id> --max <lessons.max_injected, default 3> --dir "<lessons-dir>"
-   ```
-
-   Append the repo paths the phase's input artifact names to stdin: the brief for
-   `design`, the design doc for `planning`, the plan parts' `### Context` paths for
-   `implementation`. Prepend its stdout verbatim into the SAME slot-1 prepend, after the
-   memory and intention hints; empty stdout adds nothing. The bin reads lessons only from
-   the committed base revision, so only lessons merged into the default branch are
-   injected: drafts on the run's branch wait for ratification. The orchestrator never
-   reads lesson files itself, and the hint never gates. The frontmatter is never
-   injected. The bin prints one index line, then the How to apply section verbatim, per
-   lesson:
-
-   ```
-   Lessons (advisory — open the path for context and evidence):
-   - <title> — when <trigger> → <path>
-     <How to apply, verbatim, at most 6 lines>
-   ```
-
-   **Phase-start marker.** At phase entry, in the same Bash call as the
-   contract-assemble invocation above, append `PHASE-START(<phase.id>):` via
-   `run-ledger.sh append <run-id> <phase.id>`, with no time: `append` stamps the line
-   with its own UTC clock and replaces any time written after the token. Skip this
-   append when the phase is already in flight — a resumed phase keeps its first
-   `PHASE-START`, so a later `--since` derivation stays right.
+   **Lessons hint (advisory).** At **every** phase entry, the entry call prints the `lessons` block.
+   Prepend it verbatim into the SAME slot-1 prepend, after the memory and intention hints; no block
+   adds nothing. The bin reads lessons only from the committed base revision, so only lessons merged
+   into the default branch are injected: drafts on the run's branch wait for ratification. The
+   orchestrator never reads lesson files itself, and the hint never gates. The frontmatter is never
+   injected.
 
 5. **Execute** via the resolved execution mode (`phase.execution`).
 
@@ -390,7 +377,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
 7. **Record outcome** in the run record (appended to the seeded entries): append
    `PHASE-DONE(<phase.id>): <one-line outcome>` for every phase that ran (NO-OP phases
    included), together with the existing `GATE`/`NO-OP`/`inline:` lines, in one
-   `run-ledger.sh append` call to `craft-runs/<run-id>.md`. That call must still
+   `run-ledger.sh append` to `craft-runs/<run-id>.md`. That call must still
    fall within the flush-per-line window: the call that produced the line, or the
    orchestrator's very next tool call. A gate's `GATE` line may instead land in the
    gate's own call. An

@@ -14,7 +14,6 @@ const INTENTION_SPEC = read('docs', 'contributing', 'specs', 'intention.md');
 const RUN_RECORD_SPEC = read('docs', 'contributing', 'specs', 'run-record.md');
 
 const LESSONS_HINT_START = /^ {3}\*\*Lessons hint \(advisory\)\./;
-const NEXT_PHASE_MARKER = /^ {3}\*\*Phase-start marker\./;
 const INT_LOAD_START = /^1c-int\. /;
 const WALK_STEP_1_START = /^1\. \*\*Necessity probe/;
 const WALK_STEP_2_START = /^2\. /;
@@ -35,7 +34,7 @@ const RUN_TOKENS_START = /^### Run-record tokens/;
 const NEXT_H2 = /^## /;
 const LESSON_TOKENS = ['LESSONS: <path>', 'NO-OP(lessons):', 'LESSON-REVERIFY(<lesson>):'];
 
-const hint = () => sliceProse(RUN_SKILL, LESSONS_HINT_START, NEXT_PHASE_MARKER);
+const hint = () => sliceProse(RUN_SKILL, LESSONS_HINT_START, STEP_5_START);
 
 test('Given walk step 4, when read, then a Lessons hint prepends into the SAME slot-1 prepend at every phase', () => {
   const sut = hint();
@@ -46,13 +45,12 @@ test('Given walk step 4, when read, then a Lessons hint prepends into the SAME s
   assert.deepStrictEqual(result, []);
 });
 
-test('Given the Lessons hint, when read, then it builds the block with the lessons-hint bin and its flags', () => {
+test('Given the Lessons hint, when read, then the entry call prints the block and the session runs no bin of its own', () => {
   const sut = hint();
 
-  const result = ['engine/bin/lessons-hint.js', '--phase <phase.id>', '--max <lessons.max_injected, default 3>',
-    '--dir "<lessons-dir>"', 'git diff --name-only <base>...HEAD |'].filter((phrase) => !sut.includes(phrase));
+  const result = [sut.includes('the entry call prints the `lessons` block'), sut.includes('lessons-hint.js')];
 
-  assert.deepStrictEqual(result, []);
+  assert.deepStrictEqual(result, [true, false]);
 });
 
 test('Given the Lessons hint, when read, then only lessons merged into the default branch are injected', () => {
@@ -70,15 +68,6 @@ test('Given the Lessons hint, when read, then it no longer enumerates the corpus
   const result = ['governing-corpus.sh', 'listLessons', 'sliceLessons'].filter((phrase) => sut.includes(phrase));
 
   assert.deepStrictEqual(result, []);
-});
-
-test('Given the Lessons hint format block, when read, then it holds the index line followed by the How to apply line', () => {
-  const sut = hint();
-
-  const result = sut.indexOf('- <title> — when <trigger> → <path>');
-
-  assert.ok(result >= 0);
-  assert.ok(sut.indexOf('<How to apply, verbatim, at most 6 lines>') > result);
 });
 
 test('Given the Lessons hint, when read, then the frontmatter is never injected', () => {

@@ -17,11 +17,10 @@ test('Given walk step 2, when a craft-native procedure is opened, then it is pri
   const sut = readSkillStep();
 
   assertIncludesAll(sut, [
-    'scripts/skill-text.sh" <id>',
-    '- `craft:<id>`: print the skill',
-    'in a Bash call of its own, and follow the whole output',
+    '- `craft:<id>`: the entry call of step 4 prints the skill (`--skill <id>`)',
+    'Follow the whole text',
     'Never load it through the Skill tool',
-    'where `skill-text.sh` exits 1',
+    'where the entry call exits 1 and names the file',
   ]);
 });
 
@@ -142,6 +141,15 @@ test('Given the Run ledger section, when read, then it holds the rules of the wh
     "appended in the tool call that produces it or in the orchestrator's very next tool call",
     '**One ledger, one place, the whole run.**',
     '**Only the orchestrator ever appends to this file**',
+  ]);
+});
+
+test('Given the Run ledger section, when its flush rule is read, then only one append has a call of its own', () => {
+  const sut = sliceProse(readRunSkill('core'), LEDGER_START, TOKENS_START);
+
+  assertIncludesAll(sut, [
+    'A line rides in a call the work needs anyway',
+    'Only a `BOUNDARY(` append has a call of its own',
   ]);
 });
 
