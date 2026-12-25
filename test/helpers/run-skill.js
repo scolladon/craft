@@ -8,7 +8,7 @@ const FILE_OF = {
   core: CORE_FILE,
   resolve: 'resolve.md',
   load: 'load.md',
-  rebuild: CORE_FILE,
+  rebuild: 'rebuild.md',
   done: 'done.md',
 };
 

@@ -59,8 +59,8 @@ EOF
    `cross` printed its line: then this session took the run and only a later append failed.
    Surface that failure and append the missing lines before you go on. Without its `SESSION:`
    line, the run still names the old session as its holder. When that append fails too, STOP.
-5. Rebuild with steps 3 to 6 of **Rebuild after compaction**: run-state, then walk from
-   `next`.
+5. Print the `rebuild` section, then rebuild with steps 3 to 6 of **Rebuild after
+   compaction**: run-state, then walk from `next`.
 
 1c. Seed the run record (step 4) with every entry in `Resolution.record[]` as
     its initial lines. Subsequent phase outcomes, skip reasons, no-op

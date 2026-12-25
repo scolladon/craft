@@ -29,6 +29,18 @@ test('Given walk step 2, when a procedure has another namespace, then the Skill 
   assertIncludesAll(sut, ['Any other namespace: invoke it with the Skill tool']);
 });
 
+// The harness cuts an attached skill at 60,000 characters, after it fills in the root and the
+// arguments: the bound leaves room for both.
+const CORE_CHARACTER_BOUND = 45_000;
+
+test('Given the core of the run skill, when its characters are counted, then they stay under the bound', () => {
+  const sut = readRunSkill('core');
+
+  const result = sut.length;
+
+  assert.ok(result <= CORE_CHARACTER_BOUND, `core holds ${result} characters`);
+});
+
 const STUB_START = /^## 0 — Resolve/;
 const LEDGER_START = /^## Run ledger/;
 const STUB_STEPS = /`resolve` holds steps (.+?)\. `load` holds steps (.+?)\. Take them in this order: (.+?)\./;
@@ -65,6 +77,15 @@ test('Given the Run ledger section, when read, then it holds the rules of the wh
   ]);
 });
 
+const REBUILD_STUB_START = /^## Rebuild after compaction/;
+const DONE_START = /^## Done/;
+
+test('Given the rebuild stub, when read, then it forbids a reload of the run skill', () => {
+  const sut = sliceProse(readRunSkill('core'), REBUILD_STUB_START, DONE_START);
+
+  assertIncludesAll(sut, ['do not load this skill again: the harness attaches it whole']);
+});
+
 const ROOT = path.resolve(__dirname, '..');
 const SKILL_TEXT = path.join(ROOT, 'scripts', 'skill-text.sh');
 const RUN_SKILL_DIR = path.join(ROOT, 'skills', 'run');
@@ -82,7 +103,7 @@ test('Given the print calls of the core, when run, then each moment is under 28,
 
   const result = sut.map(printSections);
 
-  assert.ok(sut.includes('resolve load'), 'expected the start call');
+  assert.deepStrictEqual(sut, ['resolve load', 'rebuild', 'rebuild load', 'done']);
   for (const printed of result) {
     assert.ok(printed.length < PRINTED_LIMIT, `printed ${printed.length} characters`);
     assert.ok(!printed.includes(UNFILLED_ROOT), 'expected the root filled in');
