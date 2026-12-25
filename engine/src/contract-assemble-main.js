@@ -167,7 +167,7 @@ export function main(argv, io) {
 
   // The manifest `context:` is injected verbatim as trusted operator input. The caller
   // MUST have run manifest-lint against this path and confirmed exit 0 first —
-  // manifest-lint is the only validation gate for `context:` content (run/SKILL.md step 1).
+  // manifest-lint is the only validation gate for `context:` content (run/load.md step 1).
   let manifest = {};
   if (manifestPath) {
     try {
