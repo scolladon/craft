@@ -7,7 +7,7 @@ kind: trap
 trigger: a shell script writes a path with printf %q into text that a person or a model pastes into a shell
 evidence:
   - hooks/reorient-after-compact.sh:57-60
-  - test/reorient-print-call.test.js:28-30
+  - test/reorient-print-call.test.js:27-29
   - test/hooks.test.js:644
 source: { run: skill-context-split, phase: review, date: 2026-12-25 }
 status: active
@@ -34,4 +34,4 @@ In a UTF-8 locale, bash 3.2 escapes one byte of a letter outside ASCII and leave
 
 ## Evidence
 
-`hooks/reorient-after-compact.sh:57-60` holds `shell_word`. Without its `local LC_ALL=C` line, 6 of the 11 tests of `test/reorient-print-call.test.js` fail: lines 28-30 name four roots with letters outside ASCII and run the hook under `en_US.UTF-8`. `test/hooks.test.js:644` computes the expected word in the C locale, so its exact pins hold on a checkout path that holds such a letter.
+`hooks/reorient-after-compact.sh:57-60` holds `shell_word`. Without its `local LC_ALL=C` line, 6 of the 11 tests of `test/reorient-print-call.test.js` fail: lines 27-29 name four roots with letters outside ASCII and run the hook under `en_US.UTF-8`. `test/hooks.test.js:644` computes the expected word in the C locale, so its exact pins hold on a checkout path that holds such a letter.

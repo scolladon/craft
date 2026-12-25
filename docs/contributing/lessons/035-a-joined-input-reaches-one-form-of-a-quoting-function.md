@@ -7,8 +7,8 @@ phases: [implementation, review]
 kind: trap
 trigger: testing a function that quotes or escapes text with seeded random inputs, or with one input that joins every special character
 evidence:
-  - test/reorient-print-call.test.js:31-36
-  - test/reorient-print-call.test.js:146
+  - test/reorient-print-call.test.js:30-35
+  - test/reorient-print-call.test.js:136
   - hooks/reorient-after-compact.sh:57-60
 source: { run: skill-context-split, phase: review, date: 2026-12-25 }
 status: active
@@ -34,4 +34,4 @@ A property test drew 16 folder names from a list of fragments with a fixed seed,
 
 ## Evidence
 
-`test/reorient-print-call.test.js:31-36` builds `FRAGMENT_ROOTS`, one name per fragment, and the test at line 146 pastes each one. With `shell_word` of `hooks/reorient-after-compact.sh:57-60` changed to leave `;`, `|` and `<` unquoted, that test fails. The version with one joined name passed 7 of 7 on the same change.
+`test/reorient-print-call.test.js:30-35` builds `FRAGMENT_ROOTS`, one name per fragment, and the test at line 136 pastes each one. With `shell_word` of `hooks/reorient-after-compact.sh:57-60` changed to leave `;`, `|` and `<` unquoted, that test fails. The version with one joined name passed 7 of 7 on the same change.
