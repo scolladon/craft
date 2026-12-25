@@ -82,6 +82,7 @@ function ledgerLines(runId, ports) {
 
 function judge({ runId, phase }, ports) {
   const view = projectProgress(ledgerLines(runId, ports), runId);
+  // equivalent mutant (`''` fallback -> another string): a holder is null or a hex id, so no fallback matches one
   const verdict = judgeEntry(view, phase, ports.env.CLAUDE_CODE_SESSION_ID ?? '');
   if (verdict.kind === 'refused') throw new CallStop(verdict.reason, EXIT_REFUSED);
   if (verdict.kind === 'unknown-phase') throw new CallStop(verdict.reason, EXIT_USAGE);

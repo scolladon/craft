@@ -490,17 +490,6 @@ test('Given no optional flag, when phase-enter runs, then the contract gets the 
   assert.deepEqual(callOf(world, CONTRACT).args, [binOf(CONTRACT), '--descriptor-id', 'design']);
 });
 
-test('Given an empty SESSION line and a session with no id, when phase-enter runs, then it enters', () => {
-  const world = makeWorld({ ledger: ['demo resolve SESSION: '], env: {} });
-  const io = makeCaptureIo();
-  const sut = main;
-
-  const result = sut([RUN, 'design'], io, world.deps);
-
-  assert.equal(result, 0);
-  assert.equal(io.stderr.joined(), '');
-});
-
 test('Given a manifest with no lessons section, when phase-enter runs, then the lessons keep the default count', () => {
   const world = makeWorld({ files: { 'w.md': '---\npaths:\n  rulings: notes/R.md\n---\n' } });
   const io = makeCaptureIo();

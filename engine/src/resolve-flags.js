@@ -16,7 +16,7 @@ const pairsOf = (tokens) =>
 
 function readPairs(tokens) {
   const pairs = pairsOf(tokens);
-  if (pairs.length === 0 || !pairs.every(isModelled)) return null;
+  if (!pairs.every(isModelled)) return null;
   const configs = pairs.filter(([flag]) => flag === CONFIG_FLAG);
   if (configs.length > 1) return null;
   const args = pairs.filter(([flag]) => flag !== CONFIG_FLAG).flat();
