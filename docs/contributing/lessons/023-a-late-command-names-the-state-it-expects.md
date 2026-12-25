@@ -2,6 +2,8 @@
 subjects:
   - scripts/run-ledger.sh
   - skills/run/SKILL.md
+  - skills/run/rebuild.md
+  - skills/run/resolve.md
   - hooks/progress/boundary.ts
 phases: [design, implementation, review]
 kind: trap
