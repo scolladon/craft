@@ -70,6 +70,15 @@ test('Given the phase walk, when step 0 is read, then it holds the boundary deci
   ]);
 });
 
+test('Given the compact stop protocol, when the append is read, then the closing lines go first in that call', () => {
+  const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
+
+  assertIncludesAll(sut, [
+    'The lines that close the phase before go first in that call',
+    "the boundary line stays the ledger's last record",
+  ]);
+});
+
 test('Given the phase walk, when step 0 is read, then it holds the split stop protocol, driven and undriven', () => {
   const sut = sliceProse(run, WALK_STEP_0, WALK_STEP_1);
 
@@ -228,6 +237,63 @@ test('Given the run skill, when the headings are ordered, then Boundary crossing
   assert.ok(indexIn(sut, '## Boundary crossing') < indexIn(sut, '## Rebuild after compaction'));
 });
 
+test('Given the crossing stub of the core, when read, then the call of the plugin prompt comes before the print for a person message', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START);
+
+  const plugin = indexIn(sut, `engine/bin/run-rebuild.js" <run-id> --cross <next> <<<'<outcome>'`);
+  const person = indexIn(sut, 'scripts/skill-text.sh" run rebuild');
+
+  assert.ok(plugin < person);
+  assertIncludesAll(sut, ['never the boundary the ledger waits at now']);
+});
+
+test('Given the crossing stub of the core, when a call fails, then it says which outcome to send or how to stop', () => {
+  const sut = sliceProse(run, CROSSING_START, REBUILD_START).replace(/\s+/g, ' ');
+
+  assertIncludesAll(sut, [
+    'the outcome is `not compacted: no report from the mod`',
+    "Exit 1 or 3, here or at the rebuild call, prints no section: reply one line with the stderr's reason, write nothing, end the turn.",
+  ]);
+});
+
+test('Given the Boundary crossing section, when read, then its call is for a person message and for a compact stop with no acknowledgement', () => {
+  const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
+
+  assertIncludesAll(sut, [
+    "The call below is for a person's message, and for a `compact` stop with no acknowledgement.",
+  ]);
+});
+
+test('Given the rebuild section, when its exit codes are read, then a blocked rebuild has a row for exit 4', () => {
+  const sut = sliceProse(rebuild, REBUILD_START, TO_END);
+
+  assertIncludesAll(sut, ['| 4 | the ledger is there and the rebuild is blocked']);
+});
+
+const EXIT_ACTIONS = [
+  ['0', 'follow what it prints |'],
+  ['1', 'surface stderr, end the turn |'],
+  ['2', 'call again with `not compacted: no report from the mod` |'],
+  ['3', 'one line, end the turn, write nothing |'],
+  ['4', 'blocker `{ rebuild, reason, ≤3 options }`'],
+];
+
+for (const [code, action] of EXIT_ACTIONS) {
+  test(`Given the rebuild section, when the row of exit ${code} is read, then it states what the session does`, () => {
+    const sut = sliceRegion(rebuild, REBUILD_START, TO_END);
+
+    const result = sut.split('\n').find((line) => line.startsWith(`| ${code} |`));
+
+    assert.ok(result?.includes(`| ${action}`), result);
+  });
+}
+
+test('Given the rebuild section, when read after the call, then it says which steps the call already did', () => {
+  const sut = sliceProse(rebuild, REBUILD_START, TO_END);
+
+  assertIncludesAll(sut, ['did steps 1 to 3 up to the printed state']);
+});
+
 test('Given the run skill section 0, when step 0a is read, then it strips --boundaries and --join', () => {
   const sut = sliceProse(resolve, STEP_0A, STEP_1C);
 
@@ -284,11 +350,17 @@ test('Given the run-record tokens, when the list is read, then it names the boun
 test('Given the Rebuild section, when step 2 is read, then it re-derives from the last RESOLVE line', () => {
   const sut = sliceProse(rebuild, REBUILD_STEP_2, REBUILD_STEP_3);
 
-  assert.ok(sut.includes("last `RESOLVE:` line"));
+  assert.ok(sut.includes('last `resolve RESOLVE:` line'));
+});
+
+test('Given the Join block, when the flags to re-read are named, then it takes the last RESOLVE line', () => {
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
+
+  assertIncludesAll(sut, ['Take the last `resolve RESOLVE:` line']);
 });
 
 test('Given the reorient hook, when the rebuild list is read, then it names the last RESOLVE line', () => {
-  assert.ok(reorient.includes('last RESOLVE: line'));
+  assert.ok(reorient.includes('last resolve RESOLVE: line'));
 });
 
 test('Given the Done section, when the metrics call is read, then it calls once per session id from sessions[]', () => {

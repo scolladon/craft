@@ -18,10 +18,16 @@ description: Craft phase 3 - resolve every load-bearing design choice from the s
    writer: it may add paths to a path-less line a settled decision touches, never as a
    read-phase side effect.
 3. **Sources.** Six sources rank the options: the rulings on the touched paths and the
-   precedents by trade-off (both in the rulings hint; standalone, build it as
-   `skills/run/SKILL.md` step 4 does), the doctrine file, the owner's instructions, the notes
-   the harness keeps between sessions, and the code's own patterns. The instructions and the
-   notes come from this session's own context. An absent source is never a reason to ask.
+   precedents by trade-off (both in the rulings hint), the doctrine file, the owner's
+   instructions, the notes the harness keeps between sessions, and the code's own patterns. The
+   instructions and the notes come from this session's own context. An absent source is never a
+   reason to ask. Standalone, build the rulings hint with this call (`<rulings-file>` =
+   `paths.rulings`, else `docs/RULINGS.md`; its stdin is the touched set, the design doc path
+   last):
+   ```
+   (git diff --no-ext-diff --name-only <base>...HEAD; echo <design-doc-path>) |
+     node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/rulings-hint.js" --register "<rulings-file>"
+   ```
    The owner's public rules are instructions too. They are those of the user doctrine file that
    `CRAFT_USER_DOCTRINE` names. Print them with this call:
    ```
@@ -125,6 +131,7 @@ and the doctrine writes live in the session.
       of a person or a client, no link, no absolute path, no path outside the repository and no
       private fact, quoted or not. When the user's words hold one, state the reason without it and without quote marks.
    3. **Spawn `craft:rule-breaker` once**, with every draft of the run. No draft means no spawn.
+      Chain the `contract-assemble.js` call to an append or a read that the step needs.
       The prompt holds these fields and nothing else:
 
       ```

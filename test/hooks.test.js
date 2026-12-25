@@ -947,14 +947,34 @@ test(
       assert.strictEqual(result.status, 0);
       assert.match(lines[0], /^craft reorient — if you are not the craft orchestrator driving run demo\b/);
       assert.ok(lines.includes(`Ledger: ${bound.ledgerPath}`));
-      assert.ok(result.stdout.includes(`node ${shellWord(`${repoRoot}/engine/bin/run-state.js`)} ${shellWord(bound.ledgerPath)} --run demo`));
+      assert.ok(lines.includes(`node ${shellWord(`${repoRoot}/engine/bin/run-rebuild.js`)} demo`));
+      assert.ok(!result.stdout.includes('run-state.js'));
+      assert.ok(!result.stdout.includes('skill-text.sh'));
       assert.match(result.stdout, /^4\. When sessions is not empty and lastSession is not the CLAUDE_CODE_SESSION_ID of this session \(null matches only a session that has no id\), another session holds the run: .* and stop\. /m);
       assert.ok(result.stdout.includes('demo resolve RESOLVE: --profile lean'));
       assert.ok(!lines.some((line) => line.startsWith('other ')));
       assert.ok(result.stdout.includes('Ledger tail (last 3 of 3 lines of run demo):'));
-      assert.ok(lines.includes(`${shellWord(`${repoRoot}/scripts/skill-text.sh`)} run rebuild load`));
       assert.ok(result.stdout.includes('The craft run skill is already attached: do not load it again.'));
       assert.ok(!result.stdout.includes('skills/run/SKILL.md'));
+    } finally {
+      bound.cleanup();
+    }
+  },
+);
+
+test(
+  'Given a bound run, when reorient-after-compact runs, then the block names the crossing call for a message that opens with "craft: continue run"',
+  () => {
+    const bound = bindRun();
+    try {
+      const sut = runHookWithPayload;
+
+      const result = sut(
+        'reorient-after-compact.sh',
+        compactionPayload({ transcriptPath: bound.transcriptPath, cwd: bound.worktree }),
+      );
+
+      assert.ok(result.stdout.split('\n').includes('When the message opens with `craft: continue run`, make the call of Boundary crossing in the run skill instead: it crosses and rebuilds in one.'));
     } finally {
       bound.cleanup();
     }

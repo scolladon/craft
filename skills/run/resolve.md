@@ -28,6 +28,9 @@
    overrides: they win over the manifest's `pipeline.profile`/`pipeline.skip`/`phases.<id>.harness`/`policy:`
    (the bin merges them at highest precedence).
 
+**One call.** Run 0-driver, 0b, 1 and 1b in one Bash call, and print the exit code of each. Stop
+at the first that must pass and does not: exit 1 of the driver probe is not a failure.
+
 **Join.** `/craft:run --join <run-id>` takes over a run that stopped at a `split` boundary,
 from a new session started in the same directory. These steps replace the rest of §0: the run
 already has its input, its slug and its ledger, and step 2 re-runs what a new session needs.
@@ -37,7 +40,7 @@ already has its input, its slug and its ledger, and step 2 re-runs what a new se
    as any §0 STOP does.
 2. Read the ledger. `<next>` is the phase on the ledger's last line, `BOUNDARY(<next>): split`,
    or `BOUNDARY(<next>): compact` when the session that stopped there is gone. Any other last
-   line is the STOP of step 4. Take the LAST `RESOLVE:` line: re-run 0b, 1 and 1b with its
+   line is the STOP of step 4. Take the last `resolve RESOLVE:` line: re-run 0b, 1 and 1b with its
    flags minus `--policy`, then add the joining `--policy` flags when the join had any. Load the
    memory store and the intention view as at 1c-mem and 1c-int.
 3. Run the join call, instead of `open`. It is one Bash call. `$ledger` is expanded as in

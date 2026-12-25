@@ -8,10 +8,12 @@ trigger: writing a bin whose stdout can exceed 64 KiB and is read through a pipe
 evidence:
   - engine/test/rulings-hint.bin.test.js
   - engine/bin/rulings-hint.js
+  - engine/bin/contract-assemble.js:5
+  - engine/test/contract-assemble.test.js:203
 source: { run: doctrine-register, phase: review, date: 2026-11-20 }
 status: active
 supersedes: []
-last-verified: 2026-12-23
+last-verified: 2026-12-25
 ---
 # 014 — `process.exit` right after a stdout write truncates piped output
 
@@ -33,3 +35,5 @@ A new bin printed an 83 KB slice. Redirected to a file it was complete; piped (`
 ## Evidence
 
 `engine/bin/rulings-hint.js` sets `process.exitCode`; `engine/test/rulings-hint.bin.test.js` pipes a slice larger than the pipe buffer and asserts every byte arrives — it fails on every run when the shim is reverted to `process.exit(main(...))`.
+
+`engine/bin/contract-assemble.js:5` had the same exit. With a manifest `context:` of 100,000 characters, its output read through a pipe stopped at 65,536 bytes of 103,294, three runs out of three. `engine/test/contract-assemble.test.js:203` pipes that context and asserts that all of it arrives.

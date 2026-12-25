@@ -154,7 +154,7 @@ with-craft plans by hand against the rubric in
 
 | Unit | Case(s) |
 |---|---|
-| `skills/run` | `run-fires-craft-this`, `run-fires-default-workflow`, `run-quiet-unrelated`, `run-prints-sections` |
+| `skills/run` | `run-fires-craft-this`, `run-fires-default-workflow`, `run-quiet-unrelated`, `run-prints-sections`, `run-enters-phase-once` |
 | `skills/planning`, `agents/planner.md` | `planning-plan-lints` |
 | `agents/reviewer.md` | `reviewer-tests-findings`, `reviewer-security-invariant` |
 | `agents/fixer.md`, `skills/review` (step 3) | `fixer-answers-every-finding` (drives the agent alone: the session's part of the round has no case) |
@@ -167,7 +167,8 @@ A unit missing from this table has no behavioural evidence. Say so in the propos
 implying coverage.
 
 **Tags and cost.** `trigger`: the three run cases, on the session model, run without a tool
-grant. `phase`: the six decisions cases, prune and `run-prints-sections`. `agent`: planning and the two reviewer cases,
+grant. `phase`: the six decisions cases, prune, `run-prints-sections` and
+`run-enters-phase-once`. `agent`: planning and the two reviewer cases,
 which drive the opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 `implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. `agent` also
 covers `fixer-answers-every-finding`, which drives the opus-pinned fixer. Measured
@@ -214,6 +215,11 @@ run does not show that the agent's opus pin is what applied.
 
 `run-prints-sections` has no row: it is written and not yet run. It checks that a session prints the
 start sections of the run skill. It carries the `phase` tag because it needs Bash.
+
+`run-enters-phase-once` has no row: it is written and not yet run. It checks that a run enters its
+first phase with one call, with no separate contract, hint or `PHASE-START` call. It carries the `phase` tag. A run opens its
+ledger through git before its first phase, so where git fails in the child (see "Git inside the
+sandbox" above) the case scores 0 and shows nothing.
 
 `fixer-answers-every-finding` has no row: it is written and not yet run. It gives the fixer a real
 defect, a wrong finding and a HIGH security one that is held. Read the commit by hand: where git

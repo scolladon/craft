@@ -58,6 +58,15 @@ test('Given step 3, when the spawn is read, then one fixer takes every dimension
   ]);
 });
 
+test('Given step 3, when the contract call is read, then it rides with the last findings append and prints once', () => {
+  const sut = sliceProse(review, STEP_3, STEP_4);
+
+  assertIncludesAll(sut, [
+    'Chain it to the call that appends the last `FINDINGS` line of the cycle.',
+    'One print serves every fixer of the phase.',
+  ]);
+});
+
 test('Given step 3, when the check is read, then every condition of the hand-back is stated', () => {
   const sut = sliceProse(review, STEP_3, STEP_4);
 

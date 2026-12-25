@@ -197,8 +197,8 @@ Sample: [`hygiene-gate/`](../../examples/hygiene-gate/)
 | **extends** — derived local plugin *(Tier 2)* | register phases/agents/profiles/backlog-adapters from your own plugin | deepest power; shareable; versioned; most setup; depends on cross-plugin dispatch | [`derived-plugin/`](../../examples/derived-plugin/) |
 
 † Phase **dispatch** and *contract execution* for an inserted phase both ship: the walk passes the
-resolved descriptor to `contract-assemble`, so a brand-new inserted id executes under the
-engine-owned contract. The toolkit example shows insert alongside four other points.
+resolved descriptor to `phase-enter.js`, which assembles the contract from it, so a brand-new
+inserted id executes under the engine-owned contract. The toolkit example shows insert alongside four other points.
 
 Default-off phases turn on the same way (one line): see [`requirements/`](../../examples/requirements/)
 and [`architecture/`](../../examples/architecture/).
@@ -515,7 +515,7 @@ threshold will compact mid-task exactly like the orchestrator would.
 
 craft ships two hooks that fire on an automatic compaction and are silent outside a craft
 run: `reorient-after-compact.sh` (`SessionStart`, matcher `compact`) prints the run ledger's
-path and the rebuild procedure back into context, and `steer-compact-summary.sh`
+path and the one call that rebuilds the run back into context, and `steer-compact-summary.sh`
 (`PreCompact`) steers the summariser to keep the run-id, ledger path and in-flight phase.
 Both no-op when no run is active.
 

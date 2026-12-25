@@ -24,6 +24,8 @@ const CALL = 'node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/owner-hint.j
 const DECISIONS_SKILL = 'skills/decisions/SKILL.md';
 const RUN_SKILL = 'skills/run/SKILL.md';
 const READER_MODULE = 'engine/src/owner-hint-main.js';
+const ENTRY_MODULE = 'engine/src/phase-enter-main.js';
+const ENTRY_CALL = "const OWNER_BIN = binPath('owner-hint.js');";
 
 function listFiles(relativeDir) {
   return fs.readdirSync(path.join(ROOT, relativeDir), { withFileTypes: true })
@@ -46,12 +48,12 @@ function linesNaming(relativePath, needle) {
     .map((line) => [relativePath, line.trim()]);
 }
 
-test('Given the shipped tree, when searched for the owner hint bin, then only the two skills call it and pass it nothing', () => {
+test('Given the shipped tree, when searched for the owner hint bin, then only the phase entry and the decisions skill name it, and the skill passes it nothing', () => {
   const sut = SHIPPED_DIRS.flatMap(listFiles);
 
   const result = sut.flatMap((file) => linesNaming(file, BIN_NAME));
 
-  assert.deepStrictEqual(result, [[DECISIONS_SKILL, CALL], [RUN_SKILL, CALL]]);
+  assert.deepStrictEqual(result, [[ENTRY_MODULE, ENTRY_CALL], [DECISIONS_SKILL, CALL]]);
 });
 
 test('Given the shipped tree, when searched for the user doctrine variable, then only the reader module and the two skills name it', () => {

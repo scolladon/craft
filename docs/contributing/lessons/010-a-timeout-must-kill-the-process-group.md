@@ -6,14 +6,14 @@ phases: [implementation, review]
 kind: trap
 trigger: a test bounds a possibly hanging shell script with a spawn timeout
 evidence:
-  - test/run-ledger.test.js:662
-  - test/run-ledger.test.js:669
-  - test/run-ledger.test.js:682
+  - test/run-ledger.test.js:683
+  - test/run-ledger.test.js:690
+  - test/run-ledger.test.js:703
   - scripts/run-ledger.sh:336
 source: { run: discovered-impacts, phase: review, date: 2026-10-26 }
 status: active
 supersedes: []
-last-verified: 2026-12-15
+last-verified: 2026-12-25
 ---
 # 010 — A timeout must kill the process group
 
@@ -40,6 +40,6 @@ whole process group.
 
 ## Evidence
 
-`deferWithDeadline` at `test/run-ledger.test.js:662` kills the group at `:669`; the test at `:682`
+`deferWithDeadline` at `test/run-ledger.test.js:683` kills the group at `:690`; the test at `:703`
 covers the claim loop at `scripts/run-ledger.sh:336`. Restoring the unbounded loop fails the test and
 leaves no orphan.

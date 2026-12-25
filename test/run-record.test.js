@@ -116,6 +116,40 @@ test('Given skills/run/SKILL.md phase walk step 4, when the assemble region is r
   assert.ok(result.includes('stamps'));
 });
 
+test('Given skills/run/SKILL.md phase walk step 4, when the entry call is read, then the closed phase is appended before it and a failure appends nothing', () => {
+  const sut = sliceProse(runSkill, /^4\. \*\*Assemble the injected block\*\*/, /^5\. \*\*Execute\*\*/);
+
+  const closedAppend = sut.indexOf('"$ledger" append <run-id> <closed phase>');
+  const entryCall = sut.indexOf('engine/bin/phase-enter.js" <run-id> <phase.id>');
+
+  assert.ok(closedAppend >= 0, sut);
+  assert.ok(entryCall > closedAppend, sut);
+  assert.ok(sut.includes('On a non-zero exit nothing is appended for this phase'), sut);
+});
+
+test('Given skills/run/SKILL.md phase walk step 4, when the entry call is read, then it states the chain, the flags and what a failure or a saved block means', () => {
+  const sut = sliceProse(runSkill, /^4\. \*\*Assemble the injected block\*\*/, /^5\. \*\*Execute\*\*/);
+
+  const result = [
+    "<closed phase> <<'EOF' &&",
+    'STOP; surface stderr',
+    '- `--inline`: when `phase.execution` is `inline`',
+    '- `--descriptor-json`: for an inserted or registered phase',
+    '- `--path`, repeated',
+    'its header line says how to read it',
+  ].filter((phrase) => !sut.includes(phrase));
+
+  assert.deepStrictEqual(result, []);
+});
+
+test('Given the run-record spec, when the write-cadence section is read, then it names the entry bin', () => {
+  const sut = sliceProse(runRecordSpec, /^## Write cadence/, /^## /);
+
+  const result = sut.includes('phase-enter.js');
+
+  assert.ok(result, sut);
+});
+
 test('Given the run-record spec token table, when the PHASE-START row is read, then it names run-ledger.sh append as the time writer', () => {
   const vocabulary = sliceRegion(runRecordSpec, /^## Token vocabulary/, /^## /);
 

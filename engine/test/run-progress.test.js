@@ -408,6 +408,20 @@ test('Given a compact run about to enter the phase just before a slot, when proj
   assert.equal(result.candidate, null);
 });
 
+test('Given a close and the next start in one write, when projectProgress runs, then candidate is the phase that starts', () => {
+  const sut = projectProgress;
+  const lines = [
+    'demo resolve EFFECTIVE: design,decisions,planning,implementation,review,validation',
+    'demo resolve BOUNDARIES: compact before=implementation,review,validation',
+    'demo design PHASE-DONE(design): ok',
+    'demo decisions PHASE-START(decisions): 2026-12-25T10:00:00Z',
+  ];
+
+  const result = sut(lines, RUN_ID);
+
+  assert.equal(result.candidate, 'decisions');
+});
+
 test('Given a closed review round with no BOUNDARIES record, when projectProgress runs, then candidate is null', () => {
   const sut = projectProgress;
   const lines = closedReviewRound();

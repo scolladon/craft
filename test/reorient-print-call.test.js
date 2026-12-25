@@ -16,8 +16,7 @@ const SEEDED_ROOTS = 16;
 const MAX_FRAGMENTS = 4;
 const SPAWN_TIMEOUT_MS = 30_000;
 const EXECUTABLE = 0o755;
-const PRINT_INTRO = /^Rebuild: print the rebuild text/;
-const RUN_STATE_INTRO = '3. Pipe that Resolution into: ';
+const REBUILD_INTRO = /^Rebuild: make this one Bash call/;
 const NOT_FOUND = -1;
 
 // One row per class of character that stays active inside double quotes, plus the space
@@ -36,7 +35,6 @@ const FRAGMENTS = ['a', ' ', '\t', '"', "'", '$HOME', '$(echo X)', '`echo X`', '
 const FRAGMENT_ROOTS = FRAGMENTS.map((fragment) => `a${fragment}b`);
 
 const LEDGER_STUB = '#!/bin/bash\nprintf \'r1 %s\\n\' "$(cat "${0%/*}/ledger.path")"\n';
-const SKILL_TEXT_STUB = '#!/bin/bash\nprintf \'MARKER %s\\n\' "$*"\n';
 const NODE_STUB = '#!/bin/bash\nprintf \'%s\\n\' "$@"\n';
 
 function seededRoots(seed, count) {
@@ -63,13 +61,12 @@ function plantRoot(base, name) {
     fs.copyFileSync(path.join(HOOKS_DIR, file), path.join(root, 'hooks', file));
   }
   writeExecutable(path.join(root, 'scripts', 'run-ledger.sh'), LEDGER_STUB);
-  writeExecutable(path.join(root, 'scripts', 'skill-text.sh'), SKILL_TEXT_STUB);
   fs.writeFileSync(path.join(root, 'scripts', 'ledger.path'), ledger);
   fs.writeFileSync(ledger, `${RUN_ID} resolve RESOLVE: none\n`);
-  return { root, ledger };
+  return root;
 }
 
-function emittedCalls(root, base) {
+function emittedCall(root, base) {
   const run = spawnSync('/bin/bash', [path.join(root, 'hooks', HOOK)], {
     input: JSON.stringify({ transcript_path: path.join(base, 'transcript.jsonl'), cwd: base }),
     encoding: 'utf8',
@@ -77,10 +74,8 @@ function emittedCalls(root, base) {
     timeout: SPAWN_TIMEOUT_MS,
   });
   const lines = run.stdout.split('\n');
-  const intro = lines.findIndex((line) => PRINT_INTRO.test(line));
-  const runState = lines.find((line) => line.startsWith(RUN_STATE_INTRO));
-  if (intro === NOT_FOUND || runState === undefined) return null;
-  return { printCall: lines[intro + 1], runState: runState.slice(RUN_STATE_INTRO.length) };
+  const intro = lines.findIndex((line) => REBUILD_INTRO.test(line));
+  return intro === NOT_FOUND ? null : lines[intro + 1];
 }
 
 // The pasted line runs with no startup file, a PATH that holds one stub and a home inside the
@@ -96,18 +91,13 @@ function paste(line, base) {
 }
 
 function problemsOf(base, name) {
-  const { root, ledger } = plantRoot(base, name);
-  const calls = emittedCalls(root, base);
-  if (calls === null) return [`no call emitted for root ${JSON.stringify(name)}`];
-  const expected = [
-    [calls.printCall, 'MARKER run rebuild load\n'],
-    [calls.runState, `${path.join(root, 'engine', 'bin', 'run-state.js')}\n${ledger}\n--run\n${RUN_ID}\n`],
-  ];
-  return expected.flatMap(([line, stdout]) => {
-    const result = paste(line, base);
-    const holds = result.status === 0 && result.stdout === stdout;
-    return holds ? [] : [`root ${JSON.stringify(name)}: ${JSON.stringify(line)} gave exit ${result.status} and ${JSON.stringify(result.stdout)}`];
-  });
+  const root = plantRoot(base, name);
+  const call = emittedCall(root, base);
+  if (call === null) return [`no call emitted for root ${JSON.stringify(name)}`];
+  const expected = `${path.join(root, 'engine', 'bin', 'run-rebuild.js')}\n${RUN_ID}\n`;
+  const result = paste(call, base);
+  const holds = result.status === 0 && result.stdout === expected;
+  return holds ? [] : [`root ${JSON.stringify(name)}: ${JSON.stringify(call)} gave exit ${result.status} and ${JSON.stringify(result.stdout)}`];
 }
 
 function withThrowaway(act) {
@@ -122,7 +112,7 @@ function withThrowaway(act) {
 }
 
 for (const name of [...CLASS_ROOTS, ...NON_ASCII_ROOTS]) {
-  test(`Given a plugin root named ${JSON.stringify(name)}, when the calls of the reorient block are pasted into a shell, then each one runs the file of that root with its arguments whole`, () => {
+  test(`Given a plugin root named ${JSON.stringify(name)}, when the call of the reorient block is pasted into a shell, then it runs the file of that root with its arguments whole`, () => {
     withThrowaway((base) => {
       const sut = problemsOf;
 
@@ -133,7 +123,7 @@ for (const name of [...CLASS_ROOTS, ...NON_ASCII_ROOTS]) {
   });
 }
 
-test(`Given ${SEEDED_ROOTS} plugin roots of seed ${SEED}, when the calls of the reorient block are pasted into a shell, then each one runs the file of its root with its arguments whole`, () => {
+test(`Given ${SEEDED_ROOTS} plugin roots of seed ${SEED}, when the call of each reorient block is pasted into a shell, then it runs the file of its root with its arguments whole`, () => {
   withThrowaway((base) => {
     const sut = problemsOf;
 
@@ -143,7 +133,7 @@ test(`Given ${SEEDED_ROOTS} plugin roots of seed ${SEED}, when the calls of the 
   });
 });
 
-test('Given one plugin root per fragment, when the calls of the reorient block are pasted into a shell, then each one runs the file of its root with its arguments whole', () => {
+test('Given one plugin root per fragment, when the call of each reorient block is pasted into a shell, then it runs the file of its root with its arguments whole', () => {
   withThrowaway((base) => {
     const sut = problemsOf;
 
