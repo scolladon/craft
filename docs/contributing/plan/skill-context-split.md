@@ -697,7 +697,7 @@ eval command. So no test may check this case.
    or `test/` names the case and the page gains no command.
 2. Copy the three files with the sandbox off (`cp -p`), then check the two modes with `ls -l`.
 3. Write the prompt file: the frontmatter of the model with `name: run-prints-sections`,
-   `description: The run skill prints its start sections with one Bash call before any other step.`,
+   `description: The run skill prints its start sections with a Bash call.`,
    `tags: [phase]`, `max_turns: 8`, `timeout_seconds: 180`,
    `allowed_tools: [Read, Glob, Grep, Skill, Bash]`, and the same prompt line.
 4. Write the one grader:

@@ -191,6 +191,12 @@ test('Given cross fails on a join, when the Join block is read, then every non-z
   assertIncludesAll(sut, ['Any other non-zero exit is a STOP too', 'These steps replace the rest of §0']);
 });
 
+test('Given a join that crossed, when the Join block is read, then the rebuild section is printed before the rebuild', () => {
+  const sut = sliceProse(resolve, JOIN_START, STEP_1C);
+
+  assertIncludesAll(sut, ['Print the `rebuild` section, then rebuild with steps 3 to 6']);
+});
+
 test('Given the append after a join fails, when the Join block is read, then the missing lines are written before the run goes on', () => {
   const sut = sliceProse(resolve, JOIN_START, STEP_1C);
 

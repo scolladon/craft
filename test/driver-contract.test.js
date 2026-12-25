@@ -24,6 +24,7 @@ const ELECTION_START = /^\*\*Election \(driven runs only\)\.\*\*/;
 const REBUILD_START = /^## Rebuild after compaction/;
 const REBUILD_STEP_1 = /^1\. \*\*The ledger outranks the summary\.\*\*/;
 const REBUILD_STEP_2 = /^2\. \*\*Re-derive the Resolution\.\*\*/;
+const REBUILD_STEP_3 = /^3\. \*\*Pipe that Resolution into/;
 const CLOSED_RUN_START = /^\*\*Closed run\.\*\*/;
 const CLOSE_LINE = /^`run-ledger\.sh close <run-id>`/;
 const WRITE_CADENCE = /^## Write cadence and the single-writer rule/;
@@ -44,7 +45,7 @@ test('Given the run skill §0, when the driver-probe step is read, then it calls
 });
 
 test('Given the Rebuild section, when step 2 is read, then it re-runs driver-state.sh active', () => {
-  const sut = sliceProse(rebuildSkill, REBUILD_START, TO_END);
+  const sut = sliceProse(rebuildSkill, REBUILD_STEP_2, REBUILD_STEP_3);
 
   assert.ok(sut.includes('`driver-state.sh active`'));
 });
@@ -140,7 +141,7 @@ test('Given the Closed run paragraph, when read, then a driven session writes on
   const sut = sliceProse(rebuildSkill, CLOSED_RUN_START, TO_END);
   const rebuild = sliceProse(rebuildSkill, REBUILD_START, TO_END);
 
-  for (const phrase of ['driver-state.sh active', 'VCS port', '<type>/<run-id>', 'Driver hand-off',
+  for (const phrase of ['driver-state.sh active', 'VCS port', '<type>/<run-id>', 'Driver hand-off', 'print the `done` section',
     'Election (driven runs only)', '<main-repo-dir>',
     '"$driver" finished <pr-url> --election <tmp-dir>/next.md --prompt <tmp-dir>/next.prompt',
     '"$driver" finished <pr-url>', "blocked integrate - <<'REASON'", 'not merged <pr-or-branch>',

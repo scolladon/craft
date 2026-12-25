@@ -18,6 +18,7 @@ test('Given walk step 2, when a craft-native procedure is opened, then it is pri
   assertIncludesAll(sut, [
     'scripts/skill-text.sh" <id>',
     '- `craft:<id>`: print the skill',
+    'in a Bash call of its own, and follow the whole output',
     'Never load it through the Skill tool',
     'where `skill-text.sh` exits 1',
   ]);
@@ -45,6 +46,7 @@ const STUB_START = /^## 0 — Resolve/;
 const LEDGER_START = /^## Run ledger/;
 const STUB_STEPS = /`resolve` holds steps (.+?)\. `load` holds steps (.+?)\. Take them in this order: (.+?)\./;
 const JOIN_ID = 'Join';
+const START_ORDER = ['0-driver', '0a', '0b', '1', '1b', '1c', '1c-mem', '1c-int', '1d', '1e', '2', '3', '4'];
 
 const stepIds = (sentence) => sentence.replaceAll('**', '').split(/, | and /);
 const stepOpening = (id) => new RegExp(id === JOIN_ID ? '^\\*\\*Join\\.\\*\\*' : `^${id}\\. `, 'm');
@@ -65,6 +67,24 @@ test('Given the start stub, when its steps are listed, then each one opens a lin
   );
 });
 
+test('Given the start stub, when its order is read, then the steps of both files interleave as a run takes them', () => {
+  const sut = sliceProse(readRunSkill('core'), STUB_START, LEDGER_START);
+
+  const [, , , orderList] = sut.match(STUB_STEPS);
+
+  assert.deepStrictEqual(stepIds(orderList), START_ORDER);
+});
+
+test('Given the start stub, when read, then it says when to print, how to print and what a failed print means', () => {
+  const sut = sliceProse(readRunSkill('core'), STUB_START, LEDGER_START);
+
+  assertIncludesAll(sut, [
+    'A run starts here, `--join` included, before anything else',
+    'in a Bash call of its own, and follow the whole output',
+    'A non-zero exit is a STOP: surface its stderr.',
+  ]);
+});
+
 const TOKENS_START = /^### Run-record tokens/;
 
 test('Given the Run ledger section, when read, then it holds the rules of the whole run', () => {
@@ -77,13 +97,23 @@ test('Given the Run ledger section, when read, then it holds the rules of the wh
   ]);
 });
 
+const CROSSING_STUB_START = /^## Boundary crossing/;
 const REBUILD_STUB_START = /^## Rebuild after compaction/;
 const DONE_START = /^## Done/;
 
-test('Given the rebuild stub, when read, then it forbids a reload of the run skill', () => {
+test('Given the crossing stub, when read, then a section that is not in the context is printed before the crossing call', () => {
+  const sut = sliceProse(readRunSkill('core'), CROSSING_STUB_START, REBUILD_STUB_START);
+
+  assertIncludesAll(sut, ['When that section is not in the context, print it before the crossing call']);
+});
+
+test('Given the rebuild stub, when read, then it forbids a reload of the run skill and prints the section first', () => {
   const sut = sliceProse(readRunSkill('core'), REBUILD_STUB_START, DONE_START);
 
-  assertIncludesAll(sut, ['do not load this skill again: the harness attaches it whole']);
+  assertIncludesAll(sut, [
+    'do not load this skill again: the harness attaches it whole',
+    'print the section before any other act, then follow it',
+  ]);
 });
 
 const ROOT = path.resolve(__dirname, '..');

@@ -20,6 +20,8 @@ const USAGE_CASES = [
   ['no argument', []],
   ['a skill name that climbs out of the folder', ['../x']],
   ['an upper-case skill name', ['SKILL']],
+  ['a section name that climbs out of the folder', ['run', '../x']],
+  ['a skill name that climbs after a valid start', ['run/../x']],
 ];
 
 function makeTree(files, rootName = 'tree') {

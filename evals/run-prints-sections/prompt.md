@@ -1,6 +1,6 @@
 ---
 name: run-prints-sections
-description: The run skill prints its start sections with one Bash call before any other step.
+description: The run skill prints its start sections with a Bash call.
 tags: [phase]
 max_turns: 8
 timeout_seconds: 180
