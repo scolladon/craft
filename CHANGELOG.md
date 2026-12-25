@@ -7,6 +7,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Changed
+- In `review`, a new agent, `fixer`, applies the fixes of a round. The session judges the findings, checks each answer and runs the gate. A HIGH or CRITICAL security fix still waits for your approval before its commit. Three or more folds of one step go to the fixer too. Set its model with `models.fixer`; it is pinned to `opus`. The metrics ledger gives it a `fix` row.
+
 ## [4.1.0] - 2026-12-24
 
 ### Added
