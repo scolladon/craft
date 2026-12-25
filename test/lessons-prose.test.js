@@ -90,7 +90,7 @@ test('Given the Lessons hint, when read, then the frontmatter is never injected'
 });
 
 test('Given 1c-int and the Agent spawns slot 1, when read, then both name the lessons hint', () => {
-  const sut = [sliceProse(readRunSkill('load'), INT_LOAD_START, TO_END),sliceProse(RUN_SKILL, SPAWNS_START, AFTER_SPAWNS)];
+  const sut = [sliceProse(readRunSkill('load'), INT_LOAD_START, TO_END), sliceProse(RUN_SKILL, SPAWNS_START, AFTER_SPAWNS)];
 
   const result = sut.map((region) => region.includes('lessons hint') || region.includes('Lessons hint'));
 

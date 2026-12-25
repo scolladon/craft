@@ -28,9 +28,6 @@ pins name their section first, while every section is still in the core. Each mo
 the map, and its pins follow. So parts 1 to 3 each carry some of the test files that must name their
 section before the move. No part is test-only.
 
-**Correction to the design's table.** It gives 12 shims in the core (11 before the phase-skill change).
-That count predates the print call of the **Boundary crossing** stub. Measured: 13 at the end.
-
 Parts run in order, in one shared working tree.
 
 Requirements: 1 → part 5 · 2 → parts 3, 4, 5 · 3 → parts 1, 4, 5 · 4 → parts 1, 4 · 5 → part 4 ·

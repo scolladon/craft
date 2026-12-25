@@ -481,7 +481,7 @@ test('Given every run-ledger.sh invocation the skills, the spec and the hooks na
 test('Given skills/run/SKILL.md §0 step 4, when the open-record region is read, then the heredoc seeds EFFECTIVE between RESOLVE and AWAITING', () => {
   const result = sliceProse(resolveSkill, /^4\. Open the \*\*run record\*\*/, TO_END);
 
-  const resolve =result.indexOf('RESOLVE: <craft flags');
+  const resolve = result.indexOf('RESOLVE: <craft flags');
   const effective = result.indexOf('EFFECTIVE: <Resolution.effective[].id comma-joined>');
   const awaiting = result.indexOf('AWAITING(propose): <ids');
   assert.ok(effective > resolve && resolve >= 0, 'expected EFFECTIVE after RESOLVE');
