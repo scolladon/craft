@@ -99,9 +99,13 @@ change, because the live plugin root is the main checkout. That run's hand-off r
 
  start or --join  ->  skill-text.sh run resolve load     13,962 chars
  Join step 5      ->  skill-text.sh run rebuild          11,027 chars
+ stop, no compaction  ->  the same call as Join step 5
  compaction       ->  skill-text.sh run rebuild load     15,657 chars
  last phase done  ->  skill-text.sh run done              6,065 chars
 ```
+
+The third line is the message a person sends after a `compact` stop, before any compaction: no
+reorient block tells the session to print, so the **Boundary crossing** stub carries the call.
 
 `load` is its own file because the rebuild re-runs steps 0b, 1, 1b, 1c-mem and 1c-int. Without it,
 each compaction would print all of §0.
@@ -204,7 +208,12 @@ At the end of the core, after "Review cadence", in this order:
 ## Boundary crossing
 
 This section applies after a `BOUNDARY(<next>):` stop of walk step 0. Its text is in the `rebuild`
-section, whether or not the session was compacted.
+section, whether or not the session was compacted. When that section is not in the context, print
+it before the crossing call:
+
+```
+"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run rebuild
+```
 
 ## Rebuild after compaction
 
@@ -291,11 +300,14 @@ first paragraph, the four items and the ledger tail stay.
         + done 6,065                                    -31,054
  stubs: §0 644, crossing 173, rebuild 286, done 155      +1,258
  other edits: Run ledger, walk steps 0 and 2               +423
- core                                                    43,977   (bound 45,000)
+ core, trial split                                       43,977
+ print call in the crossing stub, about                    +160
+ core, about                                             44,140   (bound 45,000)
 ```
 
-These figures come from a trial split on the line ranges above. The small edits inside the sections move
-them by a few characters.
+These figures come from a trial split on the line ranges above. The print call of the crossing stub was
+added after the trial, so its line is arithmetic. The small edits inside the sections move the figures
+by a few characters.
 
 The count is the characters of the file on disk, frontmatter included. The harness counts the text after
 replacement, which adds about 22 characters per use of the root on this machine, and the run's arguments.
