@@ -804,3 +804,8 @@ derive-rule-from-escalation implementation turns=78 tool_calls=210 tokens=412638
 derive-rule-from-escalation planning turns=27 tool_calls=59 tokens=5636284 duration_ms=790843 cache_read=5233322 cache_creation=314865 output=88043 avg_ctx=205490 equiv=1357182
 derive-rule-from-escalation review turns=90 tool_calls=140 tokens=5819279 duration_ms=3648719 cache_read=4670806 cache_creation=1021442 output=126847 avg_ctx=63249 equiv=2378302
 derive-rule-from-escalation validation turns=7 tool_calls=8 tokens=261889 duration_ms=18774 cache_read=218950 cache_creation=40639 output=2286 avg_ctx=37086 equiv=84138
+skill-context-split decisions turns=4 tool_calls=9 tokens=126726 duration_ms=18967 cache_read=79290 cache_creation=45696 output=1732 avg_ctx=31249 equiv=73717
+skill-context-split design turns=23 tool_calls=49 tokens=4382330 duration_ms=580872 cache_read=4060436 cache_creation=253678 output=68170 avg_ctx=187572 equiv=1064037
+skill-context-split implementation turns=89 tool_calls=193 tokens=4441923 duration_ms=593573 cache_read=3979840 cache_creation=393054 output=68851 avg_ctx=49136 equiv=1233735
+skill-context-split planning turns=19 tool_calls=34 tokens=2832422 duration_ms=571459 cache_read=2574921 cache_creation=204278 output=53185 avg_ctx=146276 equiv=778803
+skill-context-split review turns=47 tool_calls=91 tokens=3346589 duration_ms=1289948 cache_read=2667670 cache_creation=600816 output=78009 avg_ctx=69544 equiv=1407926
