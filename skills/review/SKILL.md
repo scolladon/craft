@@ -75,6 +75,8 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      ```
      node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/contract-assemble.js" --descriptor-id implementation [--manifest <manifest-path>]
      ```
+     Chain it to the call that appends the last `FINDINGS` line of the cycle. One print serves every
+     fixer of the phase.
      The prompt names the findings by path and never copies their text:
      ```
      <contract block, with the lessons hint of this phase>

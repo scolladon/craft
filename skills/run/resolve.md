@@ -28,6 +28,9 @@
    overrides: they win over the manifest's `pipeline.profile`/`pipeline.skip`/`phases.<id>.harness`/`policy:`
    (the bin merges them at highest precedence).
 
+**One call.** Run 0-driver, 0b, 1 and 1b in one Bash call, and print the exit code of each. Stop
+at the first that must pass and does not: exit 1 of the driver probe is not a failure.
+
 **Join.** `/craft:run --join <run-id>` takes over a run that stopped at a `split` boundary,
 from a new session started in the same directory. These steps replace the rest of §0: the run
 already has its input, its slug and its ledger, and step 2 re-runs what a new session needs.

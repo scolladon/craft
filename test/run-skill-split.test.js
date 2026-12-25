@@ -153,6 +153,19 @@ test('Given the Run ledger section, when its flush rule is read, then only one a
   ]);
 });
 
+const FLAG_STEP_START = /^0a\. /;
+const JOIN_BLOCK_START = /^\*\*Join\.\*\*/;
+
+test('Given the resolve steps, when the block after flag parsing is read, then the first resolve takes one Bash call', () => {
+  const sut = sliceProse(readRunSkill('resolve'), FLAG_STEP_START, JOIN_BLOCK_START);
+
+  assertIncludesAll(sut, [
+    '**One call.**',
+    'Run 0-driver, 0b, 1 and 1b in one Bash call, and print the exit code of each.',
+    'exit 1 of the driver probe is not a failure',
+  ]);
+});
+
 const CROSSING_STUB_START = /^## Boundary crossing/;
 const REBUILD_STUB_START = /^## Rebuild after compaction/;
 const DONE_START = /^## Done/;

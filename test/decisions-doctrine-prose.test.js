@@ -196,6 +196,7 @@ const RULE_TEST_RULES = [
   ['the question hides what was proposed', 'The question does not say which test fired or what was proposed.'],
   ['answers that share a key and a pick are one case', 'Answers that share a key and a pick make one case and one ledger line.'],
   ['answers that pick apart on one key are rejected', 'When their picks differ, spawn no case for that key: its outcome is `rejected counter-case`.'],
+  ['the contract print rides with another call', 'Chain the `contract-assemble.js` call to an append or a read that the step needs.'],
   ['the prompt is closed', 'The prompt holds these fields and nothing else:'],
   ['the answer stays hidden from the breaker', 'Never put the answer, the recommendation, the brief path, the design path, the run id or a ledger path in the prompt.'],
   ['the options are presented neutrally', 'The options are in alphabetical order, in one style, with no "recommended" mark'],
