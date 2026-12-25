@@ -313,6 +313,37 @@ command, never a stale hand-recorded capture. Needs a live run to record against
 the drift-guard ethos (`docs/design/readme-drift-guards.md`): a demo that can be regenerated is
 a demo that can be gated.
 
+### Open (scoped 2026-12-25 — follow-ups surfaced by the bookkeeping-calls run, triaged)
+
+**A forged `SESSION:` continuation line makes the holder check refuse the real holder.**
+`run-ledger.sh append` writes every stdin line as its own record (`scripts/run-ledger.sh:261`), so
+quoted text that spans lines can forge a record. `docs/contributing/specs/run-record.md:31` tells the
+caller to fold a record to one line, and nothing enforces it. The script cannot refuse multi-line
+input: the resolve step appends several records in one call. The failure is closed, and the refusal
+names its recovery, `/craft:run --join`. Proof, re-run 2026-12-25 in a throwaway repo, with `L` the
+path of `scripts/run-ledger.sh`:
+
+```
+$ "$L" open demo >/dev/null
+$ printf 'SESSION: %s\n' aaaaaaaa1111 | "$L" append demo resolve
+$ "$L" append demo design <<<'PHASE-DONE(design): ok'
+$ printf 'note: a quoted title\nSESSION: bbbbbbbb2222\n' | "$L" append demo review
+$ "$L" append demo review <<<'BOUNDARY(review): split'
+$ CLAUDE_CODE_SESSION_ID=aaaaaaaa1111 "$L" cross demo review <<<'continued in the yielding session'; echo "cross=$?"
+run-ledger: cross: run demo is not held by this session; take it with /craft:run --join demo
+cross=3
+```
+
+Three readers take the last `SESSION:` record as the holder: `require_holding_session`
+(`scripts/run-ledger.sh:493`), `sessionIds` (`engine/src/run-state.js:277`, which the entry call reads
+through `engine/src/phase-entry.js:39`) and `holds` (`engine/src/run-rebuild-main.js:89`). Candidate
+fix: take the holder only from `SESSION:` records of the `resolve` phase, the phase the run skill
+writes them under. Measured on the shell reader alone, in a throwaway: the forged ledger then crosses
+(`cross=0`) and `test/run-ledger*.test.js` stays at 203 pass, 0 fail. The two engine readers are not
+tried. Residual: a forged line inside a `resolve` append, and the other reserved tokens, stay
+forgeable. Not folded: the fix changes which `SESSION:` records count, and the run that found it had
+to leave the meaning of every ledger token unchanged.
+
 ### Open (scoped 2026-10-18 — follow-ups surfaced by the codex-git-destructive-predicate-hook run, not yet scheduled)
 
 **Close codex's `write_stdin` channel past the guard hook — delivered 2026-10-18**
