@@ -85,7 +85,7 @@ The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `st
    ledger) or was never opened. Skip steps 2–6 and follow **Closed run** below. Never
    re-`open` the run.
 2. **Re-derive the Resolution.** Re-run §0 steps 0b, 1 and 1b with the flags on the
-   ledger's last `RESOLVE:` line; re-`load()` the memory store (1c-mem) and re-`consult()`
+   ledger's last `resolve RESOLVE:` line; re-`load()` the memory store (1c-mem) and re-`consult()`
    the intention view (1c-int), and re-run
    `driver-state.sh active` (no ledger token records it: the env is the source of truth).
 3. **Pipe that Resolution into `run-state`:**

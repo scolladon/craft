@@ -79,16 +79,18 @@ function locate({ runId }, ports) {
 
 const callerOf = ({ env }) => env.CLAUDE_CODE_SESSION_ID ?? '';
 
-// The text after the prefix on the run's last record that opens with it, or null.
-function lastValueOf({ runId }, located, prefix, ports) {
-  const lines = ports.readFile(ledgerPathOf(located)).split('\n');
-  const last = recordsForRun(lines, runId).findLast(({ record }) => record.startsWith(prefix));
+const recordsOf = ({ runId }, located, ports) =>
+  recordsForRun(ports.readFile(ledgerPathOf(located)).split('\n'), runId);
+
+// The text after the prefix on the last record that opens with it, or null.
+function lastValueOf(records, prefix) {
+  const last = records.findLast(({ record }) => record.startsWith(prefix));
   return last ? last.record.slice(prefix.length).trim() : null;
 }
 
 // No SESSION record holds for everyone. One with an empty id holds for a session with none.
 function holds(request, located, ports) {
-  const holder = lastValueOf(request, located, SESSION_PREFIX, ports);
+  const holder = lastValueOf(recordsOf(request, located, ports), SESSION_PREFIX);
   return holder === null || holder === callerOf(ports);
 }
 
@@ -119,8 +121,10 @@ function printClosed({ runId }, ports) {
   return EXIT_OK;
 }
 
+// Another phase may append quoted text that opens a line: its flags are never applied.
 function flagsOf(request, located, ports) {
-  const text = lastValueOf(request, located, RESOLVE_PREFIX, ports);
+  const own = recordsOf(request, located, ports).filter(({ phase }) => phase === RESOLVE_PHASE);
+  const text = lastValueOf(own, RESOLVE_PREFIX);
   if (text === null) throw new Error('no RESOLVE: line on the ledger');
   const flags = parseResolveFlags(text);
   if (!flags.ok) throw new Error(flags.reason);

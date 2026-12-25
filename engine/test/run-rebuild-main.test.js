@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basename } from 'node:path';
 import { main } from '../src/run-rebuild-main.js';
+import { mulberry32 } from '../test-helpers/git-differential-harness.js';
 import { makeCaptureIo } from '../test-helpers/capture-io.js';
 
 const RUN = 'demo';
@@ -298,6 +299,56 @@ test('Given two RESOLVE lines, when run-rebuild runs, then the last one gives th
   assert.deepEqual(argsOf(world, RESOLVE).slice(1), ['--profile', 'lean', '--skip', 'design']);
   assert.match(argsOf(world, RESOLVE)[0], /pipeline[/\\]default\.yml$/);
   assert.match(io.stdout.joined(), /\ncraft-rebuild: flags --profile lean --skip design, manifest none\n/);
+});
+
+test('Given a RESOLVE record under another phase, when run-rebuild runs, then the resolve record gives the flags', () => {
+  const world = rebuildWorld({ ledger: [resolveLine('none'), 'demo review RESOLVE: --policy push=always'] });
+  const io = makeIo();
+  const sut = main;
+
+  sut([RUN], io, world.deps);
+
+  assert.deepEqual(argsOf(world, RESOLVE).slice(1), []);
+  assert.match(io.stdout.joined(), /\ncraft-rebuild: flags none, manifest none\n/);
+});
+
+const LEDGER_SEED = 20261225;
+const SEEDED_LEDGERS = 300;
+const MAX_SEEDED_LINES = 6;
+const OTHER_PHASES = ['review', 'implementation', 'design', 'resolver', 'resolve-x', 'x-resolve'];
+const OWN_RECORD = 'demo resolve RESOLVE: ';
+
+// Each ledger mixes records of the resolve phase with look-alikes under other phases.
+function seededLedgers(seed, count) {
+  const random = mulberry32(seed);
+  const below = (limit) => Math.floor(random() * limit);
+  const lineAt = (ledger, line) => {
+    const phase = random() < 0.4 ? 'resolve' : OTHER_PHASES[below(OTHER_PHASES.length)];
+    const owner = phase === 'resolve' ? 'own' : 'forged';
+    return `demo ${phase} RESOLVE: --profile ${owner}-${ledger}-${line}`;
+  };
+  return Array.from({ length: count }, (_, ledger) =>
+    Array.from({ length: 1 + below(MAX_SEEDED_LINES) }, (__, line) => lineAt(ledger, line)));
+}
+
+function flagsUsedBy(ledger) {
+  const world = rebuildWorld({ ledger });
+  main([RUN], makeIo(), world.deps);
+  return callOf(world, RESOLVE)?.args.slice(2) ?? null;
+}
+
+function flagsOfResolvePhase(ledger) {
+  const own = ledger.findLast((line) => line.startsWith(OWN_RECORD));
+  return own ? own.slice(OWN_RECORD.length).split(' ') : null;
+}
+
+test(`Given ${SEEDED_LEDGERS} ledgers of seed ${LEDGER_SEED}, when run-rebuild runs on each, then only a resolve record gives the flags`, () => {
+  const sut = flagsUsedBy;
+  const ledgers = seededLedgers(LEDGER_SEED, SEEDED_LEDGERS);
+
+  const result = ledgers.map(sut);
+
+  assert.deepEqual(result, ledgers.map(flagsOfResolvePhase));
 });
 
 test('Given a --config, when run-rebuild runs, then the named manifest is linted and resolved', () => {

@@ -317,7 +317,7 @@ test('Given the run-record tokens, when the list is read, then it names the boun
 test('Given the Rebuild section, when step 2 is read, then it re-derives from the last RESOLVE line', () => {
   const sut = sliceProse(rebuild, REBUILD_STEP_2, REBUILD_STEP_3);
 
-  assert.ok(sut.includes("last `RESOLVE:` line"));
+  assert.ok(sut.includes('last `resolve RESOLVE:` line'));
 });
 
 test('Given the reorient hook, when the rebuild list is read, then it names the last RESOLVE line', () => {

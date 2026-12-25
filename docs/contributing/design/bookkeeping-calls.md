@@ -212,7 +212,8 @@ run-rebuild.js <run-id> --cross <next> <<<'<outcome>'  on the plugin's continue 
            then a SESSION: line, when the last one names another session
  2 run-ledger.sh locate               nothing -> say so, print the rebuild text, exit 0
  3 holder check on the ledger         another session -> exit 3, nothing on stdout
- 4 last RESOLVE: line -> flags        config-resolve.js, manifest-lint.sh, pipeline-resolve.js
+ 4 last RESOLVE: line of phase        config-resolve.js, manifest-lint.sh, pipeline-resolve.js
+   resolve -> flags
  5 run-state.js, driver-state.sh active
  6 print
 ```
@@ -229,7 +230,8 @@ Exits 1, 2 and 3 keep the meaning they have for `cross`. Exit 4 still prints the
 text, so the session can do the steps by hand. After an exit 4 with a crossing made, the next call has
 no `--cross`.
 
-**The flags.** The `RESOLVE:` line is text a session wrote. The module splits it on blanks and accepts
+**The flags.** The `RESOLVE:` line is text a session wrote. Only one under the `resolve` phase is read:
+text another phase appends can open a line with the same word. The module splits it on blanks and accepts
 `none`, or pairs of `--config`, `--profile`, `--skip`, `--harness`, `--policy`, `--boundaries` with one
 value. Anything else is exit 4 and stderr quotes it (D-1). The flags reach the bins as an argument list,
 never through a shell. `--config` goes to `config-resolve.js`. Without it the manifest is
