@@ -53,9 +53,8 @@ Runs in parallel with the validation phase's background run.
       new is written for it. A triage EXCEPTION the background harness lands after this
       step gets the same triage before `propose`.
    2. **Triage** each finding to one verdict, folded or deferred, by the invariant's rule.
-   3. **Fold:** the session makes each fix itself under the invariant's fold limits, then
-      appends `FOLDED(<file>): <finding> -> <sha>` after the fold commit, one line per
-      locus file.
+   3. **Fold:** make each fix under the invariant's **Fold** rule, which can hand a batch to a fixer, then
+      append `FOLDED(<file>): <finding> -> <sha>` after the fold commit, one line per locus file.
    4. **Defer** the rest through `run-ledger.sh defer <run-id> documentation` (the run
       skill's shimmed `$ledger`), one entry per finding with its re-runnable proof. With
       no open run (standalone), `defer` refuses: list the findings in the final output.

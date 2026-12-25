@@ -26,7 +26,8 @@ const PER_SPAWN_PHRASE = 'allowance is per spawn';
 const DEGRADED_SKIP_PHRASE = 'later spawns and retries skip straight to the fallback';
 const IN_FLIGHT_PHRASE = 'a retry already in flight finishes on its tier';
 const BARE_SUBSTRING_GUARD_PHRASE = 'never a bare substring';
-const RETIRED_SKILL_PHRASE = '(model down/overloaded/unknown';
+const UNNAMED_ROLE_PHRASE = 'a role the descriptor does not name uses its agent-def pin';
+const RETIRED_SKILL_PHRASE ='(model down/overloaded/unknown';
 const RETIRED_MODEL_SPEC_PHRASES = [
   'a model-availability error marks the tier degraded',
   'the model is down, overloaded, or returns an availability error',
@@ -84,6 +85,18 @@ test("Given skills/run/SKILL.md and docs/contributing/specs/model.md, when the r
   const expected = resolutionChainOf(modelSpec);
 
   assert.strictEqual(sut, expected);
+});
+
+test('Given the core and the model page, when the resolution rule is read, then a role the descriptor does not name uses its agent-def pin in both', () => {
+  const sut = {
+    'the invariant bullet': invariantBullet(),
+    'the model.md Resolution order bullet': sliceProse(
+      modelSpec, /^- \*\*Resolution order\*\*/, /^- \*\*Transient-overload retry\*\*/),
+  };
+
+  for (const [label, text] of Object.entries(sut)) {
+    assertIncludesEvery(text, [UNNAMED_ROLE_PHRASE], label);
+  }
 });
 
 test('Given the Model resolution & fallback bullet of skills/run/SKILL.md, when it is read, then it names both full tokens and both overload markers', () => {

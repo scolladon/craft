@@ -3,10 +3,16 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { sliceProse, assertIncludesAll } = require('./helpers/region-slice');
+const { FROM_TOP, sliceProse, normaliseWhitespace, assertIncludesAll } = require('./helpers/region-slice');
+const { readRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
 const review = fs.readFileSync(path.join(ROOT, 'skills', 'review', 'SKILL.md'), 'utf8');
+const runCore = readRunSkill('core');
+
+const RESOLVE_HEADING = /^## 0 — Resolve/;
+const FIXER_APPLIES = '`craft:fixer` applies ALL accepted findings';
+const ARCHETYPE_LINES_WITH_FINDINGS = 2;
 
 const DESCRIPTION_START = /^description:/;
 const FRONTMATTER_END = /^---$/;
@@ -129,4 +135,20 @@ test('Given step 5, when a HIGH or CRITICAL security fix comes back, then it is 
     'another direction for the second fixer, or drop the change',
     'Never commit it without approval',
   ]);
+});
+
+test('Given the opening of the run skill, when read, then the session judges the review findings', () => {
+  const sut = sliceProse(runCore, FROM_TOP, RESOLVE_HEADING);
+
+  assertIncludesAll(sut, ['judges review findings']);
+  assert.ok(!sut.includes('applies review fixes'));
+});
+
+test('Given the archetype list, when read, then the fixer applies the accepted findings', () => {
+  const sut = normaliseWhitespace(runCore);
+
+  const result = sut.split(FIXER_APPLIES).length - 1;
+
+  assert.strictEqual(result, ARCHETYPE_LINES_WITH_FINDINGS);
+  assert.ok(!sut.includes('apply ALL findings'));
 });

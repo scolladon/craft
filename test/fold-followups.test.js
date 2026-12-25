@@ -44,7 +44,10 @@ const BOUNDARY_PHRASES = ['git diff --name-only <base>...HEAD',
   'in at most one file outside the diff', 'contradicts what the diff now makes true',
   'add no feature behaviour', 'gates.part', 'outside the executing-harness run',
   'never while a role agent is working in the tree'];
-const AUTHORING_PHRASE = 'run-ledger.sh defer';
+const FOLD_BATCH_PHRASES = ['Three or more folds of one step go to one `craft:fixer` instead',
+  'the contract block of `implementation`', 'one commit per fold',
+  'The session checks each commit and appends its line'];
+const AUTHORING_PHRASE ='run-ledger.sh defer';
 const FOLD_PHRASE = 'fold in-scope findings';
 const RETIRED_DESCRIPTION_PHRASE = 'author follow-ups';
 const RETIRED_FILE_REST_PHRASE = 'file the rest';
@@ -64,10 +67,26 @@ test('Given the run skill\'s impacts invariant, when its region is read, then it
   }
 });
 
+test('Given the run skill\'s impacts invariant, when a step has three folds, then one fixer makes them and the session keeps the check', () => {
+  const sut = invariant;
+
+  for (const phrase of FOLD_BATCH_PHRASES) {
+    assert.ok(sut.includes(phrase), `missing: ${phrase}`);
+  }
+});
+
 test('Given the documentation skill\'s synthesis step, when its region is read, then it keeps the late harness EXCEPTION triage', () => {
   const sut = synthesis;
 
   assert.ok(sut.includes(HARNESS_EXCEPTION_PHRASE));
+});
+
+test('Given the documentation skill\'s fold sub-step, when read, then it follows the invariant\'s Fold rule and sets no threshold of its own', () => {
+  const sut = synthesis;
+
+  assert.ok(sut.includes('make each fix under the invariant\'s **Fold** rule'));
+  assert.ok(!sut.includes('the session makes each fix itself'));
+  assert.ok(!sut.includes('hree or more folds'));
 });
 
 test('Given the run skill\'s impacts invariant, when its region is read, then it states the scope boundary and what a fold may change', () => {

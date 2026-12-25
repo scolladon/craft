@@ -8,7 +8,7 @@ argument-hint: <backlog-id | path/to/spec.md | "feature description">
 
 You are running the craft workflow. The SESSION is the orchestrator: it resolves the
 input, talks to the user (rulings, escalations, merge confirmation), verifies every
-delegated artifact, applies review fixes, runs phase-boundary gates, and owns all
+delegated artifact, judges review findings, runs phase-boundary gates, and owns all
 synthesis (run record, backlog follow-ups, PR body). Heavy work runs in the craft role
 agents per each phase skill's instructions.
 
@@ -362,9 +362,9 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    - `specification`: verify artifact; conversation if no `role` field (decisions, which spawns
      `craft:rule-breaker` at most once, from its own step 4)
    - `construction`: verify each part; run phase gate per gate-cadence invariant
-   - `harness` (`harness-read ∈ contract`): apply ALL findings; converge per the
+   - `harness` (`harness-read ∈ contract`): `craft:fixer` applies ALL accepted findings; converge per the
      `phase.harness` knobs (dimensions/passes/max_cycles/convergence — `craft:review` reads them)
-   - `refinement`: judgment (scan + scoping); apply ALL findings
+   - `refinement`: judgment (scan + scoping); `craft:fixer` applies ALL accepted findings
    - `harness` (`harness-exec ∈ contract`): start background run with the `phase.harness`
      tool/scope/incremental (`craft:validation` reads them); gate `propose`
      on triage completion (see invariants below)
@@ -515,6 +515,9 @@ bring their own `procedure`, dispatched verbatim (step 2).
   executing-harness started ends its line with `(outside the executing-harness run)`,
   which is how the PR trailer names it. A fold adds no feature behaviour, so it never
   triggers the scope-expansion rule above.
+  Three or more folds of one step go to one `craft:fixer` instead: the contract block of
+  `implementation`, the findings and these limits in the prompt, one commit per fold. The session
+  checks each commit and appends its line.
 
   **Defer**: through `run-ledger.sh defer <run-id> <phase>`, one entry on stdin:
 
@@ -575,7 +578,8 @@ bring their own `procedure`, dispatched verbatim (step 2).
   `models.<role>` → the descriptor's `model:` field (the canonical per-role tier;
   the agent-def frontmatter pin is the Claude binding of that same tier) →
   `models.fallback` → engine default `sonnet` → session model (pass the resolved
-  tier as the spawn's model param). If a spawn dies on a model-availability error
+  tier as the spawn's model param). A role the descriptor does not name uses its agent-def pin.
+  If a spawn dies on a model-availability error
   (NOT a task blocker, which uses the blocker protocol), classify it. A transient
   overload (`529` as an HTTP status or API error code, never a bare substring, or
   `overloaded_error`) is retried ONCE on the same tier, immediately (the harness

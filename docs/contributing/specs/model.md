@@ -25,7 +25,8 @@ adapter:
 
 - **Resolution order**: `manifest models.<role>` → the descriptor's `model:` field (the
   canonical per-role tier; the agent-def frontmatter pin is the Claude binding of that same
-  tier) → `models.fallback` → engine default `sonnet` → session model. This is the single
+  tier) → `models.fallback` → engine default `sonnet` → session model. A role the descriptor does
+  not name uses its agent-def pin. This is the single
   source of truth; keep it identical to the "Model resolution & fallback" block in
   `skills/run/SKILL.md`.
 - **Transient-overload retry**: a spawn that dies on a transient overload is respawned once on
