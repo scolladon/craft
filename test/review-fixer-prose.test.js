@@ -9,6 +9,7 @@ const { readRunSkill } = require('./helpers/run-skill');
 const ROOT = path.resolve(__dirname, '..');
 const review = fs.readFileSync(path.join(ROOT, 'skills', 'review', 'SKILL.md'), 'utf8');
 const runCore = readRunSkill('core');
+const refactoring = fs.readFileSync(path.join(ROOT, 'skills', 'refactoring', 'SKILL.md'), 'utf8');
 
 const RESOLVE_HEADING = /^## 0 — Resolve/;
 const FIXER_APPLIES = '`craft:fixer` applies ALL accepted findings';
@@ -148,6 +149,12 @@ test('Given step 5, when a HIGH or CRITICAL security fix comes back, then it is 
     'another direction for the second fixer, or drop the change',
     'Never commit it without approval',
   ]);
+});
+
+test('Given the refactoring skill, when its re-review is read, then it runs the review procedure', () => {
+  const sut = normaliseWhitespace(refactoring);
+
+  assertIncludesAll(sut, ['**Re-review, scoped to the refactor diff only**, via craft:review\'s procedure']);
 });
 
 test('Given the opening of the run skill, when read, then the session judges the review findings', () => {
