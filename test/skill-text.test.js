@@ -159,7 +159,7 @@ function inARunOfItsOwn(ledger) {
 async function loadEntry() {
   const { main } = await import('../engine/src/phase-enter-main.js');
   const ledger = 'ledger.md';
-  const scratchFolder = () => ({ placeholder: path.join(os.tmpdir(), 'craft-enter.XXXXXX'), save: (name) => `${name}.txt` });
+  const scratchFolder = () => ({ standIn:path.join(os.tmpdir(), 'craft-enter.XXXXXX'), save: (name) => `${name}.txt` });
   const deps = {
     run: inARunOfItsOwn(ledger),
     scratchFolder,

@@ -2,9 +2,9 @@
  * `bounded-output` — lay several text blocks out as one output under a length bound.
  * A block that does not fit is named at the top, with the way to read it.
  *
- * frame: { label, head, placeholder }   `head` holds the header lines the caller owns
+ * frame: { label, head, standIn }   `head` holds the header lines the caller owns
  * block: { name, title, text, printCall? }
- * folder: { placeholder, save(name, text) }   `save` returns the path it wrote
+ * folder: { standIn, save(name, text) }   `save` returns the path it wrote
  */
 
 const NONE_PRINTED = 'nothing';
@@ -28,9 +28,9 @@ function render({ label, head }, printed, leftOutLines) {
   return header.map(closed).join('') + printed.map(section).join('');
 }
 
-// A path is not known before the block is saved: the placeholder stands in with the same length.
+// A path is not known before the block is saved: a stand-in of the same length is counted.
 function fits(frame, printed, leftOut, limit) {
-  const pathOf = (name) => `${frame.placeholder}/${name}.txt`;
+  const pathOf = (name) => `${frame.standIn}/${name}.txt`;
   const lines = leftOut.map((block) => leftOutLine(frame.label, block, pathOf));
   return render(frame, printed, lines).length <= limit;
 }
@@ -46,7 +46,7 @@ export function layOut(frame, blocks, limit) {
 }
 
 export function composeOutput(frame, blocks, limit, folder) {
-  const placed = { ...frame, placeholder: folder.placeholder };
+  const placed = { ...frame, standIn: folder.standIn };
   const { printed, leftOut } = layOut(placed, blocks, limit);
   const saveOf = (name, text) => folder.save(name, text);
   const lines = leftOut.map((block) => leftOutLine(frame.label, block, saveOf));

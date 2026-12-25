@@ -26,7 +26,7 @@ export function scratchFolder(prefix) {
   const stem = join(tmpdir(), prefix);
   let folder = null;
   return {
-    placeholder: `${stem}${UNIQUE_SUFFIX}`,
+    standIn: `${stem}${UNIQUE_SUFFIX}`,
     save(name, text) {
       folder ??= mkdtempSync(stem);
       const path = join(folder, `${name}.txt`);

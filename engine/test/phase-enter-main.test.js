@@ -43,7 +43,7 @@ function makeWorld({ answers = {}, ledger = [], files = {}, env = { CLAUDE_CODE_
   };
   const saved = [];
   const scratchFolder = () => ({
-    placeholder: `${SCRATCH}XXXXXX`,
+    standIn:`${SCRATCH}XXXXXX`,
     save(name, text) {
       saved.push({ name, text, callsBefore: calls.length });
       return `${SCRATCH}Ab12Cd/${name}.txt`;
@@ -452,7 +452,7 @@ test('Given a skill that does not fit, when phase-enter runs, then it is left ou
 
 test('Given a file that cannot be saved, when phase-enter runs, then it names the cause, prints nothing and exits 1', () => {
   const world = makeWorld({ answers: HINTS });
-  const scratchFolder = () => ({ placeholder: SCRATCH, save: () => { throw new Error('disk full'); } });
+  const scratchFolder = () => ({ standIn:SCRATCH, save: () => { throw new Error('disk full'); } });
   const io = makeCaptureIo();
   const sut = main;
 

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { composeOutput, layOut } from '../src/bounded-output.js';
 import { seeded } from '../test-helpers/seeded-random.js';
 
-const PLACEHOLDER = '/scratch/tool.XXXXXX';
-const FRAME = { label: 'tool', head: ['tool: first line'], placeholder: PLACEHOLDER };
+const STAND_IN = '/scratch/tool.XXXXXX';
+const FRAME = { label: 'tool', head: ['tool: first line'], standIn: STAND_IN };
 const AMPLE = 10_000;
 
 const blockOf = (name, size) => ({ name, title: `${name} title`, text: 'x'.repeat(size) });
@@ -13,7 +13,7 @@ function folderSpy() {
   const saved = [];
   return {
     saved,
-    placeholder: PLACEHOLDER,
+    standIn: STAND_IN,
     save(name, text) {
       saved.push({ name, text });
       return `/scratch/tool.a1b2c3/${name}.txt`;

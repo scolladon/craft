@@ -30,13 +30,13 @@ test('Given a scratch folder, when two texts are saved, then they share one fold
   assert.deepEqual(result.map((path) => readFileSync(path, 'utf8')), ['one', 'two']);
 });
 
-test('Given a saved text, when its path is compared with the placeholder, then both have the same length', (t) => {
+test('Given a saved text, when its path is compared with the stand-in, then both have the same length', (t) => {
   const sut = scratchFolder(prefixOf('length'));
 
   const result = sut.save('contract', 'text');
   t.after(() => rmSync(dirname(result), { recursive: true, force: true }));
 
-  assert.equal(result.length, `${sut.placeholder}/contract.txt`.length);
+  assert.equal(result.length, `${sut.standIn}/contract.txt`.length);
 });
 
 test('Given a child that writes and exits, when it is run, then its code, stdout and stderr come back', () => {

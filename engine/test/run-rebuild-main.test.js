@@ -50,7 +50,7 @@ function makeWorld({ answers = {}, ledger = [], env = { CLAUDE_CODE_SESSION_ID: 
   };
   const saved = [];
   const scratchFolder = () => ({
-    placeholder: `${SCRATCH}XXXXXX`,
+    standIn:`${SCRATCH}XXXXXX`,
     save(name, text) {
       saved.push({ name, text });
       return `${SCRATCH}Ab12Cd/${name}.txt`;
