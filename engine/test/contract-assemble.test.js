@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -194,6 +196,22 @@ test('Given --descriptor-id review, when contract-assemble runs, then stdout con
   assert.ok(result.stdout.includes('Read-only'), 'harness-read marker "Read-only" must be present');
   assert.ok(result.stdout.includes('findings'), 'harness-read marker "findings" must be present');
   assert.ok(result.stdout.includes('Zero findings'), 'harness-read marker "Zero findings" must be present');
+});
+
+// ─── output larger than a pipe buffer ────────────────────────────────────────
+
+test('Given a manifest context larger than a pipe buffer, when the bin output is read through a pipe, then every character arrives', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'contract-assemble-test-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const context = 'x'.repeat(100_000);
+  const manifestPath = join(folder, 'workflow.md');
+  writeFileSync(manifestPath, `---\ncontext: |\n  ${context}\n---\n`);
+  const sut = run;
+
+  const result = sut(['--descriptor-id', 'design', '--manifest', manifestPath]);
+
+  assert.equal(result.status, 0, `Expected exit 0; stderr: ${result.stderr}`);
+  assert.ok(result.stdout.includes(context), `context cut; stdout holds ${result.stdout.length} characters`);
 });
 
 // ─── --descriptor-json via stdin ("-"): source==='-' guard ───────────────────

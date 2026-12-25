@@ -1,0 +1,54 @@
+/**
+ * `bounded-output` — lay several text blocks out as one output under a length bound.
+ * A block that does not fit is named at the top, with the way to read it.
+ *
+ * frame: { label, head, placeholder }   `head` holds the header lines the caller owns
+ * block: { name, title, text, printCall? }
+ * folder: { placeholder, save(name, text) }   `save` returns the path it wrote
+ */
+
+const NONE_PRINTED = 'nothing';
+
+const closed = (text) => text.replace(/\n*$/, '\n');
+
+const section = ({ title, text }) => `===== ${title} =====\n${closed(text)}`;
+
+export function savedLine(label, name, path, text) {
+  return `${label}: ${name} saved, read it whole: ${path} (${text.length} characters)`;
+}
+
+function leftOutLine(label, { name, text, printCall }, pathOf) {
+  if (printCall) return `${label}: ${name} left out, print it in a call of its own: ${printCall}`;
+  return savedLine(label, name, pathOf(name, text), text);
+}
+
+function render({ label, head }, printed, leftOutLines) {
+  const names = printed.map(({ name }) => name).join(', ') || NONE_PRINTED;
+  const header = [...head, ...leftOutLines, `${label}: printed below: ${names}`];
+  return header.map(closed).join('') + printed.map(section).join('');
+}
+
+// A path is not known before the block is saved: the placeholder stands in with the same length.
+function fits(frame, printed, leftOut, limit) {
+  const pathOf = (name) => `${frame.placeholder}/${name}.txt`;
+  const lines = leftOut.map((block) => leftOutLine(frame.label, block, pathOf));
+  return render(frame, printed, lines).length <= limit;
+}
+
+export function layOut(frame, blocks, limit) {
+  if (fits(frame, blocks, [], limit)) return { printed: blocks, leftOut: [] };
+  return blocks.reduce(({ printed, leftOut }, block, at) => {
+    const undecided = blocks.slice(at + 1);
+    return fits(frame, [...printed, block], [...leftOut, ...undecided], limit)
+      ? { printed: [...printed, block], leftOut }
+      : { printed, leftOut: [...leftOut, block] };
+  }, { printed: [], leftOut: [] });
+}
+
+export function composeOutput(frame, blocks, limit, folder) {
+  const placed = { ...frame, placeholder: folder.placeholder };
+  const { printed, leftOut } = layOut(placed, blocks, limit);
+  const saveOf = (name, text) => folder.save(name, text);
+  const lines = leftOut.map((block) => leftOutLine(frame.label, block, saveOf));
+  return render(frame, printed, lines);
+}
