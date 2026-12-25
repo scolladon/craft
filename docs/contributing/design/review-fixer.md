@@ -84,8 +84,10 @@ session cannot act on it. The skill tells it to apply every fix itself.
 
 ## Requirements
 
-- **R1.** In `review`, and in the re-review of `refactoring`, every fix commit comes from a fixer
-  sub-agent. The session edits no file of the change there.
+- **R1.** In `review`, and in the re-review of `refactoring`, every fix is written by a fixer
+  sub-agent, which also commits it. The one exception is a held security fix: the fixer writes it
+  and the session commits it after the owner's approval. The session edits no file of the change
+  there.
 - **R2.** The session keeps: the verdict on each finding, the direction of an `INVARIANT:` fix, the
   security gate, the check of the hand-back, the round gate, every ledger line.
 - **R3.** A normal round costs the session one spawn call and at most three calls to check, read and gate.
