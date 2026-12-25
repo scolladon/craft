@@ -27,7 +27,7 @@ const DEGRADED_SKIP_PHRASE = 'later spawns and retries skip straight to the fall
 const IN_FLIGHT_PHRASE = 'a retry already in flight finishes on its tier';
 const BARE_SUBSTRING_GUARD_PHRASE = 'never a bare substring';
 const UNNAMED_ROLE_PHRASE = 'a role the descriptor does not name uses its agent-def pin';
-const RETIRED_SKILL_PHRASE ='(model down/overloaded/unknown';
+const RETIRED_SKILL_PHRASE = '(model down/overloaded/unknown';
 const RETIRED_MODEL_SPEC_PHRASES = [
   'a model-availability error marks the tier degraded',
   'the model is down, overloaded, or returns an availability error',
