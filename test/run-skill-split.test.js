@@ -77,7 +77,7 @@ const printSections = (sections) => execFileSync('bash', [SKILL_TEXT, 'run', ...
 const sectionFiles = () =>
   fs.readdirSync(RUN_SKILL_DIR).filter((file) => file.endsWith('.md') && file !== 'SKILL.md').sort();
 
-test('Given the print calls of the core, when run, then each moment is under 28,000 characters with no unfilled root, and every section file is printed by one call', () => {
+test('Given the print calls of the core, when run, then each moment is under 28,000 characters with no unfilled root, and every section file is printed by at least one call', () => {
   const sut = [...readRunSkill('core').matchAll(PRINT_CALL)].map((match) => match[1]);
 
   const result = sut.map(printSections);

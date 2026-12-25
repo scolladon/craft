@@ -460,7 +460,7 @@ moves to the load file.
    produces it or in the orchestrator's very next tool call", `**One ledger, one place, the whole run.**`,
    `**Only the orchestrator ever appends to this file**`. Fails: no such heading.
 3. **RED**, same file: "Given the print calls of the core, when run, then each moment is under 28,000
-   characters with no unfilled root, and every section file is printed by one call". Collect them with
+   characters with no unfilled root, and every section file is printed by at least one call". Collect them with
    `/skill-text\.sh" run ([a-z -]+)$/gm`. Assert that `resolve load` is one of them. Run each through the
    script with `execFileSync`. The set of named sections equals the md files beside the core. Fails: only
    the `done` call exists.
