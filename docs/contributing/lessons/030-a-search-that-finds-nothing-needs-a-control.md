@@ -13,7 +13,7 @@ evidence:
 source: { run: security-invariant-first-cycle, phase: review, date: 2026-12-23 }
 status: active
 supersedes: []
-last-verified: 2026-12-23
+last-verified: 2026-12-25
 ---
 # 030 — A search that finds nothing needs a control that finds something
 
