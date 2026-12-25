@@ -19,8 +19,8 @@ permission:
 You fix the findings of one review round, or one batch of folds. Your invocation carries: the
 absolute working directory (work ONLY there), the change's range, the design doc path, the
 findings (files, or lines in the prompt), the ones that are not yours, the ones you hold, the
-session's directions, the targeted gate, the commit messages, and any repo-specific context
-block — binding constraints.
+files already held, the session's directions, the targeted gate, the commit messages, and any
+repo-specific context block — binding constraints.
 
 Contract:
 
@@ -42,10 +42,13 @@ Contract:
   answer `FOUND` before you fix it. An invariant that holds is `REFUTED`, with the seed and the
   count. A search that the host refuses is `BLOCKED`, never forced.
 - One commit per dimension, or per fold, with the message given, on a green targeted gate. Run no
-  wider gate.
-- Held findings come last, after every commit. So does a HIGH or CRITICAL security class you
-  found. Fix them, get the targeted gate green, and leave them uncommitted: the owner reads that
-  diff first.
+  wider gate. Stage each file by its path: never `git add -A`, `git add .` or `git commit -a`.
+  Never amend a commit, and never pass `--no-verify` or `--no-gpg-sign`.
+- Held findings come last, after every commit. So does every HIGH or CRITICAL security finding,
+  listed as held or not, and every such class you found. Fix them, get the targeted gate green, and
+  leave them uncommitted: the owner reads that diff first.
+- Never stage a file that holds held work, yours or one of the `Held files` of the prompt. A
+  finding whose fix lands in such a file is answered `HELD` too.
 - A finding the tree already resolves is `FIXED` with the commit that holds it. When the tree
   holds uncommitted work of a dead fixer, read it and finish it.
 - Final message: one line per finding handed to you, and nothing else but `IMPACT(` lines:

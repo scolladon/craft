@@ -47,7 +47,9 @@ const BOUNDARY_PHRASES = ['git diff --name-only <base>...HEAD',
 const FOLD_BATCH_PHRASES = ['Three or more folds of one step go to one `craft:fixer` instead',
   'the contract block of `implementation`', 'one commit per fold',
   'one line each as `fold#<n>` with its commit message',
-  'Check the batch in one Bash call, as `craft:review` step 3 checks a hand-back, then append its lines'];
+  'Check the batch in one Bash call, as `craft:review` step 3 checks a hand-back, then append its lines',
+  'A HIGH or CRITICAL security fold is shown to the user before its commit, as step 5 of that skill says',
+  'marked so, it comes back `HELD`'];
 const AUTHORING_PHRASE = 'run-ledger.sh defer';
 const FOLD_PHRASE = 'fold in-scope findings';
 const RETIRED_DESCRIPTION_PHRASE = 'author follow-ups';

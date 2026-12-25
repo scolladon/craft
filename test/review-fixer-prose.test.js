@@ -49,25 +49,31 @@ test('Given step 3, when the spawn is read, then one fixer takes every dimension
     '--descriptor-id implementation',
     'never copies their text',
     'Held: security#1',
+    'Held files: <path> <path>',
     'every HIGH or CRITICAL security finding',
+    '`Held files` is there only for a later fixer of the round',
+    'the files of a held fix that still waits, and of the security fixes the user approved in this round',
     '`models.fixer`, else the agent\'s own pin',
     'restate the invariant yourself before the spawn',
   ]);
 });
 
-test('Given step 3, when the check is read, then four things must hold', () => {
+test('Given step 3, when the check is read, then every condition of the hand-back is stated', () => {
   const sut = sliceProse(review, STEP_3, STEP_4);
 
   assertIncludesAll(sut, [
     '`<before>` is `HEAD` before the first spawn of the round',
     '**Check the hand-back** in one Bash call',
     'git status --porcelain',
-    'git log --format=\'%h %s\' <before>..HEAD',
+    'git log --format=\'%h %G? %s\' <before>..HEAD',
     'git diff --no-ext-diff --stat <before>..HEAD',
+    'git merge-base --is-ancestor <before> HEAD',
     'every finding handed over has its line',
-    'every `FIXED` sha is an ancestor of `HEAD`',
-    'every commit of the range is named by a line',
-    'the tree is clean but for the files of the `HELD` lines',
+    'every `FIXED` sha is an ancestor of `HEAD`, and so is `<before>`',
+    'every commit of the range is named by a line, and none reads `N` where the repo signs its commits',
+    'the changed files of the tree are exactly the files of the `HELD` lines that still wait',
+    'no commit of a later fixer touches a file of its `Held files` line',
+    'A second fixer or a gate fixer is checked the same way, over the commits since its own spawn',
   ]);
 });
 
@@ -80,7 +86,10 @@ const ANSWER_RULES = [
   ['a probe finds a class', 'Append it at the end of the cycle\'s findings file: it counts for convergence'],
   ['a found class is named again', 'from then on its id is its place in that file'],
   ['a dirty file has no held line', 'never goes into a commit of yours'],
-  ['the first fixer left something open', 'goes to one second fixer'],
+  ['a fix is held', '`HELD`: step 5, before any other fixer of the round'],
+  ['the first fixer left something open', 'Everything left open then goes to one second fixer'],
+  ['the user refused a held fix', 'a held fix the user refused stays on its `Held` line'],
+  ['a later fix lands in a held file', 'a fix that lands in one comes back `HELD`'],
   ['the second one did too', 'What is still open after it is a blocker'],
 ];
 
@@ -110,6 +119,8 @@ test('Given step 3, when the round gate is read, then the session runs it once a
     'Run `gates.phase` once',
     'The fixer never gets that command',
     'as the finding `gate#1`',
+    'with the path of the gate\'s output file and its `Held files` line',
+    'Check its hand-back the same way, and read its diff yourself when no cycle follows',
     'A second red is a blocker',
   ]);
 });
@@ -145,8 +156,13 @@ test('Given step 5, when a HIGH or CRITICAL security fix comes back, then it is 
   assertIncludesAll(sut, [
     'is never committed before the user has seen its diff',
     'uncommitted and green on the targeted check',
-    'commit it yourself on approval, before the round gate',
+    'Settle it before any other fixer of the round',
+    'Show the user every file of the `HELD` line',
+    'git diff --no-ext-diff -- <files>',
+    'the whole of a file git does not track yet (`git diff --no-ext-diff --no-index /dev/null <file>`)',
+    'On approval, commit exactly the files shown yourself, by path, before the round gate',
     'another direction for the second fixer, or drop the change',
+    'A refusal after the second fixer is a blocker',
     'Never commit it without approval',
   ]);
 });

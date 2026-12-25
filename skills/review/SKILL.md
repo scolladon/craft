@@ -83,22 +83,29 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      Findings: <dir>/code.c1.json, <dir>/tests.c1.json, <dir>/security.c1.json
      Not yours: tests#2 (RULED-OUT), code#4 (impact)
      Held: security#1
+     Held files: <path> <path>
      Directions: security#1 — invariant: <sentence>; prefer <rule>
      Gate: <gates.part> [&& <gates.review-batch>]
      Commits: refactor(<scope>): apply <dimension>-review fixes
      Security rule: ${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/agents/reviewer.md
      ```
-     `Held` lists every HIGH or CRITICAL security finding. `Security rule` is an absolute path, there
-     only with an `INVARIANT:` or a `PROBE` security finding. Leave out `Not yours`, `Held`,
-     `Directions` and `Security rule` when empty. The model is `models.fixer`, else the agent's own pin.
+     `Held` lists every HIGH or CRITICAL security finding. `Held files` is there only for a later
+     fixer of the round: the files of a held fix that still waits, and of the security fixes the user
+     approved in this round. `Security rule` is an absolute path, there only with an `INVARIANT:` or a
+     `PROBE` security finding. Leave out `Not yours`, `Held`, `Held files`, `Directions` and
+     `Security rule` when empty. The model is `models.fixer`, else the agent's own pin.
    - **Directions** carry your judgment. One states the invariant: check the sentence of each
      `INVARIANT:` finding. When a class comes back from an earlier cycle, restate the invariant yourself
      before the spawn.
    - **Check the hand-back** in one Bash call: `git status --porcelain`,
-     `git log --format='%h %s' <before>..HEAD`, `git diff --no-ext-diff --stat <before>..HEAD`, and
-     `git merge-base --is-ancestor <sha> HEAD` for a sha the log does not list. All four must hold:
-     every finding handed over has its line; every `FIXED` sha is an ancestor of `HEAD`; every commit
-     of the range is named by a line; the tree is clean but for the files of the `HELD` lines.
+     `git log --format='%h %G? %s' <before>..HEAD`, `git diff --no-ext-diff --stat <before>..HEAD`,
+     `git merge-base --is-ancestor <before> HEAD`, and `git merge-base --is-ancestor <sha> HEAD` for a
+     sha the log does not list. All of these must hold: every finding handed over has its line; every
+     `FIXED` sha is an ancestor of `HEAD`, and so is `<before>`; every commit of the range is named by
+     a line, and none reads `N` where the repo signs its commits; the changed files of the tree are
+     exactly the files of the `HELD` lines that still wait; no commit of a later fixer touches a file
+     of its `Held files` line. A second fixer or a gate fixer is checked the same way, over the
+     commits since its own spawn.
    - **Answers.**
      - A finding with no line, or `FIXED` with a sha that is not in `HEAD`, is not done, and never reads
        as fixed.
@@ -108,11 +115,12 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      - `BLOCKED`: Decide, or ask the user.
      - `FOUND`: Append it at the end of the cycle's findings file: it counts for convergence, and from
        then on its id is its place in that file.
-     - `HELD`: step 5.
+     - `HELD`: step 5, before any other fixer of the round.
      - A changed file that no `HELD` line names never goes into a commit of yours.
 
-     Everything left open goes to one second fixer, with your direction or decision, and with the ids
-     already held still on its `Held` line. What is still open after it is a blocker.
+     Everything left open then goes to one second fixer, with your direction or decision; a held fix
+     the user refused stays on its `Held` line. Its `Held files` line names the files it never
+     stages: a fix that lands in one comes back `HELD`. What is still open after it is a blocker.
    - **Read the last round.** When no cycle follows, read `git diff --no-ext-diff <before>..HEAD` before
      the gate: each fix does what its line says, no test a finding asked for is missing, no phase,
      ruling or backlog reference sits in source or tests. When a cycle follows, its reviewers read that
@@ -120,7 +128,8 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    - **Round gate.** Run `gates.phase` once, after the answers and the commits of step 5. The fixer
      never gets that command. In a craft run, append the round's `GATE(review):` line in the gate's own
      call or in the next one. A red gate goes to one fresh fixer as the finding `gate#1`, with the
-     path of the gate's output file. A second red is a blocker.
+     path of the gate's output file and its `Held files` line. Check its hand-back the same way, and
+     read its diff yourself when no cycle follows. A second red is a blocker.
    - **Resume.** A compaction can lose the hand-back while its commits are there: spawn a fixer on the
      same files. It answers `FIXED` for what the tree already holds. Uncommitted work found then is
      never committed as it is: it goes to that fixer, and a held finding stays held. `<before>` is
@@ -145,8 +154,12 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    A `BOUNDARY-DUE(review-c<N>):` line can follow the round's green gate. Take that offer before the
    fan-out of cycle N, as step 0 of the run skill's phase walk says; ignore it when no cycle follows.
 5. **Security gate:** a HIGH or CRITICAL security fix is never committed before the user has seen its
-   diff. The fixer hands it back `HELD`: uncommitted and green on the targeted check. Show the user
-   `git diff --no-ext-diff`, and commit it yourself on approval, before the round gate, so that the gate
-   covers it. Without approval the user chooses: another direction for the second fixer, or drop the
-   change. Never commit it without approval. Everything else: fix-all-then-converge, no user round-trip.
+   diff. The fixer hands it back `HELD`: uncommitted and green on the targeted check. Settle it before
+   any other fixer of the round. Show the user every file of the `HELD` line:
+   `git diff --no-ext-diff -- <files>`, and the whole of a file git does not track yet
+   (`git diff --no-ext-diff --no-index /dev/null <file>`). On approval, commit exactly the files
+   shown yourself, by path, before the round gate, so that the gate covers it. Without approval the
+   user chooses: another direction for the second fixer, or drop the change. A refusal after the second
+   fixer is a blocker. Never commit it without approval. Everything else: fix-all-then-converge, no
+   user round-trip.
 6. Record per-dimension outcomes in the run record.

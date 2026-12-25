@@ -518,7 +518,8 @@ bring their own `procedure`, dispatched verbatim (step 2).
   Three or more folds of one step go to one `craft:fixer` instead: the contract block of
   `implementation`, then these limits and the folds in the prompt, one line each as `fold#<n>` with
   its commit message; one commit per fold. Check the batch in one Bash call, as `craft:review`
-  step 3 checks a hand-back, then append its lines.
+  step 3 checks a hand-back, then append its lines. A HIGH or CRITICAL security fold is shown to
+  the user before its commit, as step 5 of that skill says: marked so, it comes back `HELD`.
 
   **Defer**: through `run-ledger.sh defer <run-id> <phase>`, one entry on stdin:
 
