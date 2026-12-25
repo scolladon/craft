@@ -120,7 +120,8 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      - `HELD`: step 5, before any other fixer of the round.
      - A HIGH or CRITICAL security finding that reads `FIXED` with a commit the user has not approved:
        show the user that commit whole (`git show --no-ext-diff <sha>`) before anything else. Without
-       approval, revert it, and the user chooses as in step 5.
+       approval, revert it, and the user chooses as in step 5. Every other finding whose line names
+       that commit is open again. A revert that git refuses is a blocker.
      - A changed file that no `HELD` line names never goes into a commit of yours.
 
      Everything left open then goes to one second fixer, with your direction or decision; a held fix
@@ -161,10 +162,11 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
 5. **Security gate:** a HIGH or CRITICAL security fix is never committed before the user has seen its
    diff. The fixer hands it back `HELD`: uncommitted and green on the targeted check. Settle it before
    any other fixer of the round. Show the user every file of the `HELD` line:
-   `git diff --no-ext-diff HEAD -- <files>`, staged or not, and the whole of a file git does not
-   track yet (`git diff --no-ext-diff --no-index /dev/null <file>`). On approval, commit exactly the
-   files shown yourself, by path, before the round gate, so that the gate covers it. Without approval
-   the user chooses: another direction for the second fixer, or drop the change. A refusal after the
-   second fixer is a blocker. Never commit it without approval. Everything else:
-   fix-all-then-converge, no user round-trip.
+   `git diff --no-ext-diff <before> -- <files>`, which also shows a part that is staged or already
+   committed in the round, and the whole of a file git does not track yet
+   (`git diff --no-ext-diff --no-index /dev/null <file>`). On approval, commit exactly the files
+   shown yourself, by path, before the round gate, so that the gate covers it. Without approval the
+   user chooses: another direction for the second fixer, or drop the change. A refusal after the second
+   fixer is a blocker. Never commit it without approval. Everything else: fix-all-then-converge, no
+   user round-trip.
 6. Record per-dimension outcomes in the run record.
