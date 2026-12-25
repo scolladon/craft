@@ -190,7 +190,7 @@ test('Given the crossing stub, when the call prints no section, then only exit 0
   ]);
 });
 
-test('Given the rebuild stub,when read, then it forbids a reload of the run skill and makes the rebuild call first', () => {
+test('Given the rebuild stub, when read, then it forbids a reload of the run skill and makes the rebuild call first', () => {
   const sut = sliceProse(readRunSkill('core'), REBUILD_STUB_START, DONE_START);
 
   assertIncludesAll(sut, [

@@ -4,8 +4,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { pinnedGitEnv } = require('./helpers/tmp-git-repo');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { createTmpGitRepo, pinnedGitEnv } = require('./helpers/tmp-git-repo');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'skill-text.sh');
@@ -158,26 +158,50 @@ async function largestLessonsHint() {
   };
 }
 
-// The ledger, git and the owner's lines are answered here, and the lessons when a text is
-// given. Every other piece is the real one, under a pinned environment: nothing of the
-// caller's own settings reaches it.
-function inARunOfItsOwn(ledger, lessonsOf) {
+const FIXTURE_LESSON_TITLE = 'A committed lesson';
+const FIXTURE_LESSON = [
+  '---', "subjects: ['engine/**']", 'phases: [design]', 'kind: trap', 'trigger: designing',
+  "evidence: ['README.md']", 'source: { run: some-run, phase: design, date: 2026-10-19 }',
+  'status: active', 'last-verified: 2026-10-19', '---', '', `# 001 — ${FIXTURE_LESSON_TITLE}`, '',
+  '## Context', 'Why.', '', '## Lesson', 'What.', '', '## How to apply', '- Do it.', '',
+  '## Evidence', 'Where.', '',
+].join('\n');
+
+// One lesson committed on `main`, in the folder this manifest names.
+function repoWithALesson() {
+  const { root, env, cleanup } = createTmpGitRepo([]);
+  const lesson = path.join(root, 'docs/contributing/lessons/001-committed.md');
+  fs.mkdirSync(path.dirname(lesson), { recursive: true });
+  fs.writeFileSync(lesson, FIXTURE_LESSON);
+  const git = (...args) => execFileSync('git',
+    ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { env });
+  git('checkout', '-q', '-b', 'main');
+  git('add', '.');
+  git('commit', '-q', '-m', 'base');
+  return { root, cleanup };
+}
+
+// The ledger, git and the owner's lines are answered here. The lessons are the stand-in text,
+// or the real bin run in the given folder. Every other piece is the real one, under a pinned
+// environment: nothing of the caller's own settings reaches it.
+function inARunOfItsOwn(ledger, { lessonsOf, lessonsRepo }) {
   const answered = (stdout = '') => ({ code: 0, stdout, stderr: '' });
   return (file, args, input) => {
     if (file === 'git' || args[0].endsWith('owner-hint.js')) return answered();
     if (lessonsOf && args[0].endsWith('lessons-hint.js')) return answered(lessonsOf(args));
     if (args[0].endsWith('run-ledger.sh')) return answered(args[1] === 'locate' ? `${ENTRY_RUN} ${ledger}\n` : '');
-    const child = spawnSync(file, args, { input, encoding: 'utf8', env: pinnedGitEnv() });
+    const cwd = args[0].endsWith('lessons-hint.js') ? lessonsRepo : undefined;
+    const child = spawnSync(file, args, { cwd, input, encoding: 'utf8', env: pinnedGitEnv() });
     return { code: child.status, stdout: child.stdout, stderr: child.stderr };
   };
 }
 
-async function loadEntry(lessonsOf) {
+async function loadEntry({ touched = [], ...lessons }) {
   const { main } = await import('../engine/src/phase-enter-main.js');
   const ledger = 'ledger.md';
   const scratchFolder = () => ({ standIn:path.join(os.tmpdir(), 'craft-enter.XXXXXX'), save: (name) => `${name}.txt` });
   const deps = {
-    run: inARunOfItsOwn(ledger, lessonsOf),
+    run: inARunOfItsOwn(ledger, lessons),
     scratchFolder,
     readFile: (file) => (file === ledger ? '' : fs.readFileSync(path.join(ROOT, file), 'utf8')),
     env: {},
@@ -185,7 +209,8 @@ async function loadEntry(lessonsOf) {
   return (phase) => {
     const written = { stdout: '', stderr: '' };
     const sink = (name) => ({ write: (text) => { written[name] += text; } });
-    const argv = [ENTRY_RUN, phase, '--skill', phase, '--manifest', MANIFEST];
+    const paths = touched.flatMap((file) => ['--path', file]);
+    const argv = [ENTRY_RUN, phase, '--skill', phase, '--manifest', MANIFEST, ...paths];
     const status = main(argv, { stdout: sink('stdout'), stderr: sink('stderr') }, deps);
     return { phase, status, ...written };
   };
@@ -193,7 +218,7 @@ async function loadEntry(lessonsOf) {
 
 test('Given every phase of the default pipeline, when it is entered with this manifest, then the output holds its skill and stays under the bound', async () => {
   const phases = [...fs.readFileSync(PIPELINE, 'utf8').matchAll(PHASE_LINE)].map((match) => match[1]);
-  const sut = await loadEntry(await largestLessonsHint());
+  const sut = await loadEntry({ lessonsOf: await largestLessonsHint() });
   const before = process.cwd();
   process.chdir(ROOT);
   try {
@@ -201,7 +226,8 @@ test('Given every phase of the default pipeline, when it is entered with this ma
 
     assert.notStrictEqual(phases.length, 0);
     const offenders = result.filter(({ phase, status, stdout }) =>
-      status !== 0 || stdout.length >= PHASE_SKILL_MAX_CHARS || !stdout.includes(`\n===== skill ${phase} =====\n`));
+      status !== 0 || stdout.length >= PHASE_SKILL_MAX_CHARS || !stdout.includes(`\n===== skill ${phase} =====\n`)
+        || !stdout.includes('\n===== lessons =====\n'));
     assert.deepStrictEqual(offenders.map(({ phase, stderr }) => `${phase}: ${stderr}`), []);
   } finally {
     process.chdir(before);
@@ -209,7 +235,8 @@ test('Given every phase of the default pipeline, when it is entered with this ma
 });
 
 test('Given one phase and no stand-in for the lessons, when it is entered, then the real commands give its blocks', async () => {
-  const sut = await loadEntry();
+  const repo = repoWithALesson();
+  const sut = await loadEntry({ lessonsRepo: repo.root, touched: ['engine/src/x.js'] });
   const before = process.cwd();
   process.chdir(ROOT);
   try {
@@ -217,9 +244,12 @@ test('Given one phase and no stand-in for the lessons, when it is entered, then 
 
     assert.strictEqual(result.status, 0, result.stderr);
     assert.ok(result.stdout.includes('\n===== contract =====\n'), result.stdout);
+    assert.ok(result.stdout.includes('\n===== lessons =====\n'), result.stdout);
+    assert.ok(result.stdout.includes(FIXTURE_LESSON_TITLE), result.stdout);
     assert.ok(result.stdout.includes('\n===== skill design =====\n'), result.stdout);
   } finally {
     process.chdir(before);
+    repo.cleanup();
   }
 });
 

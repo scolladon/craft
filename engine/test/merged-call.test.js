@@ -116,7 +116,7 @@ test('Given an open run, when it is located, then the ledger command is asked an
   assert.deepEqual(ports.calls[0].args, [LEDGER_SCRIPT, 'locate', '--run', 'demo']);
 });
 
-test('Given a ledger path that holds a blank,when it is cut from the located line, then the whole path comes back', () => {
+test('Given a ledger path that holds a blank, when it is cut from the located line, then the whole path comes back', () => {
   // Arrange
   const located = 'demo@2026-01-01T00:00:00Z /tmp/my repo/.git/craft-runs/demo.md';
   const sut = ledgerPathOf;
