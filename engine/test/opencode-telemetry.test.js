@@ -336,6 +336,7 @@ test('Given each craft-<role> agent name, when parseLines runs, then phase maps 
     'craft-refactor-executor': 'refactoring',
     'craft-impact-triager': 'impact-triage',
     'craft-rule-breaker': 'decisions',
+    'craft-fixer': 'fix',
   };
   const sut = parseLines;
 
