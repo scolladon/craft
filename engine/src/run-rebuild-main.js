@@ -4,13 +4,15 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { composeOutput } from './bounded-output.js';
 import { isRegularFile, safeLabel } from './cli-io.js';
+import {
+  CallStop, LEDGER_SCRIPT, OUTPUT_LIMIT, PHASE_ID_PATTERN, RUN_ID_PATTERN, SHELL, SKILL_SCRIPT,
+  binPath, child, craftPath, ledgerPathOf, noteOf, piece, scriptPath,
+} from './merged-call.js';
 import { parseResolveFlags } from './resolve-flags.js';
 import { run, scratchFolder } from './run-command.js';
-import { PHASE_ID, recordsForRun } from './run-state.js';
+import { recordsForRun } from './run-state.js';
 
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
@@ -20,24 +22,18 @@ const EXIT_BLOCKED = 4;
 
 const LABEL = 'craft-rebuild';
 const BLOCKED_LINE = `${LABEL}: blocked, do steps 1 to 3 by hand: the reason is on stderr`;
-const CRAFT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const LEDGER_SCRIPT = join(CRAFT_ROOT, 'scripts', 'run-ledger.sh');
-const SKILL_SCRIPT = join(CRAFT_ROOT, 'scripts', 'skill-text.sh');
-const LINT_SCRIPT = join(CRAFT_ROOT, 'scripts', 'manifest-lint.sh');
-const DRIVER_SCRIPT = join(CRAFT_ROOT, 'scripts', 'driver-state.sh');
-const BIN_DIR = join(CRAFT_ROOT, 'engine', 'bin');
-const CONFIG_BIN = join(BIN_DIR, 'config-resolve.js');
-const RESOLVE_BIN = join(BIN_DIR, 'pipeline-resolve.js');
-const STATE_BIN = join(BIN_DIR, 'run-state.js');
-const DEFAULT_PIPELINE = join(CRAFT_ROOT, 'pipeline', 'default.yml');
+const LINT_SCRIPT = scriptPath('manifest-lint.sh');
+const DRIVER_SCRIPT = scriptPath('driver-state.sh');
+const CONFIG_BIN = binPath('config-resolve.js');
+const RESOLVE_BIN = binPath('pipeline-resolve.js');
+const STATE_BIN = binPath('run-state.js');
+const DEFAULT_PIPELINE = craftPath('pipeline', 'default.yml');
 const DEFAULT_MANIFEST = '.claude/workflow.md';
 const DRIVER_DRIVEN = 0;
 const DRIVER_NOT_DRIVEN = 1;
 const RESOLVE_PREFIX = 'RESOLVE:';
-const SHELL = 'bash';
 const REBUILD_TEXT = ['run', 'rebuild', 'load'];
 const FOLDER_PREFIX = 'craft-rebuild.';
-const OUTPUT_LIMIT = 28_000;
 const CROSS_FLAG = '--cross';
 const RESOLVE_PHASE = 'resolve';
 const SESSION_PREFIX = 'SESSION:';
@@ -52,37 +48,15 @@ const DEFAULT_DEPS = Object.freeze({
 
 const USAGE = 'usage: run-rebuild <run-id> [--cross <next>]\n';
 
-const RUN_ID = /^[a-z0-9][a-z0-9-]*$/;
-const NEXT_PHASE = new RegExp(`^${PHASE_ID}$`);
-
 function parseRequest([runId = '', ...rest]) {
-  if (!RUN_ID.test(runId)) return null;
+  if (!RUN_ID_PATTERN.test(runId)) return null;
   if (rest.length === 0) return { runId, next: null };
   const [flag, next = ''] = rest;
-  const isCross = rest.length === 2 && flag === CROSS_FLAG && NEXT_PHASE.test(next);
+  const isCross = rest.length === 2 && flag === CROSS_FLAG && PHASE_ID_PATTERN.test(next);
   return isCross ? { runId, next } : null;
 }
 
-class RebuildStop extends Error {
-  constructor(message, exitCode) {
-    super(message);
-    this.exitCode = exitCode;
-  }
-}
-
-const note = ({ io }, message) => io.stderr.write(`${LABEL}: ${message}\n`);
-
-function child(ports, file, args, input) {
-  const result = ports.run(file, args, input);
-  if (result.stderr) ports.io.stderr.write(result.stderr);
-  return result;
-}
-
-function piece(ports, name, file, args, input) {
-  const { code, stdout } = child(ports, file, args, input);
-  if (code !== EXIT_OK) throw new Error(`${name} failed (exit ${code})`);
-  return stdout;
-}
+const note = noteOf(LABEL);
 
 const ledgerChild = (ports, verb, args, input) =>
   child(ports, SHELL, [LEDGER_SCRIPT, verb, ...args], input);
@@ -93,7 +67,7 @@ const exitOfCross = (code) => (code === EXIT_USAGE || code === EXIT_REFUSED ? co
 function cross({ runId, next }, ports) {
   const outcome = ports.io.readStdin();
   const { code, stdout } = ledgerChild(ports, 'cross', [runId, next], outcome);
-  if (code !== EXIT_OK) throw new RebuildStop(`nothing crossed (exit ${code})`, exitOfCross(code));
+  if (code !== EXIT_OK) throw new CallStop(`nothing crossed (exit ${code})`, exitOfCross(code));
   return { outcome: firstLine(outcome), located: firstLine(stdout) };
 }
 
@@ -104,9 +78,6 @@ function locate({ runId }, ports) {
 }
 
 const callerOf = ({ env }) => env.CLAUDE_CODE_SESSION_ID ?? '';
-
-// The ledger path follows the run key and may itself hold a blank.
-const ledgerPathOf = (located) => located.slice(located.indexOf(' ') + 1);
 
 // The text after the prefix on the run's last record that opens with it, or null.
 function lastValueOf({ runId }, located, prefix, ports) {
@@ -131,7 +102,7 @@ function takeRun(request, located, ports) {
 function judgeHolder(request, located, ports) {
   if (holds(request, located, ports)) return;
   const message = `another session holds the run ${request.runId}`;
-  throw new RebuildStop(message, EXIT_REFUSED);
+  throw new CallStop(message, EXIT_REFUSED);
 }
 
 const sectionText = (ports) => piece(ports, 'skill-text.sh', SHELL, [SKILL_SCRIPT, ...REBUILD_TEXT]);
@@ -230,7 +201,7 @@ function rebuildOrBlock(request, crossing, ports) {
   try {
     return rebuild(request, crossing, known, ports);
   } catch (error) {
-    if (error instanceof RebuildStop) return fail(error, ports);
+    if (error instanceof CallStop) return fail(error, ports);
     note(ports, error.message);
     return printBlocked(known, ports);
   }

@@ -25,7 +25,7 @@ const DECISIONS_SKILL = 'skills/decisions/SKILL.md';
 const RUN_SKILL = 'skills/run/SKILL.md';
 const READER_MODULE = 'engine/src/owner-hint-main.js';
 const ENTRY_MODULE = 'engine/src/phase-enter-main.js';
-const ENTRY_CALL = "const OWNER_BIN = join(BIN_DIR, 'owner-hint.js');";
+const ENTRY_CALL = "const OWNER_BIN = binPath('owner-hint.js');";
 
 function listFiles(relativeDir) {
   return fs.readdirSync(path.join(ROOT, relativeDir), { withFileTypes: true })

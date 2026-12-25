@@ -4,11 +4,13 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { resolveBase } from './base-revision.js';
 import { composeOutput, savedLine } from './bounded-output.js';
 import { parseManifestContent } from './frontmatter.js';
+import {
+  CallStop, LEDGER_SCRIPT, OUTPUT_LIMIT, PHASE_ID_PATTERN, RUN_ID_PATTERN, SHELL, SKILL_SCRIPT,
+  binPath, child, ledgerPathOf, noteOf, piece,
+} from './merged-call.js';
 import { hintsOf, judgeEntry } from './phase-entry.js';
 import { run, scratchFolder } from './run-command.js';
 import { projectProgress } from './run-progress.js';
@@ -19,21 +21,14 @@ const EXIT_USAGE = 2;
 const EXIT_REFUSED = 3;
 
 const LABEL = 'craft-enter';
-const CRAFT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SCRIPTS_DIR = join(CRAFT_ROOT, 'scripts');
-const LEDGER_SCRIPT = join(SCRIPTS_DIR, 'run-ledger.sh');
-const SHELL = 'bash';
-const SKILL_SCRIPT = join(SCRIPTS_DIR, 'skill-text.sh');
-const BIN_DIR = join(CRAFT_ROOT, 'engine', 'bin');
-const CONTRACT_BIN = join(BIN_DIR, 'contract-assemble.js');
-const LESSONS_BIN = join(BIN_DIR, 'lessons-hint.js');
-const RULINGS_BIN = join(BIN_DIR, 'rulings-hint.js');
-const OWNER_BIN = join(BIN_DIR, 'owner-hint.js');
+const CONTRACT_BIN = binPath('contract-assemble.js');
+const LESSONS_BIN = binPath('lessons-hint.js');
+const RULINGS_BIN = binPath('rulings-hint.js');
+const OWNER_BIN = binPath('owner-hint.js');
 const DEFAULT_MAX_LESSONS = 3;
 const DEFAULT_LESSONS_DIR = 'docs/lessons';
 const DEFAULT_REGISTER = 'docs/RULINGS.md';
 const FOLDER_PREFIX = 'craft-enter.';
-const OUTPUT_LIMIT = 28_000;
 const STATUS_OF = Object.freeze({ start: 'started', resume: 'resumed' });
 
 const DEFAULT_DEPS = Object.freeze({
@@ -46,8 +41,6 @@ const DEFAULT_DEPS = Object.freeze({
 const USAGE = 'usage: phase-enter <run-id> <phase-id> [--skill <id>] [--manifest <path>] [--inline]'
   + ' [--descriptor-json <path>] [--path <repo-path>]...\n';
 
-const RUN_ID = /^[a-z0-9][a-z0-9-]*$/;
-const PHASE_OR_SKILL_ID = /^[a-z][a-z0-9-]*$/;
 const STDIN_PATH = '-';
 const INLINE_FLAG = '--inline';
 const PATH_FLAG = '--path';
@@ -70,49 +63,29 @@ function parseFlags(tokens, flags) {
 }
 
 function parseRequest([runId = '', phase = '', ...tokens]) {
-  if (!RUN_ID.test(runId) || !PHASE_OR_SKILL_ID.test(phase)) return null;
+  if (!RUN_ID_PATTERN.test(runId) || !PHASE_ID_PATTERN.test(phase)) return null;
   const flags = parseFlags(tokens, { inline: false, paths: [] });
   if (!flags || flags.descriptorJson === STDIN_PATH) return null;
-  if (flags.skill !== undefined && !PHASE_OR_SKILL_ID.test(flags.skill)) return null;
+  if (flags.skill !== undefined && !PHASE_ID_PATTERN.test(flags.skill)) return null;
   return { runId, phase, ...flags };
 }
 
-class EntryStop extends Error {
-  constructor(message, exitCode) {
-    super(message);
-    this.exitCode = exitCode;
-  }
-}
-
-const note = ({ io }, message) => io.stderr.write(`${LABEL}: ${message}\n`);
-
-function child(ports, file, args, input) {
-  const result = ports.run(file, args, input);
-  if (result.stderr) ports.io.stderr.write(result.stderr);
-  return result;
-}
-
-function piece(ports, name, file, args, input) {
-  const { code, stdout } = child(ports, file, args, input);
-  if (code !== 0) throw new EntryStop(`${name} failed (exit ${code})`, EXIT_FAILED);
-  return stdout;
-}
+const note = noteOf(LABEL);
 
 const ledgerPiece = (ports, verb, args, input) =>
   piece(ports, `run-ledger.sh ${verb}`, SHELL, [LEDGER_SCRIPT, verb, ...args], input);
 
-// The ledger path follows the run id and may itself hold a blank.
 function ledgerLines(runId, ports) {
   const located = ledgerPiece(ports, 'locate', ['--run', runId]).replace(/\n$/, '');
-  if (located === '') throw new EntryStop(`no open run ${runId}`, EXIT_FAILED);
-  return ports.readFile(located.slice(located.indexOf(' ') + 1)).split('\n');
+  if (located === '') throw new CallStop(`no open run ${runId}`, EXIT_FAILED);
+  return ports.readFile(ledgerPathOf(located)).split('\n');
 }
 
 function judge({ runId, phase }, ports) {
   const view = projectProgress(ledgerLines(runId, ports), runId);
   const verdict = judgeEntry(view, phase, ports.env.CLAUDE_CODE_SESSION_ID ?? '');
-  if (verdict.kind === 'refused') throw new EntryStop(verdict.reason, EXIT_REFUSED);
-  if (verdict.kind === 'unknown-phase') throw new EntryStop(verdict.reason, EXIT_USAGE);
+  if (verdict.kind === 'refused') throw new CallStop(verdict.reason, EXIT_REFUSED);
+  if (verdict.kind === 'unknown-phase') throw new CallStop(verdict.reason, EXIT_USAGE);
   return verdict;
 }
 
