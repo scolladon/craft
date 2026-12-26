@@ -731,6 +731,15 @@ test('Given a malformed SESSION line of another phase after the holder, when der
   assert.equal(result.state.lastSession, SESSION_8);
 });
 
+test('Given a resolve record that is no SESSION line after the holder, when deriveRunState runs, then the holder is unchanged', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), 'demo resolve RESOLVE: none'], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.sessions, [SESSION_8]);
+  assert.equal(result.state.lastSession, SESSION_8);
+});
+
 const sessionWarnings = (warnings) => warnings.filter((warning) => warning.includes('SESSION record'));
 
 test('Given a SESSION line of another phase, when deriveRunState runs, then a warning says it is ignored', () => {
