@@ -41,6 +41,15 @@ describe('decideGuard() — composition of extraction + predicate', () => {
 
     assert.equal(received, 'git diff');
   });
+
+  it('Given an injected guard that blocks, when guarded, then its verdict comes back unchanged', () => {
+    const blockingGuard = () => ({ block: true, reason: 'guard-reason' });
+    const sut = decideGuard;
+
+    const result = sut(LIVE_INPUT, { args: { command: 'git diff' } }, blockingGuard);
+
+    assert.deepEqual(result, { block: true, reason: 'guard-reason' });
+  });
 });
 
 describe('decideGuard() — a shell call with no readable command fails closed', () => {
@@ -90,6 +99,14 @@ describe('decideGuard() — a shell call with no readable command fails closed',
     assert.deepEqual(result, UNREADABLE_VERDICT);
   });
 
+  it('Given a clean input.args.command and no output args, when guarded, then blocks with the unreadable-call reason', () => {
+    const sut = decideGuard;
+
+    const result = sut({ ...LIVE_INPUT, args: { command: 'ls' } }, {});
+
+    assert.deepEqual(result, UNREADABLE_VERDICT);
+  });
+
   it('Given an unreadable bash event and a spy guard, when guarded, then the spy is not called', () => {
     let calls = 0;
     const spyGuard = () => {
@@ -109,7 +126,7 @@ describe('decideGuard() — calls that are not an unreadable shell call', () => 
     ['a read call', { tool: 'read' }, { args: { filePath: 'x' } }],
     ['a task call with no command', { tool: 'task' }, { args: { prompt: 'x' } }],
     ['another tool with an array command', { tool: 'srv_exec' }, { args: { command: ['git', 'diff'] } }],
-    ['a bash call with a whitespace-only command', LIVE_INPUT, { args: { command: '  ' } }],
+    ['a bash call with a whitespace-only command', LIVE_INPUT, { args: { command: ' ' } }],
   ];
 
   for (const [label, input, output] of allowedCalls) {
@@ -144,6 +161,25 @@ describe('GitGuardPlugin — the tool.execute.before hook enforces the verdict',
     const { 'tool.execute.before': sut } = await GitGuardPlugin();
 
     await assert.rejects(sut(LIVE_INPUT, { args: { cmd: 'git diff' } }), { message: UNREADABLE_CALL_REASON });
+  });
+
+  const bareGitDiffCallers = [
+    ['a bash call', LIVE_INPUT],
+    ['another tool', { tool: 'srv_exec' }],
+  ];
+
+  for (const [label, input] of bareGitDiffCallers) {
+    it(`Given ${label} carrying a bare git diff, when the hook runs, then it rejects with the predicate reason`, async () => {
+      const { 'tool.execute.before': sut } = await GitGuardPlugin();
+
+      await assert.rejects(sut(input, { args: { command: 'git diff' } }), /--no-ext-diff/);
+    });
+  }
+
+  it('Given a bash call carrying a clean command, when the hook runs, then it resolves', async () => {
+    const { 'tool.execute.before': sut } = await GitGuardPlugin();
+
+    await assert.doesNotReject(sut(LIVE_INPUT, { args: { command: 'ls' } }));
   });
 
   it('Given a read call, when the hook runs, then it resolves', async () => {
