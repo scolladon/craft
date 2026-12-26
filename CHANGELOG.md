@@ -13,6 +13,7 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ### Fixed
 - In the opencode binding, the git guard allowed a shell call whose command it could not read. It now refuses a `bash` call, or a call with no tool name, unless `output.args.command` is a non-empty string. The refusal says that `command` must be a non-empty string. `input.args` is no longer read.
+- A manifest that sets `models.requirements-writer` is no longer refused as an unknown models key. `craft:tune` can now propose a model for that agent.
 
 ## [4.1.0] - 2026-12-24
 

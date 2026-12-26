@@ -38,7 +38,7 @@ export const SCRIPT_FIELDS = Object.freeze(new Set(['post-setup', 'pre-teardown'
 
 /** Agent/role names accepted under the `models` key. */
 export const MODELS_KEYS = Object.freeze(new Set([
-  'fallback', 'designer', 'planner', 'reviewer',
+  'fallback', 'requirements-writer', 'designer', 'planner', 'reviewer',
   'part-implementer', 'refactor-executor', 'harness-triager',
   'docs-writer', 'backlog-ticker', 'impact-triager', 'rule-breaker',
   'fixer',

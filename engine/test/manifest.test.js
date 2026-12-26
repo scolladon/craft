@@ -5,10 +5,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { validateManifest, registeredBacklogNames, validatePhases } from '../src/manifest.js';
 
 const ALWAYS_EXISTS = () => true;
 const NEVER_EXISTS  = () => false;
+
+const AGENTS_DIR = new URL('../../agents/', import.meta.url);
+const AGENT_FILE_EXTENSION = '.md';
+
+const shippedAgentNames = () => readdirSync(AGENTS_DIR)
+  .filter(file => file.endsWith(AGENT_FILE_EXTENSION))
+  .map(file => file.slice(0, -AGENT_FILE_EXTENSION.length));
 
 // ─── null / undefined / empty ────────────────────────────────────────────────
 
@@ -932,28 +940,12 @@ test('Given a non-fallback models key (part-implementer), when validateManifest 
   assert.deepEqual(result, { ok: true, errors: [] });
 });
 
-test('Given a models map naming every valid agent role key, when validateManifest runs, then it returns ok (pins the full MODELS_KEYS membership)', () => {
+test('Given a models map naming fallback and every shipped agent, when validateManifest runs, then it returns ok (pins the full MODELS_KEYS membership)', () => {
   const sut = validateManifest;
+  const modelKeys = ['fallback', ...shippedAgentNames()];
+  const models = Object.fromEntries(modelKeys.map(key => [key, 'opus']));
 
-  const result = sut(
-    {
-      models: {
-        fallback: 'sonnet',
-        designer: 'opus',
-        planner: 'opus',
-        reviewer: 'opus',
-        'part-implementer': 'sonnet',
-        'refactor-executor': 'sonnet',
-        'harness-triager': 'sonnet',
-        'docs-writer': 'sonnet',
-        'backlog-ticker': 'sonnet',
-        'impact-triager': 'opus',
-        'rule-breaker': 'opus',
-        fixer: 'opus',
-      },
-    },
-    { fileExists: ALWAYS_EXISTS },
-  );
+  const result = sut({ models }, { fileExists: ALWAYS_EXISTS });
 
   assert.deepEqual(result, { ok: true, errors: [] });
 });

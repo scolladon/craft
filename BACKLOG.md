@@ -1701,12 +1701,6 @@ recommendation and one attended end-to-end loop over two real entries.
   mutation-tested. None blocking; each is a bounded edge of a now-live-proven binding.
   **Trigger:** (a) the next live opencode session captures a `--format json` transcript / drives the multi-role
   walk; (c) those three modules grow enough that mutation coverage earns its place in the config.
-- **`MODELS_KEYS` omits `requirements-writer`** (surfaced by the opencode config part) —
-  `engine/src/manifest-vocabulary.js` `MODELS_KEYS` lacks `requirements-writer` (one of the nine canonical
-  roles), so a `models: { requirements-writer: … }` entry in any `.claude/workflow.md` fails `validateManifest`
-  under BOTH the Claude and opencode bindings. Pre-existing — not introduced by the opencode port; a one-line
-  set addition plus a vocabulary test.
-  **Trigger:** someone needs to pin the `requirements-writer` model via a manifest `models.` entry.
 - **Native Google Antigravity binding — two verdicts (2026-07-21).** The fifth binding attempt split
   in two at Phase 0. **(1) Port-binding adapter (the runnable codex/copilot analog): NO-GO** —
   **Antigravity 2.3.0 exposes no headless, scriptable, one-turn-and-exit agent invocation with
