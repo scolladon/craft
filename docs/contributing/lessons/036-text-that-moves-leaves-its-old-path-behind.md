@@ -12,7 +12,7 @@ evidence:
 source: { run: skill-context-split, phase: review, date: 2026-12-25 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 036 — Text that moves leaves its old path behind
 

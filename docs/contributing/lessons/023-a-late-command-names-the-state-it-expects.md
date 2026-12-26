@@ -9,13 +9,13 @@ phases: [design, implementation, review]
 kind: trap
 trigger: adding a command that advances shared state and that a second or late caller can run
 evidence:
-  - scripts/run-ledger.sh:481-486
-  - scripts/run-ledger.sh:490-496
-  - test/run-ledger-cross.test.js:231
+  - scripts/run-ledger.sh:484-489
+  - scripts/run-ledger.sh:494-500
+  - test/run-ledger-cross.test.js:272
 source: { run: phase-boundary, phase: review, date: 2026-12-15 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 023 — A command that can arrive late names the state it expects
 
@@ -41,6 +41,6 @@ decided.
 
 ## Evidence
 
-`require_pending_boundary` at `scripts/run-ledger.sh:481-486` compares the named boundary and
-`require_holding_session` at `:490-496` the session. The test at `test/run-ledger-cross.test.js:231` leaves
+`require_pending_boundary` at `scripts/run-ledger.sh:484-489` compares the named boundary and
+`require_holding_session` at `:494-500` the session. The test at `test/run-ledger-cross.test.js:272` leaves
 the run at a later boundary and fails when the name check is dropped.

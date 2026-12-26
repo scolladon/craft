@@ -9,11 +9,11 @@ trigger: writing a test that spawns git or a bin that runs git against a throwaw
 evidence:
   - engine/test/lessons-hint.bin.test.js:20-25
   - test/helpers/tmp-git-repo.js:10-15
-  - test/run-ledger-cross.test.js:428
+  - test/run-ledger-cross.test.js:469
 source: { run: lessons-corpus, phase: review, date: 2026-10-19 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 002 — Tests that spawn git must pin their environment
 
@@ -37,4 +37,4 @@ Git honours `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the global and syst
 `engine/test/lessons-hint.bin.test.js` builds `PINNED_ENV` and passes it to every git call and to the spawned bin; `test/helpers/tmp-git-repo.js` holds the same allowlist for the root suites. With `GIT_DIR` pointed at a decoy repo the bin suite passes and the decoy keeps 0 commits and 0 files.
 
 A later run repeated the trap: 34 of 35 rows of the `cross` suite failed with `GIT_DIR` set to a decoy
-repo, and the run wrote its ledger there. `test/run-ledger-cross.test.js:428` now spawns with the pinned env.
+repo, and the run wrote its ledger there. `test/run-ledger-cross.test.js:469` now spawns with the pinned env.
