@@ -1692,16 +1692,15 @@ recommendation and one attended end-to-end loop over two real entries.
   role subagents (the smoke ran a single brief, not the full role-dispatch walk), the instructions/skill-sourcing
   convention (config-relative `instructions` paths vs the repo-root manifest and adapter-root skill bodies), and
   wiring the plugin's `worktree`/`directory`/`$` context into the shell that backs a command template's
-  shell-injection syntax (the shared root seam — now known feasible); (b) **git-guard fail-loud** — the command
-  field is now pinned to `output.args.command` and verified, but extraction still fails OPEN (returns `''` → allow)
-  if that field is ever absent; make it fail loud on a no-field miss so a future opencode API drift surfaces rather
-  than silently disarming the guard; (c) **mutation coverage for `adapters/opencode/src/*`** — the pure seams are
-  `node --test`-covered but not mutation-tested (no `adapters/opencode/stryker.conf.json`); the engine telemetry
-  sibling is mutation-gated via the manifest, the adapter's own `src` is not. None blocking; each is a bounded
-  edge of a now-live-proven binding.
+  shell-injection syntax (the shared root seam — now known feasible); (b) ✅ **git-guard fail-loud** — done
+  2026-12-26: a `bash` call, or an event with no tool name, whose `output.args.command` is not a non-empty string is
+  refused with a fixed reason; the payload shape is re-pinned on opencode 1.19.6 (R-911 to R-915,
+  `docs/contributing/design/opencode-guard-fail-loud.md`); (c) **mutation coverage for the rest of
+  `adapters/opencode/src/`** — `engine/stryker.conf.json` already mutates `git-guard-adapter.js` and
+  `git-guard-predicate.js`; `craft-root.js`, `model-tier-map.js` and `probe.js` are `node --test`-covered but not
+  mutation-tested. None blocking; each is a bounded edge of a now-live-proven binding.
   **Trigger:** (a) the next live opencode session captures a `--format json` transcript / drives the multi-role
-  walk; (b) an opencode release changes the tool-event shape; (c) the adapter's pure seams grow enough that
-  mutation coverage earns its config.
+  walk; (c) those three modules grow enough that mutation coverage earns its place in the config.
 - **`MODELS_KEYS` omits `requirements-writer`** (surfaced by the opencode config part) —
   `engine/src/manifest-vocabulary.js` `MODELS_KEYS` lacks `requirements-writer` (one of the nine canonical
   roles), so a `models: { requirements-writer: … }` entry in any `.claude/workflow.md` fails `validateManifest`
