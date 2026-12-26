@@ -821,3 +821,9 @@ bookkeeping-calls implementation turns=147 tool_calls=348 tokens=9434403 duratio
 bookkeeping-calls planning turns=22 tool_calls=41 tokens=5150148 duration_ms=1078569 cache_read=4780300 cache_creation=310631 output=59171 avg_ctx=231408 equiv=1162220
 bookkeeping-calls review turns=78 tool_calls=158 tokens=6340488 duration_ms=1836678 cache_read=5172164 cache_creation=1042156 output=126010 avg_ctx=79673 equiv=2450119
 bookkeeping-calls validation turns=29 tool_calls=78 tokens=2935467 duration_ms=477239 cache_read=2770293 cache_creation=127894 output=37222 avg_ctx=99939 equiv=623065
+session-holder decisions turns=6 tool_calls=13 tokens=268890 duration_ms=24407 cache_read=193402 cache_creation=72566 output=2910 avg_ctx=44330 equiv=124610
+session-holder design turns=10 tool_calls=25 tokens=905875 duration_ms=214713 cache_read=767596 cache_creation=118912 output=19347 avg_ctx=88653 equiv=322155
+session-holder fix turns=7 tool_calls=12 tokens=273010 duration_ms=59596 cache_read=226044 cache_creation=43444 output=3508 avg_ctx=38500 equiv=94463
+session-holder implementation turns=31 tool_calls=76 tokens=1505852 duration_ms=205263 cache_read=1366063 cache_creation=118332 output=21395 avg_ctx=47886 equiv=391558
+session-holder planning turns=11 tool_calls=24 tokens=875029 duration_ms=241711 cache_read=757892 cache_creation=97267 output=19848 avg_ctx=77744 equiv=296635
+session-holder review turns=26 tool_calls=42 tokens=1301610 duration_ms=727854 cache_read=971520 cache_creation=303039 output=26999 avg_ctx=49024 equiv=610998
