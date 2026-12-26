@@ -138,3 +138,16 @@ test('Given every engine test file, when matched against the tap.testFiles patte
     files.filter((file) => !file.endsWith(DIFFERENTIAL_SUFFIX)).sort()
   );
 });
+
+// Claude Code writes this file when it loads the mod. Stryker rewrites any
+// tsconfig it finds in the project and imports `typescript` to do so, which the
+// engine does not install, so the run dies before the first mutant.
+const GENERATED_TSCONFIG = '/tsconfig.json';
+
+test('Given engine/stryker.conf.json, when its ignorePatterns are read, then the generated root tsconfig.json is ignored', () => {
+  const sut = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
+
+  const result = sut.ignorePatterns ?? [];
+
+  assert.ok(result.includes(GENERATED_TSCONFIG));
+});

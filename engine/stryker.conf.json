@@ -43,6 +43,7 @@
     "adapters/pi/src/tool-call-hook.js",
     "adapters/cursor/src/cursor-guard-adapter.js"
   ],
+  "ignorePatterns": ["/tsconfig.json"],
   "concurrency": 2,
   "tempDirName": "engine/.stryker-tmp",
   "reporters": ["clear-text", "progress"]
