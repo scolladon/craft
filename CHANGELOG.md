@@ -11,6 +11,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - In `review`, a new agent, `fixer`, applies the fixes of a round. The session judges the findings, checks each answer and runs the gate. A HIGH or CRITICAL security fix still waits for your approval before its commit. Three or more folds of one step go to the fixer too. Set its model with `models.fixer`; it is pinned to `opus`. The metrics ledger gives it a `fix` row.
 - A phase now starts with one call, and a run is rebuilt after a compaction with one call. Each prints at most 28,000 characters: what does not fit is saved to a file that the output names, or printed by a call that it names.
 
+### Fixed
+- In the opencode binding, the git guard allowed a shell call whose command it could not read. It now refuses a `bash` call, or a call with no tool name, unless `output.args.command` is a non-empty string. The refusal says that `command` must be a non-empty string. `input.args` is no longer read.
+
 ## [4.1.0] - 2026-12-24
 
 ### Added

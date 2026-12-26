@@ -152,9 +152,14 @@ on-red invariant applies identically — non-zero exit blocks the commit.
 **tool-guard**: `adapters/opencode/plugins/git-guard.ts` registers a `tool.execute.before(input,
 output)` hook (opencode 1.18.3 expects a plugin's hooks at the top level, keyed by hook name, not
 wrapped in a `hooks` object). The plugin composes `adapters/opencode/src/git-guard-adapter.js`
-(`commandFromToolEvent`, reading the bash command from `output.args.command` with a defensive
-`input.args.command` fallback) over `adapters/opencode/src/git-guard-predicate.js` — the same
-`git diff` without `--no-ext-diff` predicate the Claude and Pi bindings enforce (the shared predicate also denies any-verb `--ext-diff`, `git show` judged on `--ext-diff`, and `git config` alias/include keys). A block
+(`decideGuard`, reading the command from `output.args.command` only) over
+`adapters/opencode/src/git-guard-predicate.js` — the same
+`git diff` without `--no-ext-diff` predicate the Claude and Pi bindings enforce (the shared predicate also denies any-verb `--ext-diff`, `git show` judged on `--ext-diff`, and `git config` alias/include keys).
+A non-empty string command is judged by that predicate for every tool. With no readable command, a
+named tool other than `bash` is allowed. `bash`, or an event without a tool name, is refused with a
+fixed reason. The hook fires before opencode validates the args. This is pinned live on opencode
+1.18.3 and 1.19.6. Known limit: if a release renames both the shell tool and its command field, the
+call is allowed. A block
 verdict throws inside the hook, which opencode surfaces to the caller as the tool failure; the
 worker retries with the corrected call. `opencode.json`'s `permission.external_directory: deny`
 is the containment mechanism alongside the guard, denying tool access outside the working

@@ -111,3 +111,24 @@ STILL OPEN:
   (stdin from `/dev/null`) and builds the run-trace from post-run repo inspection;
 - keep the construction brief single-turn-friendly if the provider tier is rate-limited;
 - refresh this record's Verdict, tables, and status list with the outcome.
+
+## Re-confirmation: hook payload shape on opencode 1.19.6 (2026-12-26)
+
+This covers the guard hook only. It does not re-run the smoke above.
+
+**Probe.** The real binary, `opencode run`, in a throwaway project with throwaway `HOME` and XDG
+folders, an empty inherited environment and no credentials. A throwaway plugin replaced `fetch`
+inside the opencode process, returned scripted OpenAI-compatible SSE tool calls, and dumped each
+hook payload. No model was called.
+
+**Held.**
+
+- `tool.execute.before` receives `input = { tool, sessionID, callID }`, without `args`. The bash
+  command is in `output.args.command`.
+- The hook fires before schema validation. A `bash` call with a missing, misnamed or non-string
+  `command` reaches the hook with its raw args. With no throw, opencode then rejects it with a
+  schema error.
+- A throw from the hook stops the tool. The thrown message becomes the model's tool result, in
+  place of any schema error.
+
+**Not checked.** The TUI, and the versions between 1.18.3 and 1.19.6.
