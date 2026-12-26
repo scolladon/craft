@@ -30,7 +30,7 @@ is the exception: it is retried once on the same tier, immediately, before the t
 Routing the wrong tier hurts quality, not safety:
 the contract and gates bind regardless of model.
 
-Valid agent keys are the craft agents (`designer`, `planner`, `reviewer`, `part-implementer`,
+Valid agent keys are the craft agents (`requirements-writer`, `designer`, `planner`, `reviewer`, `part-implementer`,
 `fixer`, `refactor-executor`, `harness-triager`, `impact-triager`, `rule-breaker`, `docs-writer`, `backlog-ticker`) plus
 `fallback`.
 
