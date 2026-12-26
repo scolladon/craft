@@ -165,7 +165,7 @@ test('Given a late message answers an earlier stop, when the crossing command is
 test('Given a copy of the session crossed the boundary, when the exit codes are read, then that copy names itself as the holder', () => {
   const sut = sliceProse(rebuild, CROSSING_START, REBUILD_START);
 
-  assertIncludesAll(sut, ["last `SESSION:` line names another session, append one with this session's id"]);
+  assertIncludesAll(sut, ["last `resolve SESSION:` line names another session, append one with this session's id under `resolve`"]);
 });
 
 test('Given another session holds the run, when the rebuild reads the run state, then it stops before the walk resumes', () => {
@@ -652,7 +652,7 @@ test('Given the customizing guide, when the precedence list is read, then the pe
 test('Given the run-record token table, when its SESSION row is read, then it allows an empty id for a session with none', () => {
   const sut = runRecordSpec.split('\n').find((line) => line.startsWith('| `SESSION:'));
 
-  assertIncludesAll(sut, ['{7,63})?$', 'empty for a session with no id']);
+  assertIncludesAll(sut, ['{7,63})?$', 'empty for a session with no id', 'counts only under phase `resolve`']);
 });
 
 test('Given the Done section, when it states the single metrics call, then it covers a run whose sessions have no id', () => {

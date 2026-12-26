@@ -12,7 +12,7 @@ import {
 } from './merged-call.js';
 import { parseResolveFlags } from './resolve-flags.js';
 import { run, scratchFolder } from './run-command.js';
-import { recordsForRun } from './run-state.js';
+import { RESOLVE_PHASE, recordsForRun, sessionRecords } from './run-state.js';
 
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
@@ -36,7 +36,6 @@ const RESOLVE_PREFIX = 'RESOLVE:';
 const REBUILD_TEXT = ['run', 'rebuild', 'load'];
 const FOLDER_PREFIX = 'craft-rebuild.';
 const CROSS_FLAG = '--cross';
-const RESOLVE_PHASE = 'resolve';
 const SESSION_PREFIX = 'SESSION:';
 const KEPT_OUTCOME_PATTERN = /^not compacted: (?!no report from the mod)/;
 
@@ -86,7 +85,7 @@ function lastValueOf(records, prefix) {
 
 // No SESSION record holds for everyone. One with an empty id holds for a session with none.
 function holds(request, located, ports) {
-  const holder = lastValueOf(recordsOf(request, located, ports), SESSION_PREFIX);
+  const holder = lastValueOf(sessionRecords(recordsOf(request, located, ports)), SESSION_PREFIX);
   return holder === null || holder === callerOf(ports);
 }
 

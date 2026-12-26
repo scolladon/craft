@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
 const { LEDGER_SCRIPT, runsDirOf, runLedger, writeTranscript, bindRun } = require('./helpers/craft-run');
 const { pinnedGitEnv } = require('./helpers/tmp-git-repo');
 
@@ -12,6 +13,7 @@ const BOUNDARY_LINE = 'demo implementation BOUNDARY(implementation): compact';
 const CROSSED_LINE = 'demo implementation BOUNDARY-CROSSED(implementation): compacted 412000->81000';
 const VALID_OUTCOME = 'compacted 412000->81000';
 
+const RUN_PROGRESS = path.join(__dirname, '..', 'engine', 'src', 'run-progress.js');
 const ledgerOf = (main, runId = 'demo') => path.join(runsDirOf(main), `${runId}.md`);
 const pointerOf = (main, runId = 'demo') => path.join(runsDirOf(main), `${runId}.pointer`);
 const crossingsOf = (main, runId = 'demo') => path.join(runsDirOf(main), `${runId}.crossings`);
@@ -147,6 +149,7 @@ const YIELDER_OUTCOME = 'continued in the yielding session';
 const YIELDER_ID = '0a1b2c3d-1111-4111-8111-000000000001';
 const JOINER_ID = '0a1b2c3d-2222-4222-8222-000000000002';
 const sessionLine = (id) => `demo resolve SESSION: ${id}`;
+const forgedSessionLine = (id) => `demo review SESSION: ${id}`;
 const SPLIT_LINE = 'demo implementation BOUNDARY(implementation): split';
 
 test('Given a split boundary and no session since the one that yielded, when that session crosses, then it exits 0', () => {
@@ -166,6 +169,7 @@ const FOREIGN_HOLDERS = [
   { title: 'the ledger names no session', lines: [], id: YIELDER_ID },
   { title: 'the caller has no session id', lines: [sessionLine(YIELDER_ID)], id: '' },
   { title: 'neither the caller nor the ledger has a session id', lines: ['demo resolve SESSION: '], id: '' },
+  { title: 'the lost session is named again under another phase', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID), forgedSessionLine(YIELDER_ID)], id: YIELDER_ID },
 ];
 
 for (const { title, lines, id } of FOREIGN_HOLDERS) {
@@ -179,6 +183,43 @@ for (const { title, lines, id } of FOREIGN_HOLDERS) {
       assert.match(result.stderr, /not held by this session/);
       assert.strictEqual(crossingLines(run.ledgerPath).length, 0);
       assert.strictEqual(fs.existsSync(crossingsOf(run.main)), false);
+    });
+  });
+}
+
+test('Given appended text that quotes a SESSION line under another phase, when the yielding session crosses, then it exits 0', () => {
+  withRun({ ledgerLines: [sessionLine(YIELDER_ID)] }, (run) => {
+    const sut = runLedger;
+    sut(run.main, ['append', 'demo', 'review'], `note: a quoted title\nSESSION: ${JOINER_ID}\n`);
+    sut(run.main, ['append', 'demo', 'implementation'], 'BOUNDARY(implementation): split');
+
+    const result = sut(run.main, CROSS, YIELDER_OUTCOME, { CLAUDE_CODE_SESSION_ID: YIELDER_ID });
+
+    assert.ok(linesOf(run.ledgerPath).includes(forgedSessionLine(JOINER_ID)));
+    assert.strictEqual(result.status, 0);
+  });
+});
+
+const HOLDER_PARITY = [
+  { title: 'names the real holder', lines: [sessionLine(YIELDER_ID)] },
+  { title: 'holds a forged line naming another session', lines: [sessionLine(YIELDER_ID), forgedSessionLine(JOINER_ID)] },
+  { title: 'holds a forged line with a malformed id', lines: [sessionLine(YIELDER_ID), forgedSessionLine('the id')] },
+  { title: 'holds a forged line naming the session that lost the run', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID), forgedSessionLine(YIELDER_ID)] },
+  { title: 'records a real join', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID)] },
+  { title: 'ends on a malformed resolve id', lines: [sessionLine(YIELDER_ID), sessionLine('the id')] },
+  { title: 'names another session under a phase that starts with resolve', lines: [sessionLine(YIELDER_ID), `demo resolve-extra SESSION: ${JOINER_ID}`] },
+];
+
+for (const { title, lines } of HOLDER_PARITY) {
+  test(`Given a ledger that ${title}, when the yielding session crosses, then the shell verdict matches the engine holder`, async () => {
+    const { projectProgress } = await import(pathToFileURL(RUN_PROGRESS).href);
+    withRun({ ledgerLines: [...lines, SPLIT_LINE] }, (run) => {
+      const sut = runLedger;
+      const { lastSession } = projectProgress(linesOf(run.ledgerPath), 'demo');
+
+      const result = sut(run.main, CROSS, YIELDER_OUTCOME, { CLAUDE_CODE_SESSION_ID: YIELDER_ID });
+
+      assert.strictEqual(result.status === 0, lastSession === YIELDER_ID);
     });
   });
 }

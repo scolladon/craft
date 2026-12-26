@@ -29,7 +29,10 @@ orchestrator-tax-hardening validation INTENTION-DRIFT(intention): engine/src/glo
 ```
 
 **One record is one line** — a multi-line no-op justification folds to one line before it
-is appended. See Token vocabulary below for the tokens this file adds; this file otherwise
+is appended. `append` does not enforce the fold. Each stdin line becomes a record under the
+phase of the call, so a line of quoted text can look like a token. Readers guard `SESSION:` by
+its phase; a forged line inside a `resolve` append, and the other tokens, are not guarded.
+See Token vocabulary below for the tokens this file adds; this file otherwise
 only narrows where tokens land.
 
 ## Field shape
@@ -95,7 +98,7 @@ Thirteen more fixed, greppable tokens join the existing run-record family (`NO-O
 | `BOUNDARY(<next>): <mode>` | `^BOUNDARY\(([a-z][a-z0-9-]*)\): (compact\|split)$` | run skill walk step 0 |
 | `BOUNDARY-CROSSED(<next>): <outcome>` | the outcome grammar of the run skill's "Boundary crossing" | `run-ledger.sh cross` |
 | `BOUNDARY-PASSED(<next>): <reason>` | the two reasons: `background <phase> running`, `nothing ran since the last boundary` | run skill walk step 0 |
-| `SESSION: <session-id, empty for a session with no id>` | `^SESSION: ([0-9a-f][0-9a-f-]{7,63})?$` | run skill §0 step 4 and the join step |
+| `SESSION: <session-id, empty for a session with no id>` | `^SESSION: ([0-9a-f][0-9a-f-]{7,63})?$` | run skill §0 step 4 and the join step; counts only under phase `resolve`, `run-state` warns about any other |
 
 In the `BOUNDARY` and `BOUNDARY-CROSSED` rows, `<next>` is a phase id of the run, or `review-c<N>`
 for the start of review cycle N. `BOUNDARY-ACK(<next>):` and `BOUNDARY-DUE(<key>):` live only in a tool result,
@@ -244,7 +247,7 @@ orchestrator's very next tool call — never held longer than that.
 5. **`cross <run-id> <next>`, at a boundary.** A boundary is one of the three slots or a size cut.
    Reads one outcome line on stdin, held to the outcome grammar. It runs only when the ledger's
    last record is `BOUNDARY(<next>):` for that same `<next>`, so a late call never takes a later
-   boundary. The run belongs to the session on its last `SESSION:` line: with `continued in the yielding session`, the caller's
+   boundary. The run belongs to the session on its last `resolve SESSION:` line: with `continued in the yielding session`, the caller's
    `CLAUDE_CODE_SESSION_ID` must be that id. It then claims
    `<run-id>.crossings/<next>` with `set -C`, appends `BOUNDARY-CROSSED(<next>): <outcome>`,
    moves the pointer's date and prints the run-key and the ledger path. Of any concurrent

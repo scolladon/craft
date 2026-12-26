@@ -13,7 +13,7 @@ evidence:
 source: { run: bookkeeping-calls, phase: validation, date: 2026-12-25 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 038 — A file outside the engine takes the engine's module type in the mutation sandbox
 

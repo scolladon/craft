@@ -12,7 +12,7 @@ evidence:
 source: { run: skill-context-split, phase: review, date: 2026-12-25 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 034 — A word written by `printf %q` is not ASCII in a UTF-8 locale
 

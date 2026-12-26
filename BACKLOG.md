@@ -315,7 +315,8 @@ a demo that can be gated.
 
 ### Open (scoped 2026-12-25 — follow-ups surfaced by the bookkeeping-calls run, triaged)
 
-**A forged `SESSION:` continuation line makes the holder check refuse the real holder.**
+**A forged `SESSION:` continuation line makes the holder check refuse the real holder — delivered 2026-12-26**
+(session-holder, R-905 to R-910: every reader takes the holder from `SESSION:` records of phase `resolve` only, and `run-state` warns about the others. The check could also fail open: a session that had lost the run could cross again).
 `run-ledger.sh append` writes every stdin line as its own record (`scripts/run-ledger.sh:261`), so
 quoted text that spans lines can forge a record. `docs/contributing/specs/run-record.md:31` tells the
 caller to fold a record to one line, and nothing enforces it. The script cannot refuse multi-line

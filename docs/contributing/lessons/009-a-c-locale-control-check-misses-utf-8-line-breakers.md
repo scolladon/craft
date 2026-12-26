@@ -7,13 +7,13 @@ kind: trap
 trigger: a script refuses control characters in text it copies into a line-based record
 evidence:
   - scripts/run-ledger.sh:33
-  - scripts/run-ledger.sh:297
+  - scripts/run-ledger.sh:299
   - test/run-ledger.test.js:605
   - test/run-ledger.test.js:884
 source: { run: discovered-impacts, phase: review, date: 2026-10-26 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 009 — A C-locale control check misses UTF-8 line breakers
 
@@ -40,5 +40,5 @@ explicitly next to the C0 class.
 
 ## Evidence
 
-`UNICODE_CONTROL_PATTERN` at `scripts/run-ledger.sh:33` and `has_control_chars` at `:297`. The defer
+`UNICODE_CONTROL_PATTERN` at `scripts/run-ledger.sh:33` and `has_control_chars` at `:299`. The defer
 refusal row at `test/run-ledger.test.js:605` and the verdict row at `:884` fail on the C0-only check.

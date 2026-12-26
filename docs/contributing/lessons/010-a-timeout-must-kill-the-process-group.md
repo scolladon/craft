@@ -9,11 +9,11 @@ evidence:
   - test/run-ledger.test.js:683
   - test/run-ledger.test.js:690
   - test/run-ledger.test.js:703
-  - scripts/run-ledger.sh:336
+  - scripts/run-ledger.sh:338
 source: { run: discovered-impacts, phase: review, date: 2026-10-26 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 010 — A timeout must kill the process group
 
@@ -41,5 +41,5 @@ whole process group.
 ## Evidence
 
 `deferWithDeadline` at `test/run-ledger.test.js:683` kills the group at `:690`; the test at `:703`
-covers the claim loop at `scripts/run-ledger.sh:336`. Restoring the unbounded loop fails the test and
+covers the claim loop at `scripts/run-ledger.sh:338`. Restoring the unbounded loop fails the test and
 leaves no orphan.

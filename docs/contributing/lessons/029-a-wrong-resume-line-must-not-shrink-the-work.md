@@ -13,7 +13,7 @@ evidence:
 source: { run: boundaries-on-context-size, phase: review, date: 2026-12-23 }
 status: active
 supersedes: []
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 ---
 # 029 — A wrong resume line must not shrink the work
 
