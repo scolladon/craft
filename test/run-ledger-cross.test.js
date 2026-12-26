@@ -206,6 +206,8 @@ const HOLDER_PARITY = [
   { title: 'holds a forged line with a malformed id', lines: [sessionLine(YIELDER_ID), forgedSessionLine('the id')] },
   { title: 'holds a forged line naming the session that lost the run', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID), forgedSessionLine(YIELDER_ID)] },
   { title: 'records a real join', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID)] },
+  { title: 'ends on a malformed resolve id', lines: [sessionLine(YIELDER_ID), sessionLine('the id')] },
+  { title: 'names another session under a phase that starts with resolve', lines: [sessionLine(YIELDER_ID), `demo resolve-extra SESSION: ${JOINER_ID}`] },
 ];
 
 for (const { title, lines } of HOLDER_PARITY) {

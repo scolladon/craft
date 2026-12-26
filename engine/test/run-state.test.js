@@ -741,6 +741,15 @@ test('Given a SESSION line of another phase, when deriveRunState runs, then a wa
   assert.deepEqual(sessionWarnings(result.state.warnings), [`ignored SESSION record of phase review: SESSION: ${SESSION_64}`]);
 });
 
+test('Given a SESSION line with an empty id under another phase, when deriveRunState runs, then the holder is unchanged and a warning says it is ignored', () => {
+  const sut = deriveRunState;
+
+  const result = sut([sessionLine(SESSION_8), forgedSessionLine('')], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.equal(result.state.lastSession, SESSION_8);
+  assert.deepEqual(sessionWarnings(result.state.warnings), ['ignored SESSION record of phase review: SESSION: ']);
+});
+
 test('Given a malformed SESSION line of another phase, when deriveRunState runs, then it is only reported as malformed', () => {
   const sut = deriveRunState;
 
