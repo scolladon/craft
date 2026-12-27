@@ -152,7 +152,8 @@ printf "Read $(date) now.\n"               -> exit 1, same line
 **Known limits.** Frontmatter `description:` text and indented `printf` text are not read. A clause cut by
 a comma or a dash is not tested alone. An abbreviation before a code span (`e.g.` then code) cuts early:
 both pieces are still tested. A command line inside hook text counts as a sentence.
-A line of a heredoc that opens with `printf '` is read as a `printf`.
+A line of a heredoc or of a multi-line quoted string that opens with a quoted `printf` is read as a
+`printf`.
 
 ### 4. Already in the base
 
@@ -217,9 +218,11 @@ work is not judged: the last line names the head commit.
 
 `main` runs in `try`/`finally`, and the `finally` removes the temp folder. SIGINT, SIGTERM and SIGHUP
 abort one `AbortController`, and so does a write that fails on stdout or stderr, `| head -1` for
-example. Each test file leads its own process group, and the abort kills the group: the
-children of a test die with it, the pool rejects,
-the `finally` runs. SIGKILL leaves one folder in the temp directory and nothing in the repository.
+example. Every wait ends on the abort, a write that nobody reads included. Each test file and each git
+command leads its own process group. The abort kills the group, and so does the end of its leader: what a
+test or a git hook leaves behind dies with it. Then the pool rejects and the `finally` runs. The bin exits
+without waiting for an unread write. SIGKILL leaves one folder in the temp directory and nothing in the
+repository.
 
 ### 8. Output and exit codes
 
@@ -232,7 +235,7 @@ the `finally` runs. SIGKILL leaves one folder in the temp directory and nothing 
 | a sentence that no test file could judge | — | `unpinned-sentences: no test file reads skills, agents, contracts or hooks` | 1 |
 | unknown base, no common commit, not a repository | — | `unpinned-sentences: <git's message>`, or `git merge-base failed: 1` where git prints none | 1 |
 | a hook format that is not one plain quoted string | — | `unpinned-sentences: hooks/h.sh:2 holds a printf format that is not one plain quoted string` | 1 |
-| signal | the survivors found so far | `unpinned-sentences: stopped by SIGTERM` | 1 |
+| signal | the survivors found so far | `unpinned-sentences: stopped by SIGTERM`, unless stderr is full | 1 |
 | closed stdout or stderr | the survivors read before that | `unpinned-sentences: stopped by write EPIPE`, unless stderr is the closed one | 1 |
 | no argument, or more than one | — | `usage: unpinned-sentences.sh <base-ref>` | 2 |
 

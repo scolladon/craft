@@ -3,12 +3,13 @@
  * time and in a throwaway clone, and prints those whose loss leaves the tests green.
  */
 
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
-import { EXIT_OK, fail, safeLabel } from './cli-io.js';
+import { text as textOf } from 'node:stream/consumers';
+import { EXIT_ERR, EXIT_OK, safeLabel } from './cli-io.js';
 import { addedSentences, isRuleFile, isTestFile, selectTests, withoutSentence } from './unpinned-sentences.js';
 
 const EXIT_USAGE = 2;
@@ -21,11 +22,12 @@ const DEPENDENCIES = 'engine/node_modules';
 // equivalent mutant (no `^`): the mode is the only place of a row where these digits can stand before ` blob `
 const REGULAR_FILE_ROW = /^100\d{3} blob (\S+)\t([^]+)/;
 const SHORT_SHA_LENGTH = 7;
-const MAX_GIT_OUTPUT_BYTES = 64 * 1024 * 1024;
 const MAX_REMOVE_RETRIES = 5;
 
 const MAX_TEST_PROCESSES = 4;
 const TEST_TIMEOUT_MS = 120_000;
+// The longest delay that a timer takes, 24 days.
+const NO_TIME_LIMIT_MS = 2 ** 31 - 1;
 const STOP_SIGNALS = Object.freeze(['SIGINT', 'SIGTERM', 'SIGHUP']);
 // The first makes a test file run nothing. Each other one aims git at a repository, an object store or an
 // index that is not the one of its working directory. A clone would then write into the user's repository.
@@ -50,15 +52,60 @@ const AMBIENT_KEYS = Object.freeze([
 // macOS answers EPERM, not ESRCH, for a group that ended and is not reaped yet.
 const GROUP_ENDED_CODES = Object.freeze(['ESRCH', 'EPERM']);
 
-const execFileAsync = promisify(execFile);
-
 const stoppedBy = (cause) => new Error(`stopped by ${cause}`);
 
-/** Writes and waits for the outcome, so nothing runs on behind a closed output. */
-function print(stream, text) {
+/** Settles as `work` does, and fails at once when the run is stopped: no wait outlives a stop. */
+function untilStopped(signal, work) {
   return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener('abort', stop);
+    if (signal.aborted) stop();
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
+/** Writes and waits for the outcome, so nothing runs on behind a closed output. */
+function print({ signal }, stream, text) {
+  const written = new Promise((resolve, reject) => {
     stream.write(text, (err) => (err ? reject(stoppedBy(err.message)) : resolve()));
   });
+  return untilStopped(signal, written);
+}
+
+/** Ends a child with every process it started. */
+function killGroup(child) {
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch (err) {
+    if (!GROUP_ENDED_CODES.includes(err.code)) throw err;
+  }
+}
+
+/**
+ * Runs a command and gives its exit code and the text of its pipes. It leads its own process group, which is
+ * killed when it exits, when the run is stopped and at the time limit. No failure is told before it exits.
+ */
+async function runGroup({ env, signal }, command, args, { timeoutMs = NO_TIME_LIMIT_MS, ...options }) {
+  signal.throwIfAborted();
+  const child = spawn(command, args, { ...options, env, detached: true });
+  const kill = () => killGroup(child);
+  const timer = setTimeout(kill, timeoutMs);
+  signal.addEventListener('abort', kill);
+  const release = () => {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', kill);
+  };
+  const exited = once(child, 'exit').finally(release).then(([code]) => {
+    kill();
+    return code;
+  });
+  const pipes = child.stdio.filter((stream) => stream !== null);
+  try {
+    const [code, ...texts] = await untilStopped(signal, Promise.all([exited, ...pipes.map(textOf)]));
+    return { code, texts };
+  } finally {
+    await exited;
+  }
 }
 
 function withoutAmbientKeys(env) {
@@ -66,13 +113,11 @@ function withoutAmbientKeys(env) {
 }
 
 /** Runs git in `cwd` and gives its output; a failure carries what git said. */
-async function git({ env, signal }, cwd, args) {
-  try {
-    const { stdout } = await execFileAsync('git', args, { cwd, env, signal, maxBuffer: MAX_GIT_OUTPUT_BYTES });
-    return stdout;
-  } catch (err) {
-    throw new Error(err.stderr.trim() || `git ${args[0]} failed: ${err.code}`);
-  }
+async function git(host, cwd, args) {
+  const { code, texts } = await runGroup(host, 'git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  const [stdout, stderr] = texts;
+  if (code !== 0) throw new Error(stderr.trim() || `git ${args[0]} failed: ${code}`);
+  return stdout;
 }
 
 const gitLine = async (host, cwd, args) => (await git(host, cwd, args)).trimEnd();
@@ -109,38 +154,17 @@ async function baseTexts(host, { tree, base }) {
 
 const headTexts = (tree, files) => files.map(({ file }) => ({ file, text: readFileSync(join(tree, file), 'utf8') }));
 
-/** Ends a test file with every process it started. */
-function killGroup(child) {
-  try {
-    process.kill(-child.pid, 'SIGKILL');
-  } catch (err) {
-    if (!GROUP_ENDED_CODES.includes(err.code)) throw err;
-  }
-}
-
-/** Whether the test file exits 0. It leads its own process group, so a kill leaves nothing behind. */
-function runsGreen({ env, signal, timeoutMs }, tree, file) {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [file], { cwd: tree, env, stdio: 'ignore', detached: true });
-    const kill = () => killGroup(child);
-    const timer = setTimeout(kill, timeoutMs);
-    signal.addEventListener('abort', kill);
-    child.once('error', reject);
-    child.once('close', (code) => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', kill);
-      if (signal.aborted) reject(signal.reason);
-      else resolve(code === 0);
-    });
-  });
+/** Whether the test file exits 0. */
+async function runsGreen(host, tree, file) {
+  const { code } = await runGroup(host, process.execPath, [file], { cwd: tree, stdio: 'ignore', timeoutMs: host.timeoutMs });
+  return code === 0;
 }
 
 /** Red twice is red. Red then green is a flake: it counts as green and is told on stderr. */
 async function isRed(host, tree, file) {
   if (await runsGreen(host, tree, file)) return false;
   if (!(await runsGreen(host, tree, file))) return true;
-  await print(host.io.stderr, `${LABEL}: ${safeLabel(file)} went red, then green on a second run\n`);
+  await print(host, host.io.stderr, `${LABEL}: ${safeLabel(file)} went red, then green on a second run\n`);
   return false;
 }
 
@@ -184,7 +208,7 @@ async function printSurvivors(host, tree, testFiles, sentences) {
   let count = 0;
   for (const sentence of sentences) {
     if (!(await survives(host, tree, testFiles, sentence))) continue;
-    await print(host.io.stdout, `${safeLabel(sentence.file)}:${sentence.line} | ${safeLabel(sentence.text)}\n`);
+    await print(host, host.io.stdout, `${safeLabel(sentence.file)}:${sentence.line} | ${safeLabel(sentence.text)}\n`);
     count += 1;
   }
   return count;
@@ -196,13 +220,13 @@ async function judgeBranch(host, folder, baseRef) {
   const headRules = headTexts(tree, await trackedFiles(host, tree, head, isRuleFile));
   const sentences = addedSentences(await baseTexts(host, { tree, base }), headRules);
   if (sentences.length === 0) {
-    await print(host.io.stdout, `UNPINNED: no added sentence ${commits}\n`);
+    await print(host, host.io.stdout, `UNPINNED: no added sentence ${commits}\n`);
     return;
   }
   const testFiles = headTexts(tree, await trackedFiles(host, tree, head, isTestFile));
   await checkCleanCopy(host, tree, testFiles, sentences);
   const count = await printSurvivors(host, tree, testFiles, sentences);
-  await print(host.io.stdout, `UNPINNED: ${count} of ${sentences.length} added sentences survive ${commits}\n`);
+  await print(host, host.io.stdout, `UNPINNED: ${count} of ${sentences.length} added sentences survive ${commits}\n`);
 }
 
 async function inTempFolder(parent, act) {
@@ -251,7 +275,10 @@ export async function main(argv, io, surroundings = {}) {
     await inTempFolder(temp, (folder) => judgeBranch(host, folder, argv[0]));
     return EXIT_OK;
   } catch (err) {
-    return fail(io, `${LABEL}: ${safeLabel((signal.aborted ? signal.reason : err).message)}\n`);
+    const cause = signal.aborted ? signal.reason : err;
+    // The run has failed already: a stderr that cannot take the cause changes nothing.
+    await Promise.allSettled([print(host, io.stderr, `${LABEL}: ${safeLabel(cause.message)}\n`)]);
+    return EXIT_ERR;
   } finally {
     release();
   }

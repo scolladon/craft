@@ -83,19 +83,23 @@ const stateOf = (root) => ({
   text: readFileSync(join(root, AGENT), 'utf8'),
 });
 
-/** A stream that keeps what it gets, or that fails every write as a closed pipe does. */
-function outputStream(isClosed) {
+/** As a closed pipe does. */
+const failsWrite = (done) => done(new Error('write EPIPE'));
+/** As a full pipe that nobody reads does. */
+const stallsWrite = () => {};
+
+/** A stream that keeps what it gets, and ends each write with `endWrite`. */
+function outputStream(endWrite = (done) => done()) {
   const written = [];
   const write = (chunk, _encoding, done) => {
-    if (isClosed) return done(new Error('write EPIPE'));
-    written.push(chunk);
-    return done();
+    if (endWrite !== failsWrite) written.push(chunk);
+    endWrite(done);
   };
   return Object.assign(new Writable({ decodeStrings: false, write }), { joined: () => written.join('') });
 }
 
-function start(repository, { argv = [repository.base], env = PINNED_ENV, closed = [], ...surroundings } = {}) {
-  const io = { stdout: outputStream(closed.includes('stdout')), stderr: outputStream(closed.includes('stderr')) };
+function start(repository, { argv = [repository.base], env = PINNED_ENV, writes = {}, ...surroundings } = {}) {
+  const io = { stdout: outputStream(writes.stdout), stderr: outputStream(writes.stderr) };
   const temp = scratch();
   const code = main(argv, io, { cwd: repository.root, env, temp, ...surroundings });
   return { io, temp, code };
@@ -115,6 +119,14 @@ async function until(isTrue, label) {
     if (Date.now() > deadline) throw new Error(`waited too long for ${label}`);
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
+}
+
+/** What `code` gives, or a failure of this test alone when the run never ends. */
+async function inTime(code) {
+  let ended = false;
+  code.finally(() => { ended = true; });
+  await until(() => ended, 'the end of the run');
+  return code;
 }
 
 // ─── complete runs ──────────────────────────────────────────────────────────
@@ -446,11 +458,16 @@ if (KEPT !== 'yes' || GIT_CONFIG_GLOBAL !== '/dev/null' || isRedirected) process
   assert.equal(result.stdout.split('\n').at(-2), `UNPINNED: 1 of 2 added sentences survive ${repository.commits}`);
 });
 
-for (const [closed, stderr] of [[['stdout'], 'unpinned-sentences: stopped by write EPIPE\n'], [['stdout', 'stderr'], '']]) {
-  test(`Given a closed ${closed.join(' and ')}, when the last line is written, then the run fails and leaves no clone`, async () => {
+const CLOSED_ROWS = [
+  ['stdout', { stdout: failsWrite }, 'unpinned-sentences: stopped by write EPIPE\n'],
+  ['stdout and stderr', { stdout: failsWrite, stderr: failsWrite }, ''],
+];
+
+for (const [label, writes, stderr] of CLOSED_ROWS) {
+  test(`Given a closed ${label}, when the last line is written, then the run fails and leaves no clone`, async () => {
     const repository = fixtureRepository({});
 
-    const result = await run(repository, { closed });
+    const result = await run(repository, { writes });
 
     assert.deepEqual(result, { code: 1, stdout: '', stderr, left: [] });
   });
@@ -462,14 +479,14 @@ test('Given a closed stderr and a test that is running, when a flake is told, th
   const files = { [AGENT]: HEAD_TEXT, 'test/flaky.test.js': redOnFirstRun(marker), 'test/runs.test.js': outlivesTheRun };
   const repository = fixtureRepository(files);
 
-  const result = await run(repository, { closed: ['stderr'] });
+  const result = await run(repository, { writes: { stderr: failsWrite } });
 
   assert.deepEqual(result, { code: 1, stdout: '', stderr: '', left: [] });
   assert.equal(existsSync(ended), false);
 });
 
 test('Given a closed stderr, when the check is called without a base, then it still exits 2', async () => {
-  const result = await run({ root: scratch() }, { argv: [], closed: ['stderr'] });
+  const result = await run({ root: scratch() }, { argv: [], writes: { stderr: failsWrite } });
 
   assert.deepEqual(result, { code: 2, stdout: '', stderr: '', left: [] });
 });
@@ -482,6 +499,79 @@ function isRunning(pid) {
     return false;
   }
 }
+
+const redTest = '// agents\nprocess.exit(1);';
+const STALLED_ROWS = [
+  ['stdout', 'the last line', () => ({})],
+  ['stderr', 'a flake', () => ({ [AGENT]: HEAD_TEXT, 'test/flaky.test.js': redOnFirstRun(join(scratch(), 'ran')) })],
+  ['stderr', 'the cause of a failure', () => ({ [AGENT]: HEAD_TEXT, 'test/red.test.js': redTest })],
+];
+
+for (const [name, text, headFiles] of STALLED_ROWS) {
+  test(`Given a ${name} that nobody reads, when SIGTERM arrives while ${text} is written, then the run fails and leaves no clone`, async () => {
+    const signals = new EventEmitter();
+    const { io, temp, code } = start(fixtureRepository(headFiles()), { signals, writes: { [name]: stallsWrite } });
+    await until(() => io[name].joined() !== '', text);
+
+    signals.emit('SIGTERM', 'SIGTERM');
+
+    assert.equal(await inTime(code), 1);
+    assert.deepEqual(readdirSync(temp), []);
+    if (name === 'stdout') assert.equal(io.stderr.joined(), 'unpinned-sentences: stopped by SIGTERM\n');
+  });
+}
+
+test('Given a slow reader of stderr, when the run fails, then it ends once the cause is written', async () => {
+  let isWritten = false;
+  const writesLate = (done) => setTimeout(() => { isWritten = true; done(); }, 50);
+
+  const result = await start({ root: scratch(), base: 'HEAD' }, { writes: { stderr: writesLate } }).code;
+
+  assert.deepEqual([result, isWritten], [1, true]);
+});
+
+test('Given a test file that leaves a process behind, when it exits, then that process ends and the file stays green', async () => {
+  const [pidFile, ended] = ['pid', 'ended'].map((file) => join(scratch(), file));
+  const leavesChild = `// agents
+const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(tellsItsEnd(ended))}], { stdio: 'ignore' });
+require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
+child.unref();`;
+  const files = { [AGENT]: `${BASE_TEXT}\n- ${UNPINNED}\n`, 'test/leaves.test.js': leavesChild };
+  const repository = fixtureRepository(files, GREEN_BASE);
+
+  const result = await run(repository);
+
+  assert.equal(result.stdout.split('\n').at(-2), `UNPINNED: 1 of 1 added sentences survive ${repository.commits}`);
+  await until(() => !isRunning(Number(readFileSync(pidFile, 'utf8'))), 'the process left behind to end');
+  assert.equal(existsSync(ended), false);
+});
+
+test('Given a git hook that is running, when SIGTERM arrives, then its processes end and no clone is left', async () => {
+  const hooks = scratch();
+  const [pidFile, ended, config] = ['pid', 'ended', 'config'].map((file) => join(scratch(), file));
+  writeFileSync(join(hooks, 'child.js'), tellsItsEnd(ended));
+  const startsChild = `#!/bin/sh\n'${process.execPath}' '${join(hooks, 'child.js')}' &\necho $! > '${pidFile}'\nwait\n`;
+  writeFileSync(join(hooks, 'post-checkout'), startsChild, { mode: 0o755 });
+  writeFileSync(config, `[core]\n\thooksPath = ${hooks}\n`);
+  const signals = new EventEmitter();
+  const { io, temp, code } = start(fixtureRepository({}), { signals, env: { ...PINNED_ENV, GIT_CONFIG_GLOBAL: config } });
+  await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').endsWith('\n'), 'the git hook');
+
+  signals.emit('SIGTERM', 'SIGTERM');
+
+  assert.equal(await code, 1);
+  assert.equal(io.stderr.joined(), 'unpinned-sentences: stopped by SIGTERM\n');
+  assert.deepEqual(readdirSync(temp), []);
+  await until(() => !isRunning(Number(readFileSync(pidFile, 'utf8'))), 'the child of the hook to end');
+  assert.equal(existsSync(ended), false);
+});
+
+test('Given a host with no git, when the branch is judged, then the run fails and names git', async () => {
+  const result = await run({ root: scratch(), base: 'HEAD' }, { env: { PATH: scratch() } });
+
+  assert.deepEqual([result.code, result.stdout, result.left], [1, '', []]);
+  assert.match(result.stderr, /^unpinned-sentences: .*\bgit\b.* ?ENOENT\n$/);
+});
 
 // No sentence is added, so no test run would notice the abort after the git steps.
 test('Given a run in its git steps, when SIGTERM arrives, then it stops there and no clone is left', async () => {

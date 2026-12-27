@@ -2,7 +2,7 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,6 +84,69 @@ setTimeout(() => fs.writeFileSync(${marker} + '-ended', ''), ${FIXTURE_LIFE_MS})
   assert.equal(output.stdout, '');
   assert.match(output.stderr, /^unpinned-sentences: stopped by SIGTERM$/m);
   assert.equal(existsSync(`${repository.marker}-ended`), false);
+  assert.deepEqual(readdirSync(repository.temp), []);
+});
+
+/** The script with a stdout that nobody reads. Only its exit is awaited: an unread pipe never closes. */
+function startUnread({ root, temp }, stderr) {
+  const sut = spawn('bash', [WRAPPER, 'HEAD~1'], { cwd: root, env: { ...PINNED_ENV, TMPDIR: temp }, stdio: ['ignore', 'pipe', stderr] });
+  cleanUps.push(() => sut.kill('SIGKILL'));
+  return { sut, exited: once(sut, 'exit', { signal: AbortSignal.timeout(DEADLINE_MS) }) };
+}
+
+/** Opens a named pipe that nobody reads. Each call gives its own descriptor, so a child changes the mode of its own only. */
+function openPipe(path) {
+  const descriptor = openSync(path, constants.O_RDWR | constants.O_NONBLOCK);
+  cleanUps.push(() => closeSync(descriptor));
+  return descriptor;
+}
+
+/** Writes until the pipe takes no more byte. */
+function fill(descriptor) {
+  try {
+    while (true) writeSync(descriptor, 'x');
+  } catch (err) {
+    if (err.code !== 'EAGAIN') throw err;
+  }
+}
+
+// Above what a pipe and the buffer of its reader hold together.
+const MORE_THAN_A_PIPE_HOLDS = 300_000;
+
+test('Given a stdout that nobody reads, when SIGTERM arrives while a survivor is written, then the script exits 1 and leaves no clone', async () => {
+  const repository = fixture(() => ({
+    'agents/a.md': `One rule of ${'y'.repeat(MORE_THAN_A_PIPE_HOLDS)} here.\n`,
+    'test/green.test.js': '// agents',
+  }));
+  const { sut, exited } = startUnread(repository, 'pipe');
+  let stderr = '';
+  sut.stderr.on('data', (chunk) => { stderr += chunk; });
+  await until(() => sut.stdout.readableLength > 0 || sut.exitCode !== null);
+
+  sut.kill('SIGTERM');
+
+  const [code] = await exited;
+  assert.equal(code, 1);
+  await until(() => stderr.endsWith('unpinned-sentences: stopped by SIGTERM\n'));
+  assert.deepEqual(readdirSync(repository.temp), []);
+});
+
+test('Given a full stderr that nobody reads, when SIGTERM arrives, then the script exits 1 and leaves no clone', async () => {
+  const repository = fixture((marker) => ({
+    'agents/a.md': 'Run no wider gate.\n',
+    'test/hangs.test.js': `// agents\nrequire('node:fs').writeFileSync(${marker}, '');\nsetTimeout(() => {}, ${FIXTURE_LIFE_MS});`,
+  }));
+  const pipe = `${repository.temp}-pipe`;
+  execFileSync('mkfifo', [pipe]);
+  const { sut, exited } = startUnread(repository, openPipe(pipe));
+  await until(() => existsSync(repository.marker) || sut.exitCode !== null);
+  // Filled only now: a host that refuses the lower priority makes `nice` write there first.
+  fill(openPipe(pipe));
+
+  sut.kill('SIGTERM');
+
+  const [code] = await exited;
+  assert.equal(code, 1);
   assert.deepEqual(readdirSync(repository.temp), []);
 });
 
