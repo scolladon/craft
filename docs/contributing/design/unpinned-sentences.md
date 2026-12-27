@@ -194,8 +194,10 @@ agent sentence would read as pinned.
 **Process.** One `node <file>` per test file, four at once, in the clone's root. Its exit code is the
 verdict, so no test output is parsed, and the first confirmed red ends the sentence. `node --test` is not
 used: under another `node --test` it exits 0 without running anything. A file that runs for 120 s is
-killed and counts as red. Every child, git included, starts without `NODE_TEST_CONTEXT`, `GIT_DIR`,
-`GIT_WORK_TREE` and `GIT_INDEX_FILE`: an ambient `GIT_DIR` would aim a call at another repository.
+killed and counts as red. Every child, git included, starts without `NODE_TEST_CONTEXT` and
+without the variables that aim git at another repository, object store or index: `GIT_DIR`,
+`GIT_COMMON_DIR`, `GIT_INDEX_FILE` and the others of one named list. With an ambient `GIT_COMMON_DIR`, the
+clone would write into the user's repository. `GIT_CONFIG_GLOBAL` and the other configuration variables stay.
 
 **Red or flake.** A red file runs a second time. Red twice is red. Red then green counts as green, with
 one stderr line: `unpinned-sentences: <test file> went red, then green on a second run`.
@@ -347,7 +349,7 @@ identity and no signing: `agents/fixer.md`, a prose test, two commits.
 | nothing added, with a test that leaves a marker file when it runs | the "no added sentence" line, no marker |
 | red clean copy; no matching test file; unknown base; no argument | the row of section 8, and no `UNPINNED:` |
 | a test red on its first run only | counted green, one stderr line |
-| ambient `NODE_TEST_CONTEXT` and `GIT_DIR` naming another repository | same result, that repository unchanged |
+| ambient `NODE_TEST_CONTEXT`, and each variable that redirects git, alone and in seeded mixes, naming the judged repository or another one | same result, both repositories unchanged and `git fsck` clean |
 | any run | the fixture's status, refs and files unchanged; no temp folder left |
 
 **`unpinned-sentences.bin.test.js`**: SIGTERM during a slow test, or a reader that closes stdout after the

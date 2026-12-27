@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const WRAPPER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts', 'unpinned-sentences.sh');
 const DEADLINE_MS = 60_000;
 const POLL_MS = 20;
-// Longer than the deadline: a fixture process that nothing kills makes its test red, then ends by itself.
+// Longer than the deadline, so a fixture process that nothing kills still ends by itself.
 const FIXTURE_LIFE_MS = 90_000;
 const PINNED_ENV = Object.freeze({
   PATH: process.env.PATH,
@@ -69,7 +69,10 @@ function startScript({ root, temp }) {
 test('Given a test that is running, when the script gets SIGTERM, then it exits 1, names the signal and leaves no clone', async () => {
   const repository = fixture((marker) => ({
     'agents/a.md': 'Run no wider gate.\n',
-    'test/hangs.test.js': `// agents\nrequire('node:fs').writeFileSync(${marker}, '');\nsetTimeout(() => {}, ${FIXTURE_LIFE_MS});`,
+    'test/hangs.test.js': `// agents
+const fs = require('node:fs');
+fs.writeFileSync(${marker}, '');
+setTimeout(() => fs.writeFileSync(${marker} + '-ended', ''), ${FIXTURE_LIFE_MS});`,
   }));
   const { sut, output, closed } = startScript(repository);
   await until(() => existsSync(repository.marker) || sut.exitCode !== null);
@@ -80,6 +83,7 @@ test('Given a test that is running, when the script gets SIGTERM, then it exits 
   assert.equal(code, 1);
   assert.equal(output.stdout, '');
   assert.match(output.stderr, /^unpinned-sentences: stopped by SIGTERM$/m);
+  assert.equal(existsSync(`${repository.marker}-ended`), false);
   assert.deepEqual(readdirSync(repository.temp), []);
 });
 

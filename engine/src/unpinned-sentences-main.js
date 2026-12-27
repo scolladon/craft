@@ -27,8 +27,26 @@ const MAX_REMOVE_RETRIES = 5;
 const MAX_TEST_PROCESSES = 4;
 const TEST_TIMEOUT_MS = 120_000;
 const STOP_SIGNALS = Object.freeze(['SIGINT', 'SIGTERM', 'SIGHUP']);
-// Each would aim a child at another repository, or make a test file run nothing.
-const AMBIENT_KEYS = Object.freeze(['NODE_TEST_CONTEXT', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']);
+// The first makes a test file run nothing. Each other one aims git at a repository, an object store or an
+// index that is not the one of its working directory. A clone would then write into the user's repository.
+const AMBIENT_KEYS = Object.freeze([
+  'NODE_TEST_CONTEXT',
+  'GIT_DIR',
+  'GIT_COMMON_DIR',
+  'GIT_WORK_TREE',
+  'GIT_IMPLICIT_WORK_TREE',
+  'GIT_PREFIX',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_QUARANTINE_PATH',
+  'GIT_REFERENCE_BACKEND',
+  'GIT_NAMESPACE',
+  'GIT_SHALLOW_FILE',
+  'GIT_GRAFT_FILE',
+  'GIT_REPLACE_REF_BASE',
+  'GIT_NO_REPLACE_OBJECTS',
+]);
 // macOS answers EPERM, not ESRCH, for a group that ended and is not reaped yet.
 const GROUP_ENDED_CODES = Object.freeze(['ESRCH', 'EPERM']);
 

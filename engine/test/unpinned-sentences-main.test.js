@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
+import { seeded } from '../test-helpers/seeded-random.js';
 import { main } from '../src/unpinned-sentences-main.js';
 
 const PINNED_ENV = Object.freeze({
@@ -17,8 +18,10 @@ const PINNED_ENV = Object.freeze({
 const IDENTITY = ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', '-c', 'commit.gpgsign=false'];
 const DEADLINE_MS = 60_000;
 const POLL_MS = 20;
-// Longer than the deadline: a fixture process that nothing kills makes its test red, then ends by itself.
+// Longer than the deadline, so a fixture process that nothing kills still ends by itself.
 const FIXTURE_LIFE_MS = 90_000;
+/** The code of a process that leaves a file only when nothing killed it. */
+const tellsItsEnd = (file) => `setTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(file)}, ''), ${FIXTURE_LIFE_MS});`;
 
 const AGENT = 'agents/fixer.md';
 const PINNED = 'Run no wider gate.';
@@ -74,6 +77,9 @@ const stateOf = (root) => ({
   head: git(root, 'rev-parse', 'HEAD'),
   stash: git(root, 'stash', 'list'),
   index: git(root, 'ls-files', '--stage'),
+  config: readFileSync(join(root, '.git/config'), 'utf8'),
+  objects: readdirSync(join(root, '.git/objects'), { recursive: true }).sort(),
+  damage: git(root, 'fsck', '--no-progress', '--no-dangling'),
   text: readFileSync(join(root, AGENT), 'utf8'),
 });
 
@@ -352,27 +358,92 @@ for (const argv of [[], ['main', 'other']]) {
 
 // ─── the surroundings of the run ────────────────────────────────────────────
 
-test('Given ambient git and test-runner variables, when the branch is judged, then the result is the same and the other repository is unchanged', async () => {
-  const seesEnvironment = `// agents
-const { KEPT, NODE_TEST_CONTEXT, GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE } = process.env;
-if (KEPT !== 'yes' || NODE_TEST_CONTEXT || GIT_DIR || GIT_WORK_TREE || GIT_INDEX_FILE) process.exit(1);`;
-  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/env.test.js': seesEnvironment });
-  const other = fixtureRepository({});
-  const before = stateOf(other.root);
-  const env = {
-    ...PINNED_ENV,
-    KEPT: 'yes',
-    NODE_TEST_CONTEXT: 'child-v8',
-    GIT_DIR: join(other.root, '.git'),
-    GIT_WORK_TREE: other.root,
-    GIT_INDEX_FILE: join(other.root, '.git/index'),
+/** Every variable that sends git to a repository, an object store or an index, each naming a part of `root`. */
+function redirectionsTo({ root, head }) {
+  const gitFolder = join(root, '.git');
+  const commitList = join(scratch(), 'commits');
+  writeFileSync(commitList, `${head}\n`);
+  return {
+    GIT_DIR: gitFolder,
+    GIT_COMMON_DIR: gitFolder,
+    GIT_WORK_TREE: root,
+    GIT_IMPLICIT_WORK_TREE: 'false',
+    GIT_PREFIX: 'agents/',
+    GIT_INDEX_FILE: join(gitFolder, 'index'),
+    GIT_OBJECT_DIRECTORY: join(gitFolder, 'objects'),
+    GIT_ALTERNATE_OBJECT_DIRECTORIES: join(gitFolder, 'objects'),
+    GIT_QUARANTINE_PATH: join(gitFolder, 'objects'),
+    GIT_REFERENCE_BACKEND: `files://${gitFolder}`,
+    GIT_NAMESPACE: 'elsewhere',
+    GIT_SHALLOW_FILE: commitList,
+    GIT_GRAFT_FILE: commitList,
+    GIT_REPLACE_REF_BASE: 'refs/heads/',
+    GIT_NO_REPLACE_OBJECTS: '1',
   };
+}
+
+const REDIRECTING_KEYS = Object.keys(redirectionsTo({ root: '', head: '' }));
+
+/** What a run under `pickEnv` gives, beside what it must give: a plain result and two untouched repositories. */
+async function runRedirected(pickEnv) {
+  const [own, other] = [fixtureRepository({}), fixtureRepository({ 'README.md': 'another head' })];
+  const states = () => [own, other].map(({ root }) => stateOf(root));
+  const before = states();
+  const result = await run(own, { env: { ...PINNED_ENV, ...pickEnv(redirectionsTo(own), redirectionsTo(other)) } });
+  const plain = { code: 0, stdout: `UNPINNED: no added sentence ${own.commits}\n`, stderr: '', left: [] };
+  return { result: { ...result, states: states() }, expected: { ...plain, states: before } };
+}
+
+// The variables that break a run or a repository when a child keeps them, each with the target that shows it.
+const REDIRECTION_ROWS = [
+  ['GIT_DIR', 'other'],
+  ['GIT_COMMON_DIR', 'own'],
+  ['GIT_COMMON_DIR', 'other'],
+  ['GIT_WORK_TREE', 'other'],
+  ['GIT_INDEX_FILE', 'other'],
+  ['GIT_OBJECT_DIRECTORY', 'other'],
+  ['GIT_QUARANTINE_PATH', 'own'],
+  ['GIT_REFERENCE_BACKEND', 'other'],
+  ['GIT_NAMESPACE', 'own'],
+  ['GIT_SHALLOW_FILE', 'own'],
+  ['GIT_GRAFT_FILE', 'own'],
+];
+
+for (const [key, target] of REDIRECTION_ROWS) {
+  test(`Given an ambient ${key} that names the ${target} repository, when the branch is judged, then the result is the same and both repositories are unchanged`, async () => {
+    const pickEnv = (own, other) => ({ [key]: { own, other }[target][key] });
+
+    const { result, expected } = await runRedirected(pickEnv);
+
+    assert.deepEqual(result, expected);
+  });
+}
+
+test('Given seeded mixes of ambient git variables, when the branch is judged, then the result is the same and both repositories are unchanged', async () => {
+  const random = seeded(20261227);
+  for (let drawn = 0; drawn < 8; drawn += 1) {
+    const picks = REDIRECTING_KEYS.filter(() => random() < 0.5).map((key) => [key, random() < 0.5 ? 0 : 1]);
+    const pickEnv = (...targets) => Object.fromEntries(picks.map(([key, target]) => [key, targets[target][key]]));
+
+    const { result, expected } = await runRedirected(pickEnv);
+
+    assert.deepEqual(result, expected, JSON.stringify(picks));
+  }
+});
+
+test('Given every ambient git and test-runner variable, when the tests of the branch run, then they see none of them and keep the rest', async () => {
+  const dropped = ['NODE_TEST_CONTEXT', ...REDIRECTING_KEYS];
+  const seesEnvironment = `// agents
+const { KEPT, GIT_CONFIG_GLOBAL } = process.env;
+const isRedirected = ${JSON.stringify(dropped)}.some((key) => key in process.env);
+if (KEPT !== 'yes' || GIT_CONFIG_GLOBAL !== '/dev/null' || isRedirected) process.exit(1);`;
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/env.test.js': seesEnvironment });
+  const env = { ...PINNED_ENV, KEPT: 'yes', NODE_TEST_CONTEXT: 'child-v8', ...redirectionsTo(fixtureRepository({})) };
 
   const result = await run(repository, { env });
 
   assert.deepEqual([result.code, result.stderr], [0, '']);
   assert.equal(result.stdout.split('\n').at(-2), `UNPINNED: 1 of 2 added sentences survive ${repository.commits}`);
-  assert.deepEqual(stateOf(other.root), before);
 });
 
 for (const [closed, stderr] of [[['stdout'], 'unpinned-sentences: stopped by write EPIPE\n'], [['stdout', 'stderr'], '']]) {
@@ -387,7 +458,7 @@ for (const [closed, stderr] of [[['stdout'], 'unpinned-sentences: stopped by wri
 
 test('Given a closed stderr and a test that is running, when a flake is told, then the running test is killed and no clone is left', async () => {
   const [marker, ended] = ['ran', 'ended'].map((name) => join(scratch(), name));
-  const outlivesTheRun = `// agents\nsetTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(ended)}, ''), ${FIXTURE_LIFE_MS});`;
+  const outlivesTheRun = `// agents\n${tellsItsEnd(ended)}`;
   const files = { [AGENT]: HEAD_TEXT, 'test/flaky.test.js': redOnFirstRun(marker), 'test/runs.test.js': outlivesTheRun };
   const repository = fixtureRepository(files);
 
@@ -447,9 +518,9 @@ if (!fs.readFileSync('${AGENT}', 'utf8').includes('Two rules here.')) {
 
 for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   test(`Given a test that is running, when ${name} arrives, then the run stops, its processes end and no clone is left`, async () => {
-    const pidFile = join(scratch(), 'pid');
+    const [pidFile, ended] = ['pid', 'ended'].map((file) => join(scratch(), file));
     const startsChild = `// agents
-const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, ${FIXTURE_LIFE_MS})'], { stdio: 'ignore' });
+const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(tellsItsEnd(ended))}], { stdio: 'ignore' });
 require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`;
     const endsSoon = '// agents\nsetTimeout(() => {}, 300);';
     const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/ends.test.js': endsSoon, 'test/runs.test.js': startsChild });
@@ -469,5 +540,6 @@ require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
     assert.deepEqual(readdirSync(temp), []);
     assert.equal(signals.listenerCount(name), 0);
     await until(() => !isRunning(Number(readFileSync(pidFile, 'utf8'))), 'the child of the test to end');
+    assert.equal(existsSync(ended), false);
   });
 }
