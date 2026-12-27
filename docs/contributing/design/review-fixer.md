@@ -384,6 +384,26 @@ sentence and leaves the review fixer.
 This change's own review still runs with the session as the fixer: the run executes the plugin as it
 was before the merge. So it proves nothing about the fixer.
 
+**Result (2026-12-26): a miss, and the fixer is kept.** The measured run is `raw-ref-name-bytes`, in
+the tsgit repo: a review of three cycles, four fixer spawns, all on `opus`.
+
+| Symbol | Value |
+|---|---|
+| K, T, N | 41, 198, 127.1 |
+| A, r | 168 k to 169 k, 26.2 k |
+| F, O | 8.42 M, 0.50 M |
+| Net saving | −5.6 M at r = 26.2 k, −4.7 M at r = 33.4 k |
+| Regressions from a fixer commit | one at least, found and fixed in cycle 3, before the merge |
+
+The formula fits a small review. It assumes that the session's context does not grow with the
+fixes, and 3.1 calls per finding, while these fixes changed 4,679 lines. The run before it,
+`raw-reflog-subjects`, had the session as fixer: 412 lines changed for 1.3 M, or 3.2 k a line, against
+2.1 k a line here, session and fixers together. Two changes, one run each: a hint, not a proof. The
+owner kept the fixer and released it (R-916).
+
+Known cost: a sub-agent's cache lasts five minutes, so a long wait on a gate reloads the fixer's
+context. That took up to about 1.4 M of F.
+
 ### 9. Revert
 
 A miss means `git revert` of the squash commit. No stored format changes, so no data needs a

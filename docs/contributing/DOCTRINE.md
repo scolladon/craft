@@ -138,4 +138,4 @@ whose home is the owner's user doctrine.
 - **Trigger:** A new behaviour is ready, no real run has exercised it, and no release sits between the merge and the first run that meets it.
 - **Rule:** Turn it on at the merge with no opt-in and no switch, and cut no release before one real run, or its eval, has passed on it.
 - **Evidence:** R-823, R-833, R-889
-- **Counter-cases:** none
+- **Counter-cases:** R-916 — the run missed a bar whose formula did not fit it, and the owner released
