@@ -21,6 +21,8 @@ const STEP_3 = /^3\. \*\*Triage, then one fixer:\*\*/;
 const STEP_4 = /^4\. \*\*Converge per dimension/;
 const STEP_5 = /^5\. \*\*Security gate:\*\*/;
 const STEP_6 = /^6\. Record per-dimension/;
+const GATES_INVARIANT = /^- \*\*Gates\*\*:/;
+const SPAWNS_INVARIANT = /^- \*\*Agent spawns\*\*:/;
 
 test('Given the review skill, when its description is read, then a fixer applies the fixes', () => {
   const sut = sliceProse(review, DESCRIPTION_START, FRONTMATTER_END);
@@ -140,6 +142,23 @@ test('Given step 3, when the round gate is read, then the session runs it once a
     'with the path of the gate\'s output file and its `Held files` line',
     'Check its hand-back the same way, and read its diff yourself when no cycle follows',
     'A second red is a blocker',
+  ]);
+});
+
+test('Given step 3, when the brief or the repo asks for the full gate before a commit, then the fixer prompt never carries it', () => {
+  const sut = sliceProse(review, STEP_3, STEP_4);
+
+  assertIncludesAll(sut, [
+    '`Gate` is the whole gate of the fixer',
+    'A full gate that the run\'s brief, the ledger or the repo\'s docs ask for before a commit is the round gate below: it binds you, never a commit of the fixer, and no prompt line asks for it',
+  ]);
+});
+
+test('Given the gates invariant, when the brief or the repo asks for the full gate before a commit, then it binds the session and no sub-agent', () => {
+  const sut = sliceProse(runCore, GATES_INVARIANT, SPAWNS_INVARIANT);
+
+  assertIncludesAll(sut, [
+    'No spawn prompt adds the full gate, even when the brief, ledger or repo docs ask for it before a commit: that binds the session',
   ]);
 });
 

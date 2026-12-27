@@ -403,7 +403,7 @@ test(
       'A finding the tree already resolves is `FIXED` with the commit that holds it',
       'When the tree holds uncommitted work of a dead fixer, read it and finish it',
       'A fold is `fold#<n>`, the n-th fold line of the prompt',
-      'One commit per dimension, or per fold, with the message given, on a green targeted gate. Run no wider gate.',
+      'One commit per dimension, or per fold, with the message given, on a green targeted gate. Run no wider gate, even where the repo\'s docs ask for one before a commit: the session runs it.',
       'Stage each file by its path: never `git add -A`, `git add .` or `git commit -a`',
       'Never amend a commit, and never pass `--no-verify` or `--no-gpg-sign`',
       'Held findings come last, after every commit',

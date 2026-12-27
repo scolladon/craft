@@ -96,6 +96,9 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      approved in this round. `Security rule` is an absolute path, there only with an `INVARIANT:` or a
      `PROBE` security finding. Leave out `Not yours`, `Held`, `Held files`, `Directions` and
      `Security rule` when empty. The model is `models.fixer`, else the agent's own pin.
+     `Gate` is the whole gate of the fixer. A full gate that the run's brief, the ledger or the repo's
+     docs ask for before a commit is the round gate below: it binds you, never a commit of the fixer,
+     and no prompt line asks for it.
    - **Directions** carry your judgment. One states the invariant: check the sentence of each
      `INVARIANT:` finding. When a class comes back from an earlier cycle, restate the invariant yourself
      before the spawn.
