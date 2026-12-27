@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-27
+
 ### Changed
 - In `review`, a new agent, `fixer`, applies the fixes of a round. The session judges the findings, checks each answer and runs the gate. A HIGH or CRITICAL security fix still waits for your approval before its commit. Three or more folds of one step go to the fixer too. Set its model with `models.fixer`; it is pinned to `opus`. The metrics ledger gives it a `fix` row.
 - A phase now starts with one call, and a run is rebuilt after a compaction with one call. Each prints at most 28,000 characters: what does not fit is saved to a file that the output names, or printed by a call that it names.
@@ -167,7 +169,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v4.2.0...HEAD
+[4.2.0]: https://github.com/scolladon/craft/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/scolladon/craft/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/scolladon/craft/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/scolladon/craft/compare/v3.0.0...v3.0.1
