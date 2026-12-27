@@ -12,7 +12,9 @@ const HOOK_SUFFIX = '.sh';
 const FRONTMATTER_FENCE = '---';
 const HEADING = /^#{1,6} /;
 const TABLE_ROW = /^\s*\|/;
-const TABLE_SEPARATOR = /^\s*\|[-| :]+\|\s*$/;
+const TEXTLESS_ROW = /^\s*\|[-| :]+\|\s*$/;
+// Every cell holds dashes: only such a row makes a header of the row above it.
+const TABLE_SEPARATOR = /^\s*\|(?: *:?-+:? *\|)+\s*$/;
 const MARKER = String.raw`(?:[-*]|\d+[a-z]?\.)[ \t]+`;
 const LIST_MARKER = new RegExp(`^[ \\t]*${MARKER}`);
 
@@ -82,7 +84,7 @@ function rowsWithOffsets(text) {
 
 function isSkipped({ text, role }, next) {
   if (role !== 'outside' || text.trim() === '' || HEADING.test(text)) return true;
-  return TABLE_ROW.test(text) && (TABLE_SEPARATOR.test(text) || TABLE_SEPARATOR.test(next?.text));
+  return TABLE_ROW.test(text) && (TEXTLESS_ROW.test(text) ||TABLE_SEPARATOR.test(next?.text));
 }
 
 function blockOf({ text, start }) {

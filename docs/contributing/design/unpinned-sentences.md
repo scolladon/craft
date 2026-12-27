@@ -117,8 +117,8 @@ selectTests(testFiles, sentences)    // testFiles: [{ file, text }] -> paths, qu
 
 | Line | Effect |
 |---|---|
-| in the frontmatter, in a fence (`fenceRoles`), blank, heading, table separator | ends the block, gives nothing |
-| table row followed by a separator (the header) | ends the block, gives nothing |
+| in the frontmatter, in a fence (`fenceRoles`), blank, heading, table row with no text (the separator is one) | ends the block, gives nothing |
+| table row followed by a separator, a row whose every cell holds dashes (the header) | ends the block, gives nothing |
 | any other table row | ends the block, gives one sentence: the whole row |
 | starts with `- `, `* `, `1. ` or `7a. ` | opens a block after the marker |
 | anything else | continues the open block, or opens one |

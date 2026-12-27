@@ -60,6 +60,8 @@ const MARKDOWN_ROWS = [
   ['a table', lines('| Name | Rule |', '|---|:-:|', '| one | Do it. Then stop. |', '| two | Do not stop |'), ['| one | Do it. Then stop. |', '| two | Do not stop |']],
   ['an indented table with spaces after its bars', lines('  | Name | Rule |  ', '  |---|---|  ', '  | one | Do it. Then stop. |  '), ['| one | Do it. Then stop. |']],
   ['table rows with a cell of dashes', lines('| one rule here | --- |', '| --- | two rules here |'), ['| one rule here | --- |', '| --- | two rules here |']],
+  ['a table row with no text after a rule row', lines('| Name | Rule |', '|---|---|', '| one | rule here |', '| | |', '| two | rules here |'), ['| one | rule here |', '| two | rules here |']],
+  ['a table row with one cell of dashes after a rule row', lines('| Name | Rule |', '|---|---|', '| one | rule here |', '| - | |'), ['| one | rule here |']],
   ['a bar inside a paragraph', 'Say a|b or a | b here. Then stop right there.', ['Say a|b or a | b here.', 'Then stop right there.']],
   ['a paragraph whose first word holds a bar', 'a|b is one rule. Then stop right there.', ['a|b is one rule.', 'Then stop right there.']],
   ['a paragraph around a table row', lines('One short rule here', '| a | row alone |', 'Two short rules here'), ['One short rule here', '| a | row alone |', 'Two short rules here']],
