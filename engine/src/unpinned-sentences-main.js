@@ -131,7 +131,7 @@ async function cloneHead(host, tree, base) {
   await git(host, root, ['clone', '--quiet', root, tree]);
   if (existsSync(join(root, DEPENDENCIES))) symlinkSync(join(root, DEPENDENCIES), join(tree, DEPENDENCIES));
   const head = await gitLine(host, tree, ['rev-parse', 'HEAD']);
-  return { head, base:await gitLine(host, root, ['merge-base', named, head]) };
+  return { head, base: await gitLine(host, root, ['merge-base', named, head]) };
 }
 
 /** The regular files of a commit that are wanted; a link is left out, so no write follows it. */
