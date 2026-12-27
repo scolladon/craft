@@ -1,9 +1,9 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { ChildProcess, execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { constants, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
 import { seeded } from '../test-helpers/seeded-random.js';
@@ -572,6 +572,46 @@ test('Given a host with no git, when the branch is judged, then the run fails an
   assert.deepEqual([result.code, result.stdout, result.left], [1, '', []]);
   assert.match(result.stderr, /^unpinned-sentences: .*\bgit\b.* ?ENOENT\n$/);
 });
+
+/** Makes the host refuse each child for whose arguments `refusalOf` names an error. Gives every child of the run. */
+function refuseToStart(t, refusalOf) {
+  const children = [];
+  const { spawn } = ChildProcess.prototype;
+  t.mock.method(ChildProcess.prototype, 'spawn', function (options) {
+    children.push(this);
+    const errorName = refusalOf(options.args);
+    if (errorName) this._handle.spawn = () => -constants.errno[errorName];
+    return spawn.call(this, options);
+  });
+  return children;
+}
+
+const isTestRun = (args) => args.at(-1).endsWith('.test.js');
+// Node tells each of them in its own way: a child with no `stdio`, an `error` event alone, a throw.
+const REFUSAL_ROWS = ['EMFILE', 'EAGAIN', 'ENOMEM'].flatMap((errorName) => [
+  ['the first git command', errorName, (args) => args.includes('rev-parse') && errorName],
+  ['one test file', errorName, (args) => args.at(-1) === 'test/refused.test.js' && errorName],
+  ['every test file', errorName, (args) => isTestRun(args) && errorName],
+]);
+// The throw of the first file stops the run before the `error` events of the others.
+const refusesInTwoWays = (args) => isTestRun(args) && (args.at(-1) === 'test/a-runs.test.js' ? 'ENOMEM' : 'EMFILE');
+REFUSAL_ROWS.push(['every test file but the first with EMFILE, and that one', 'ENOMEM', refusesInTwoWays]);
+
+for (const [label, errorName, refusalOf] of REFUSAL_ROWS) {
+  test(`Given a host that refuses to start ${label} with ${errorName}, when the branch is judged, then the run fails with that cause, its other processes end and no clone is left`, async (t) => {
+    const ended = join(scratch(), 'ended');
+    const files = { [AGENT]: HEAD_TEXT, 'test/refused.test.js': '// agents', 'test/a-runs.test.js': `// agents\n${tellsItsEnd(ended)}` };
+    const repository = fixtureRepository(files, GREEN_BASE);
+    const children = refuseToStart(t, refusalOf);
+
+    const result = await run(repository);
+
+    assert.deepEqual([result.code, result.stdout, result.left], [1, '', []]);
+    assert.match(result.stderr, new RegExp(`^unpinned-sentences: spawn .*${errorName}\\n$`));
+    assert.deepEqual(children.filter(({ pid }) => pid !== undefined && isRunning(pid)), []);
+    assert.equal(existsSync(ended), false);
+  });
+}
 
 // No sentence is added, so no test run would notice the abort after the git steps.
 test('Given a run in its git steps, when SIGTERM arrives, then it stops there and no clone is left', async () => {

@@ -218,8 +218,8 @@ work is not judged: the last line names the head commit.
 
 `main` runs in `try`/`finally`, and the `finally` removes the temp folder. SIGINT, SIGTERM and SIGHUP
 abort one `AbortController`, and so does a write that fails on stdout or stderr, `| head -1` for
-example. Every wait ends on the abort, a write that nobody reads included. Each test file and each git
-command leads its own process group. The abort kills the group, and so does the end of its leader: what a
+example, or a test file that the host refuses to start. Every wait ends on the abort, a write that nobody
+reads included. Each test file and each git command leads its own process group. The abort kills the group, and so does the end of its leader: what a
 test or a git hook leaves behind dies with it. Then the pool rejects and the `finally` runs. The bin exits
 without waiting for an unread write. SIGKILL leaves one folder in the temp directory and nothing in the
 repository.
@@ -237,6 +237,7 @@ repository.
 | a hook format that is not one plain quoted string | — | `unpinned-sentences: hooks/h.sh:2 holds a printf format that is not one plain quoted string` | 1 |
 | signal | the survivors found so far | `unpinned-sentences: stopped by SIGTERM`, unless stderr is full | 1 |
 | closed stdout or stderr | the survivors read before that | `unpinned-sentences: stopped by write EPIPE`, unless stderr is the closed one | 1 |
+| the host refuses to start a git command or a test file | the survivors found so far | `unpinned-sentences: spawn git EMFILE` | 1 |
 | no argument, or more than one | — | `usage: unpinned-sentences.sh <base-ref>` | 2 |
 
 `UNPINNED:` is the last line of every complete run and of no other. Survivor text goes through

@@ -72,8 +72,9 @@ function print({ signal }, stream, text) {
   return untilStopped(signal, written);
 }
 
-/** Ends a child with every process it started. */
+/** Ends a child with every process it started. One that could not start has no group. */
 function killGroup(child) {
+  if (child.pid === undefined) return;
   try {
     process.kill(-child.pid, 'SIGKILL');
   } catch (err) {
@@ -99,7 +100,8 @@ async function runGroup({ env, signal }, command, args, { timeoutMs = NO_TIME_LI
     kill();
     return code;
   });
-  const pipes = child.stdio.filter((stream) => stream !== null);
+  // A host with no free file descriptor gives a child with no `stdio`: a throw here would leave `exited` unhandled.
+  const pipes = (child.stdio ?? []).filter((stream) => stream !== null);
   try {
     const [code, ...texts] = await untilStopped(signal, Promise.all([exited, ...pipes.map(textOf)]));
     return { code, texts };
@@ -178,8 +180,12 @@ async function redFiles(host, tree, files, limit) {
       if (await isRed(host, tree, file)) red.push(file);
     }
   };
-  // Every lane ends before a failure is told, so no child outlives the clone.
-  const lanes = await Promise.allSettled(Array.from({ length: MAX_TEST_PROCESSES }, lane));
+  const stopAll = (err) => {
+    host.stop(err);
+    throw err;
+  };
+  // A lane that fails stops the others. Every lane ends before the failure is told, so no child outlives the clone.
+  const lanes = await Promise.allSettled(Array.from({ length: MAX_TEST_PROCESSES }, () => lane().catch(stopAll)));
   const failed = lanes.find(({ status }) => status === 'rejected');
   if (failed) throw failed.reason;
   return red.sort();
@@ -269,7 +275,8 @@ export async function main(argv, io, surroundings = {}) {
   }
   const { cwd = process.cwd(), env = process.env, temp = tmpdir(), signals = process, timeoutMs = TEST_TIMEOUT_MS } = surroundings;
   const { signal } = controller;
-  const host = { io, cwd, env: withoutAmbientKeys(env), signal, timeoutMs };
+  const stop = (err) => controller.abort(err);
+  const host = { io, cwd, env: withoutAmbientKeys(env), signal, stop, timeoutMs };
   const release = abortOnSignals(signals, controller);
   try {
     await inTempFolder(temp, (folder) => judgeBranch(host, folder, argv[0]));
