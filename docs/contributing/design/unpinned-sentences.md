@@ -50,7 +50,7 @@ Each was run on this host in a throwaway clone.
 
 | Head | Added | Survive | Wall time after the clean copy | Reds that a second run turned green |
 |---|---|---|---|---|
-| `2ddcf5a` (#134) | 31, 3 of them hook text | 18 | 91 s | 0 |
+| `2ddcf5a` (#134) | 31, 3 of them hook text; the rules as written give 32, with one command line of a hook | 18 | 91 s | 0 |
 | `bbe87e9e` (#135) | 91 | 30 | 110 s | 0 |
 | `ba61267` (#136) | 71, 5 of them hook text | 36 | 177 s | 0 |
 
@@ -124,7 +124,7 @@ selectTests(testFiles, sentences)    // testFiles: [{ file, text }] -> paths, qu
 | anything else | continues the open block, or opens one |
 
 **Blocks of a hook.** The format string of a `printf '…'` or `printf "…"` that starts at column 0, one
-block per line. The indented ones are failure messages for a person.
+block per line, without its list marker. The indented ones are failure messages for a person.
 
 **Cuts inside a block**, on a copy where each code span becomes one word starting with `X`:
 
@@ -202,7 +202,8 @@ and the tests are all read from that clone, so a commit that lands meanwhile cha
 work is not judged: the last line names the head commit.
 
 `main` runs in `try`/`finally`, and the `finally` removes the temp folder. SIGINT, SIGTERM and SIGHUP
-abort one `AbortController` whose signal every child was spawned with: the children die, the pool rejects,
+abort one `AbortController`. Each test file leads its own process group, and the abort kills the group: the
+children of a test die with it, the pool rejects,
 the `finally` runs. SIGKILL leaves one folder in the temp directory and nothing in the repository.
 
 ### 8. Output and exit codes
@@ -213,8 +214,8 @@ the `finally` runs. SIGKILL leaves one folder in the temp directory and nothing 
 | none survive | `UNPINNED: 0 of 12 added sentences survive (base …, head …)` | — | 0 |
 | nothing added | `UNPINNED: no added sentence (base …, head …)` | — | 0 |
 | clean copy red | — | `unpinned-sentences: the clean copy is red, nothing judged: <files>` | 1 |
-| no test file | — | `unpinned-sentences: no test file reads skills, agents, contracts or hooks` | 1 |
-| unknown base, no common commit, not a repository | — | `unpinned-sentences: <git's message>` | 1 |
+| a sentence that no test file could judge | — | `unpinned-sentences: no test file reads skills, agents, contracts or hooks` | 1 |
+| unknown base, no common commit, not a repository | — | `unpinned-sentences: <git's message>`, or `git merge-base failed: 1` where git prints none | 1 |
 | signal | the survivors found so far | `unpinned-sentences: stopped by SIGTERM` | 1 |
 | no argument, or more than one | — | `usage: unpinned-sentences.sh <base-ref>` | 2 |
 
