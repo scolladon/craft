@@ -283,7 +283,8 @@ test('Given a sentence whose first test is red, when it is judged, then no waiti
   const countsRuns = (name) => `// agents\nrequire('node:fs').appendFileSync(${JSON.stringify(join(folder, name))}, 'x');`;
   const slowRed = (name) => `${countsRuns(name)}\n${PROSE_TEST.replace('process.exit(1)', 'setTimeout(() => process.exit(1), 50)')}`;
   const tests = Object.fromEntries(['a', 'b', 'c', 'd'].map((name) => [`test/${name}.test.js`, slowRed(name)]));
-  const repository = fixtureRepository({ [AGENT]: `${BASE_TEXT}\n- ${PINNED}\n`, ...tests, 'test/z.test.js': countsRuns('z') });
+  const files = { [AGENT]: `${BASE_TEXT}\n- ${PINNED}\n`, ...tests, 'test/z.test.js': countsRuns('z') };
+  const repository = fixtureRepository(files, { [AGENT]: BASE_TEXT });
 
   await run(repository);
 
@@ -500,6 +501,13 @@ function isRunning(pid) {
   }
 }
 
+/** Ends the processes of a fixture that the run under test left behind. */
+function killLeftOver(pidFile) {
+  if (!existsSync(pidFile)) return;
+  const pids = readFileSync(pidFile, 'utf8').trim().split('\n').map(Number);
+  for (const pid of pids.filter(isRunning)) process.kill(pid, 'SIGKILL');
+}
+
 const redTest = '// agents\nprocess.exit(1);';
 const STALLED_ROWS = [
   ['stdout', 'the last line', () => ({})],
@@ -530,12 +538,18 @@ test('Given a slow reader of stderr, when the run fails, then it ends once the c
   assert.deepEqual([result, isWritten], [1, true]);
 });
 
-test('Given a test file that leaves a process behind, when it exits, then that process ends and the file stays green', async () => {
-  const [pidFile, ended] = ['pid', 'ended'].map((file) => join(scratch(), file));
+test('Given a test file that leaves a process that ignores SIGTERM, when it exits, then that process ends and the file stays green', async (t) => {
+  const [pidFile, ended, ready] = ['pid', 'ended', 'ready'].map((file) => join(scratch(), file));
+  // The file exits only once its child ignores SIGTERM.
   const leavesChild = `// agents
-const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(tellsItsEnd(ended))}], { stdio: 'ignore' });
-require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
-child.unref();`;
+const fs = require('node:fs');
+const ready = ${JSON.stringify(ready)} + process.pid;
+const life = "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(" + JSON.stringify(ready) + ", '');" + ${JSON.stringify(tellsItsEnd(ended))};
+const child = require('node:child_process').spawn(process.execPath, ['-e', life], { stdio: 'ignore' });
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
+const wait = () => (fs.existsSync(ready) ? child.unref() : setTimeout(wait, ${POLL_MS}));
+wait();`;
+  t.after(() => killLeftOver(pidFile));
   const files = { [AGENT]: `${BASE_TEXT}\n- ${UNPINNED}\n`, 'test/leaves.test.js': leavesChild };
   const repository = fixtureRepository(files, GREEN_BASE);
 
@@ -709,3 +723,118 @@ require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
     assert.equal(existsSync(ended), false);
   });
 }
+
+// ─── stops, refusals and clean-up ───────────────────────────────────────────
+
+test('Given a stop signal that is pending when the run starts, when the branch is judged, then no process is started', async (t) => {
+  const signals = { on: (name, stop) => name === 'SIGTERM' && stop(name), off: () => {} };
+  const children = refuseToStart(t, () => false);
+
+  const result = await run({ root: scratch(), base: 'HEAD' }, { signals });
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'unpinned-sentences: stopped by SIGTERM\n', left: [] });
+  assert.deepEqual(children, []);
+});
+
+test('Given a complete run, when it ends, then no wait and no process still listens for a stop', async (t) => {
+  const listening = new Set();
+  const { addEventListener, removeEventListener } = EventTarget.prototype;
+  t.mock.method(EventTarget.prototype, 'addEventListener', function (type, listener, options) {
+    if (type === 'abort') listening.add(listener);
+    return addEventListener.call(this, type, listener, options);
+  });
+  t.mock.method(EventTarget.prototype, 'removeEventListener', function (type, listener, options) {
+    if (type === 'abort') listening.delete(listener);
+    return removeEventListener.call(this, type, listener, options);
+  });
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT });
+
+  const result = await run(repository);
+
+  assert.equal(result.code, 0);
+  assert.equal(listening.size, 0);
+});
+
+test('Given a host that cannot kill a process group for an unforeseen reason, when the branch is judged, then the run fails with that cause', async (t) => {
+  const { kill } = process;
+  t.mock.method(process, 'kill', (pid, name) => {
+    if (pid < 0) throw Object.assign(new Error('kill EINVAL'), { code: 'EINVAL' });
+    return kill.call(process, pid, name);
+  });
+  const repository = fixtureRepository({});
+
+  const result = await run(repository);
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'unpinned-sentences: kill EINVAL\n', left: [] });
+});
+
+test('Given a test file whose detached process holds its output, when the branch is judged, then the run does not wait for that process', async (t) => {
+  const pidFile = join(scratch(), 'pids');
+  const leavesEscaped = `// agents
+const life = 'setTimeout(() => {}, ${FIXTURE_LIFE_MS});';
+const child = require('node:child_process').spawn(process.execPath, ['-e', life], { detached: true, stdio: 'inherit' });
+require('node:fs').appendFileSync(${JSON.stringify(pidFile)}, child.pid + '\\n');
+child.unref();`;
+  const repository = fixtureRepository({ [AGENT]: `${BASE_TEXT}\n- ${UNPINNED}\n`, 'test/escapes.test.js': leavesEscaped }, GREEN_BASE);
+  t.after(() => killLeftOver(pidFile));
+
+  const code = await inTime(start(repository).code);
+
+  assert.equal(code, 0);
+  assert.equal(readFileSync(pidFile, 'utf8').trim().split('\n').map(Number).every(isRunning), true);
+});
+
+test('Given a hook sentence that no quick test reads, when the branch is judged, then the slow test is enough to judge it', async () => {
+  const files = { 'hooks/h.sh': "printf 'Tell the owner now.'", 'test/hooks.test.js': '// hooks' };
+  const repository = fixtureRepository(files, { [AGENT]: BASE_TEXT });
+
+  const result = await run(repository);
+
+  assert.deepEqual([result.code, result.stderr], [0, '']);
+  assert.equal(result.stdout, `hooks/h.sh:1 | Tell the owner now.\nUNPINNED: 1 of 1 added sentences survive ${repository.commits}\n`);
+});
+
+test('Given a symlink whose name reads like a row of a regular file, when the branch is judged, then no file is taken from it', async () => {
+  const repository = fixtureRepository({});
+  const folder = join(repository.root, '100644 blob 0\tagents');
+  mkdirSync(folder);
+  symlinkSync('nowhere', join(folder, 'ghost.md'));
+  const head = commitFiles(repository.root, {});
+
+  const result = await run(repository);
+
+  const commits = `(base ${repository.base.slice(0, 7)}, head ${head.slice(0, 7)})`;
+  assert.deepEqual(result, { code: 0, stdout: `UNPINNED: no added sentence ${commits}\n`, stderr: '', left: [] });
+});
+
+test('Given a clone that something else removed, when the run ends, then it still succeeds', async () => {
+  let temp;
+  const removesTheClone = (done) => {
+    for (const folder of readdirSync(temp)) rmSync(join(temp, folder), { recursive: true, force: true });
+    done();
+  };
+  const repository = fixtureRepository({});
+
+  const started = start(repository, { writes: { stdout: removesTheClone } });
+  temp = started.temp;
+
+  assert.equal(await started.code, 0);
+  assert.equal(started.io.stderr.joined(), '');
+});
+
+test('Given a test that is running, when stdout fails with no write pending, then the run stops with that cause', async () => {
+  const marker = join(scratch(), 'ran');
+  const hangs = `// agents
+require('node:fs').writeFileSync(${JSON.stringify(marker)}, '');
+setTimeout(() => {}, ${FIXTURE_LIFE_MS});`;
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/hangs.test.js': hangs });
+  // The time limit ends a run that does not stop, long before the deadline.
+  const { io, temp, code } = start(repository, { timeoutMs: DEADLINE_MS / 3 });
+  await until(() => existsSync(marker), 'the running test');
+
+  io.stdout.destroy(new Error('read ECONNRESET'));
+
+  assert.equal(await inTime(code), 1);
+  assert.equal(io.stderr.joined(), 'unpinned-sentences: stopped by read ECONNRESET\n');
+  assert.deepEqual(readdirSync(temp), []);
+});
