@@ -83,6 +83,16 @@ test('Given a test that is running, when the script gets SIGTERM, then it exits 
   assert.deepEqual(readdirSync(repository.temp), []);
 });
 
+test('Given the script, when it starts the check, then it asks for the lowest priority', () => {
+  const stubs = mkdtempSync(join(tmpdir(), 'craft-unpinned-nice-'));
+  cleanUps.push(() => rmSync(stubs, { recursive: true, force: true }));
+  writeFileSync(join(stubs, 'nice'), '#!/bin/sh\nprintf \'%s \' "$1" "$2" "$3"\n', { mode: 0o755 });
+
+  const result = execFileSync('bash', [WRAPPER, 'HEAD'], { env: { ...PINNED_ENV, PATH: `${stubs}:${PINNED_ENV.PATH}` }, encoding: 'utf8' });
+
+  assert.equal(result, '-n 19 node ');
+});
+
 test('Given a reader that closes stdout after the first survivor, when the next one is printed, then the script exits 1 and leaves no clone', async () => {
   const waitsOnSecondDeletion = (marker) => `// agents
 const fs = require('node:fs');

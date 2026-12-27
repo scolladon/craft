@@ -177,6 +177,25 @@ test('Given a survivor that holds a control character, when it is printed, then 
   assert.equal(result.stdout.split('\n')[0], `${AGENT}:5 | One \\x1b[31m rule here.`);
 });
 
+test('Given file names that hold a control character, when a survivor and a flake are told, then it is escaped in both', async () => {
+  const marker = join(scratch(), 'ran');
+  const files = { 'agents/a\u001bb.md': 'One rule here.\n', 'test/a\u001bb.test.js': redOnFirstRun(marker) };
+  const repository = fixtureRepository(files, GREEN_BASE);
+
+  const result = await run(repository);
+
+  assert.equal(result.stdout.split('\n')[0], 'agents/a\\x1bb.md:1 | One rule here.');
+  assert.equal(result.stderr, 'unpinned-sentences: test/a\\x1bb.test.js went red, then green on a second run\n');
+});
+
+test('Given a red test whose name holds a control character, when the clean copy is refused, then it is escaped', async () => {
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/a\u001bb.test.js': '// agents\nprocess.exit(1);' });
+
+  const result = await run(repository);
+
+  assert.equal(result.stderr, 'unpinned-sentences: the clean copy is red, nothing judged: test/a\\x1bb.test.js\n');
+});
+
 test('Given a rule file that is a link to a file outside, when the branch is judged, then the link is not read', async () => {
   const outside = join(scratch(), 'outside.md');
   writeFileSync(outside, 'A rule of the outside file.');
@@ -270,7 +289,7 @@ test('Given a clean copy with two red tests, when the branch is judged, then it 
 });
 
 test('Given a test that never ends, when the time limit passes, then it counts as red', async () => {
-  const files = { [AGENT]: HEAD_TEXT, 'test/hangs.test.js': '// agents\nsetInterval(() => {}, 1000);' };
+  const files = { [AGENT]: HEAD_TEXT, 'test/hangs.test.js': `// agents\nsetTimeout(() => {}, ${FIXTURE_LIFE_MS});` };
   const repository = fixtureRepository(files, { [AGENT]: BASE_TEXT });
 
   const result = await run(repository, { timeoutMs: 300 });
@@ -393,11 +412,44 @@ function isRunning(pid) {
   }
 }
 
+// No sentence is added, so no test run would notice the abort after the git steps.
+test('Given a run in its git steps, when SIGTERM arrives, then it stops there and no clone is left', async () => {
+  const signals = new EventEmitter();
+  const { io, temp, code } = start(fixtureRepository({}), { signals });
+
+  signals.emit('SIGTERM', 'SIGTERM');
+
+  assert.equal(await code, 1);
+  assert.equal(io.stdout.joined(), '');
+  assert.equal(io.stderr.joined(), 'unpinned-sentences: stopped by SIGTERM\n');
+  assert.deepEqual(readdirSync(temp), []);
+});
+
+test('Given a first sentence that survives, when SIGTERM arrives during the second one, then stdout holds the first survivor and no last line', async () => {
+  const marker = join(scratch(), 'ran');
+  const hangsOnSecondDeletion = `// agents
+const fs = require('node:fs');
+if (!fs.readFileSync('${AGENT}', 'utf8').includes('Two rules here.')) {
+  fs.writeFileSync(${JSON.stringify(marker)}, '');
+  setTimeout(() => {}, ${FIXTURE_LIFE_MS});
+}`;
+  const files = { [AGENT]: `${BASE_TEXT}\nOne rule here. Two rules here.\n`, 'test/hangs.test.js': hangsOnSecondDeletion };
+  const repository = fixtureRepository(files, GREEN_BASE);
+  const signals = new EventEmitter();
+  const { io, code } = start(repository, { signals });
+  await until(() => existsSync(marker), 'the test of the second sentence');
+
+  signals.emit('SIGTERM', 'SIGTERM');
+
+  assert.equal(await code, 1);
+  assert.equal(io.stdout.joined(), `${AGENT}:5 | One rule here.\n`);
+});
+
 for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   test(`Given a test that is running, when ${name} arrives, then the run stops, its processes end and no clone is left`, async () => {
     const pidFile = join(scratch(), 'pid');
     const startsChild = `// agents
-const child = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, ${FIXTURE_LIFE_MS})'], { stdio: 'ignore' });
 require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`;
     const endsSoon = '// agents\nsetTimeout(() => {}, 300);';
     const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/ends.test.js': endsSoon, 'test/runs.test.js': startsChild });

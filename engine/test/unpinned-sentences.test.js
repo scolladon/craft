@@ -125,7 +125,7 @@ test('Given a CRLF file with a frontmatter and no last line break, when read, th
 
 const HOOK_ROWS = [
   ['a single-quoted format over two lines', "printf 'One rule here.\nTwo rules here.\n' \"$a\"", ['One rule here.', 'Two rules here.']],
-  ['a double-quoted format with escaped quotes', 'printf "Say \\"stop\\" to it. Then stop there." "$a"', ['Say \\"stop\\" to it.', 'Then stop there.']],
+  ['a double-quoted format with escaped quotes', 'printf "Say \\"stop it\\" to it. Then stop there." "$a"', ['Say \\"stop it\\" to it.', 'Then stop there.']],
   ['a format after two spaces', "printf  'One rule here.' x", ['One rule here.']],
   ['a format on the line after its printf', "printf \\\n  'One rule here.' x", ['One rule here.']],
   ['a format that a semicolon follows', "printf 'One rule here.';echo 'Two rules here.'", ['One rule here.']],
