@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 import { addedSentences, isRuleFile, isTestFile, ruleSentences, selectTests, withoutSentence } from '../src/unpinned-sentences.js';
 
@@ -125,7 +126,12 @@ test('Given a CRLF file with a frontmatter and no last line break, when read, th
 const HOOK_ROWS = [
   ['a single-quoted format over two lines', "printf 'One rule here.\nTwo rules here.\n' \"$a\"", ['One rule here.', 'Two rules here.']],
   ['a double-quoted format with escaped quotes', 'printf "Say \\"stop\\" to it. Then stop there." "$a"', ['Say \\"stop\\" to it.', 'Then stop there.']],
-  ['a quote spliced into a single-quoted format', "printf 'Read this run'\"'\"'s last line. Then stop there.' x", ["Read this run'\"'\"'s last line.", 'Then stop there.']],
+  ['a format after two spaces', "printf  'One rule here.' x", ['One rule here.']],
+  ['a format on the line after its printf', "printf \\\n  'One rule here.' x", ['One rule here.']],
+  ['a format that a semicolon follows', "printf 'One rule here.';echo 'Two rules here.'", ['One rule here.']],
+  ['a single-quoted format that names a quoted printf at column 0', "printf 'One rule here.\nprintf \"Two rules here.\"x\n' x", ['One rule here.', 'printf "Two rules here."x']],
+  ['a printf whose second word is quoted', "printf %s 'One rule here.'", []],
+  ['a printf whose word holds an escaped quote', "printf \\' One rule here.", []],
   ['a list marker inside the format', "printf 'Do it:\n1. Read the ledger first.\n' x", ['Read the ledger first.']],
   ['a line that opens with a bar', "printf '| One rule. Two rules here.' x", ['| One rule.', 'Two rules here.']],
   ['an indented printf', "  printf 'One rule here.'", []],
@@ -153,6 +159,31 @@ test('Given a format over two lines after a comment, when a hook is read, then l
     [[2, 'One rule here.'], [3, 'Two rules here.']],
   );
 });
+
+const REFUSED_FORMATS = [
+  ['a quote spliced between two single-quoted pieces', "'Read this run'\"'\"'s last line. Then stop there.'"],
+  ['an escaped quote between two single-quoted pieces', "'\n'\\''\\t'"],
+  ['two quoted pieces side by side', "'One rule here.''Two rules here.'"],
+  ['plain text after its quotes', "'One rule here.'x"],
+  ['plain text before its quotes', "x'One rule here.'"],
+  ['an escaped space before its quotes', "x\\ 'One rule here.'"],
+  ['a command substitution', '"\\n $(printf "a b c. d e f.")"'],
+  ['a backtick substitution', '"\\n `printf "a b c. d e f."`"'],
+  ['a parameter expansion', '"\\n ${1:-"a b c. d e f."}"'],
+  ['escapes read by the shell', "$'One rule here. Then \\' stop there.'"],
+  ['no closing quote', "'One rule here."],
+  ['an option before it', "-- 'One rule here.'"],
+];
+
+for (const [label, format] of REFUSED_FORMATS) {
+  test(`Given a printf at column 0 whose format has ${label}, when the hook is read, then it throws and names the line`, () => {
+    const text = `# top\nprintf ${format} "$1"\n`;
+
+    const sut = () => ruleSentences(HOOK, text);
+
+    assert.throws(sut, { message: `${HOOK}:2 holds a printf format that is not one plain quoted string` });
+  });
+}
 
 // ─── sentences the base does not hold ───────────────────────────────────────
 
@@ -279,6 +310,77 @@ test('Given a reader that shifts one offset, when the same search runs, then it 
   const result = searchFaults(shiftedReader);
 
   assert.ok(result.faults.length > 0);
+});
+
+// ─── a seeded search over the shapes of a printed word ─────────────────────
+
+const SHELL_INPUTS = 1200;
+const MAX_WORD_PIECES = 3;
+const MAX_TEXT_PIECES = 5;
+const PRINTF_OPENINGS = ['printf ', 'printf  ', 'printf \\\n'];
+const AFTER_WORD = [' "$1"\necho tail \'x y z. A b c.\'\n', '\n', ";echo 'x y z. A b c.'\n", '|cat\n'];
+const PLAIN_TEXTS = ['One rule here. ', 'Stop. ', 'Is it (one; two) here?', '\n', '- ', '%s and %% here. ', '# '];
+const SINGLE_QUOTED_TEXTS = [...PLAIN_TEXTS, '\\', '"', '$(', '`'];
+const DOUBLE_QUOTED_TEXTS = [
+  ...PLAIN_TEXTS, '\\"', '\\\\', '\\\n', '\\`', "'", '$', '$1', '$(printf "a b c. D e f.")', '`printf "a b c. D e f."`',
+  '${1:-"a b c. D e f."}', '$((1 + 2))',
+];
+const UNQUOTED_PIECES = ["\\'", '\\ ', 'word', "$'A b c.\\' D e f.'"];
+
+const drawText = (texts, random) =>
+  Array.from({ length: 1 + Math.floor(random() * MAX_TEXT_PIECES) }, () => oneOf(texts, random)).join('');
+
+const WORD_PIECES = [
+  (random) => `'${drawText(SINGLE_QUOTED_TEXTS, random)}'`,
+  (random) => `"${drawText(DOUBLE_QUOTED_TEXTS, random)}"`,
+  (random) => oneOf(UNQUOTED_PIECES, random),
+];
+
+function drawScript(random) {
+  const opening = `# top\n${oneOf(PRINTF_OPENINGS, random)}`;
+  const pieces = Array.from({ length: 1 + Math.floor(random() * MAX_WORD_PIECES) }, () => oneOf(WORD_PIECES, random)(random));
+  return { opening, word: pieces.join(''), rest: oneOf(AFTER_WORD, random) };
+}
+
+/** Whether bash can parse the script. It runs none of it, reads no startup file and finds no command. */
+function parses(script) {
+  const { status, error } = spawnSync('/bin/bash', ['--noprofile', '--norc', '-n'], { input: script, env: { PATH: '' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  if (error) throw error;
+  return status === 0;
+}
+
+function sentencesUnlessRefused(text) {
+  try {
+    return ruleSentences(HOOK, text);
+  } catch (err) {
+    assert.match(err.message, /not one plain quoted string$/);
+    return undefined;
+  }
+}
+
+function breaksScript({ opening, word, rest }, sentence) {
+  const text = opening + word + rest;
+  const isInsideWord = sentence.start > opening.length && sentence.end < opening.length + word.length;
+  return !isInsideWord || !parses(withoutSentence(text, sentence));
+}
+
+test('Given seeded scripts that mix every quoting, when a hook sentence is deleted, then only text inside the printed word goes and bash still parses the script', () => {
+  const random = seeded(SEED);
+  const result = { faults: [], sentences: 0, refused: 0 };
+
+  for (let drawn = 0; drawn < SHELL_INPUTS; drawn += 1) {
+    const script = drawScript(random);
+    const text = script.opening + script.word + script.rest;
+    const sentences = sentencesUnlessRefused(text);
+    if (sentences === undefined) result.refused += 1;
+    else if (sentences.length > 0 && parses(text)) {
+      result.sentences += sentences.length;
+      if (sentences.some((sentence) => breaksScript(script, sentence))) result.faults.push(text);
+    }
+  }
+
+  assert.deepEqual(result.faults.slice(0, 1), []);
+  assert.ok(result.sentences > 50 && result.refused > 50, `${result.sentences} sentences, ${result.refused} refused scripts`);
 });
 
 // ─── the tests that can protect a sentence ──────────────────────────────────

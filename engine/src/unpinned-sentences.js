@@ -18,8 +18,12 @@ const TABLE_SEPARATOR = /^\s*\|(?: *:?-+:? *\|)+\s*$/;
 const MARKER = String.raw`(?:[-*]|\d+[a-z]?\.)[ \t]+`;
 const LIST_MARKER = new RegExp(`^[ \\t]*${MARKER}`);
 
-// The shell word after a `printf` at column 0, when it opens with a quote.
-const PRINTED_WORD = /(?<=^printf )(?=['"])(?:'[^']*'|"(?:\\[^]|[^"\\])*"|[^\s'"])+/gm;
+const PRINTF = String.raw`^printf(?:[ \t]|\\\n)+`;
+// One quoted string, whole, in which the shell expands nothing: no cut can leave it.
+const PLAIN_FORMAT = String.raw`('[^']*'|"(?:\\[^]|[^"\\$\x60])*")(?![^\s;&|<>])`;
+// Any other word that holds a quote, and an option, which puts the format further.
+const OTHER_FORMAT = String.raw`(?:-|(?:\\[^]|[^\s;&|<>'"\\])*['"])`;
+const QUOTED_PRINTF = new RegExp(`${PRINTF}(?:${PLAIN_FORMAT}|${OTHER_FORMAT})`, 'gm');
 
 const CODE_SPAN = /`[^`]*`/g;
 const INNER_PARENTHESES = /\([^()]*\)/g;
@@ -115,15 +119,23 @@ function markdownBlocks(text) {
   return blocks;
 }
 
-/** One block per line of each printed word, without the quotes around the word. */
-function hookBlocks(text) {
-  return [...text.matchAll(PRINTED_WORD)].flatMap(({ 0: word, index }) => {
-    let start = index + 1;
-    return word.slice(1, -1).split('\n').map((line) => {
-      const block = { ...blockOf({ text: line, start }), whole: false };
-      start += line.length + 1;
-      return block;
-    });
+const lineAt = (text, offset) => text.slice(0, offset).split('\n').length;
+
+/** One block per line of a quoted word, without its quotes. */
+function wordBlocks(word, wordStart) {
+  let start = wordStart + 1;
+  return word.slice(1, -1).split('\n').map((line) => {
+    const block = { ...blockOf({ text: line, start }), whole: false };
+    start += line.length + 1;
+    return block;
+  });
+}
+
+/** Throws on a format it cannot cut safely: a script that no longer parses would read as a red test. */
+function hookBlocks(file, text) {
+  return [...text.matchAll(QUOTED_PRINTF)].flatMap(({ 0: command, 1: word, index }) => {
+    if (word === undefined) throw new Error(`${file}:${lineAt(text, index)} holds a printf format that is not one plain quoted string`);
+    return wordBlocks(word, index + command.length - word.length);
   });
 }
 
@@ -175,8 +187,7 @@ function blockSpans(text, block) {
 function sentenceAt(file, text, span) {
   const raw = text.slice(span.start, span.end);
   const start = span.start + raw.length - raw.trimStart().length;
-  const line = text.slice(0, start).split('\n').length;
-  return { file, line, start, end: start + raw.trim().length, text: collapsed(raw) };
+  return { file, line: lineAt(text, start), start, end: start + raw.trim().length, text: collapsed(raw) };
 }
 
 /**
@@ -184,9 +195,10 @@ function sentenceAt(file, text, span) {
  * @param {string} text its raw text
  * @returns {{ file: string, line: number, start: number, end: number, text: string }[]}
  *   in order; offsets point into the raw text, `text` has its whitespace collapsed
+ * @throws {Error} when a hook prints a format that is not one plain quoted string
  */
 export function ruleSentences(file, text) {
-  const blocks = isHook(file) ? hookBlocks(text) : markdownBlocks(text);
+  const blocks = isHook(file) ? hookBlocks(file, text) : markdownBlocks(text);
   return blocks
     .flatMap((block) => blockSpans(text, block))
     .map((span) => sentenceAt(file, text, span))

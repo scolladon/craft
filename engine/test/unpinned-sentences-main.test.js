@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { makeCaptureIo } from '../test-helpers/capture-io.js';
+import { Writable } from 'node:stream';
 import { main } from '../src/unpinned-sentences-main.js';
 
 const PINNED_ENV = Object.freeze({
@@ -17,6 +17,8 @@ const PINNED_ENV = Object.freeze({
 const IDENTITY = ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', '-c', 'commit.gpgsign=false'];
 const DEADLINE_MS = 60_000;
 const POLL_MS = 20;
+// Longer than the deadline: a fixture process that nothing kills makes its test red, then ends by itself.
+const FIXTURE_LIFE_MS = 90_000;
 
 const AGENT = 'agents/fixer.md';
 const PINNED = 'Run no wider gate.';
@@ -75,16 +77,30 @@ const stateOf = (root) => ({
   text: readFileSync(join(root, AGENT), 'utf8'),
 });
 
-function start(repository, { argv = [repository.base], env = PINNED_ENV, ...surroundings } = {}) {
-  const io = makeCaptureIo();
+/** A stream that keeps what it gets, or that fails every write as a closed pipe does. */
+function outputStream(isClosed) {
+  const written = [];
+  const write = (chunk, _encoding, done) => {
+    if (isClosed) return done(new Error('write EPIPE'));
+    written.push(chunk);
+    return done();
+  };
+  return Object.assign(new Writable({ decodeStrings: false, write }), { joined: () => written.join('') });
+}
+
+function start(repository, { argv = [repository.base], env = PINNED_ENV, closed = [], ...surroundings } = {}) {
+  const io = { stdout: outputStream(closed.includes('stdout')), stderr: outputStream(closed.includes('stderr')) };
   const temp = scratch();
   const code = main(argv, io, { cwd: repository.root, env, temp, ...surroundings });
   return { io, temp, code };
 }
 
 async function run(repository, options) {
-  const { io, temp, code } = start(repository, options);
-  return { code: await code, stdout: io.stdout.joined(), stderr: io.stderr.joined(), left: readdirSync(temp) };
+  const { io, temp, code: ended } = start(repository, options);
+  const code = await ended;
+  // A failed write is told after the call: its error must reach the test that caused it.
+  await new Promise((resolve) => setImmediate(resolve));
+  return { code, stdout: io.stdout.joined(), stderr: io.stderr.joined(), left: readdirSync(temp) };
 }
 
 async function until(isTrue, label) {
@@ -192,12 +208,13 @@ test('Given a test that needs an installed dependency, when the branch is judged
 
 // ─── a red file and a flake ─────────────────────────────────────────────────
 
-test('Given a test that is red on its first run only, when the branch is judged, then it counts as green and stderr names it', async () => {
-  const marker = join(scratch(), 'ran');
-  const flaky = `// agents
+const redOnFirstRun = (marker) => `// agents
 const fs = require('node:fs');
 if (!fs.existsSync(${JSON.stringify(marker)})) { fs.writeFileSync(${JSON.stringify(marker)}, ''); process.exit(1); }`;
-  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/flaky.test.js': flaky });
+
+test('Given a test that is red on its first run only, when the branch is judged, then it counts as green and stderr names it', async () => {
+  const marker = join(scratch(), 'ran');
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/flaky.test.js': redOnFirstRun(marker) });
 
   const result = await run(repository);
 
@@ -337,6 +354,34 @@ if (KEPT !== 'yes' || NODE_TEST_CONTEXT || GIT_DIR || GIT_WORK_TREE || GIT_INDEX
   assert.deepEqual([result.code, result.stderr], [0, '']);
   assert.equal(result.stdout.split('\n').at(-2), `UNPINNED: 1 of 2 added sentences survive ${repository.commits}`);
   assert.deepEqual(stateOf(other.root), before);
+});
+
+for (const [closed, stderr] of [[['stdout'], 'unpinned-sentences: stopped by write EPIPE\n'], [['stdout', 'stderr'], '']]) {
+  test(`Given a closed ${closed.join(' and ')}, when the last line is written, then the run fails and leaves no clone`, async () => {
+    const repository = fixtureRepository({});
+
+    const result = await run(repository, { closed });
+
+    assert.deepEqual(result, { code: 1, stdout: '', stderr, left: [] });
+  });
+}
+
+test('Given a closed stderr and a test that is running, when a flake is told, then the running test is killed and no clone is left', async () => {
+  const [marker, ended] = ['ran', 'ended'].map((name) => join(scratch(), name));
+  const outlivesTheRun = `// agents\nsetTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(ended)}, ''), ${FIXTURE_LIFE_MS});`;
+  const files = { [AGENT]: HEAD_TEXT, 'test/flaky.test.js': redOnFirstRun(marker), 'test/runs.test.js': outlivesTheRun };
+  const repository = fixtureRepository(files);
+
+  const result = await run(repository, { closed: ['stderr'] });
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: '', left: [] });
+  assert.equal(existsSync(ended), false);
+});
+
+test('Given a closed stderr, when the check is called without a base, then it still exits 2', async () => {
+  const result = await run({ root: scratch() }, { argv: [], closed: ['stderr'] });
+
+  assert.deepEqual(result, { code: 2, stdout: '', stderr: '', left: [] });
 });
 
 function isRunning(pid) {

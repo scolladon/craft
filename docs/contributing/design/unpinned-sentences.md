@@ -66,7 +66,8 @@ A hook sentence that reaches the slow files takes 11 to 36 s.
   prints no `UNPINNED:` line.
 - **R4.** The user's tree, index, refs and stash are never written.
 - **R5.** At most four test processes run at once, under `nice -n 19` where the host allows it.
-- **R6.** No clone is left behind after a normal end, a failure, SIGINT, SIGTERM or SIGHUP.
+- **R6.** No clone is left behind after a normal end, a failure, a closed output, SIGINT, SIGTERM or
+  SIGHUP.
 - **R7.** Only the `tests` reviewer runs it, on cycle 1. No skill, agent or contract text changes.
 - **R8.** A fixture with the two known sentences gives the known answers: `Run no wider gate.` is red,
   `So does a HIGH or CRITICAL security class you found.` survives.
@@ -126,6 +127,16 @@ selectTests(testFiles, sentences)    // testFiles: [{ file, text }] -> paths, qu
 **Blocks of a hook.** The format string of a `printf '…'` or `printf "…"` that starts at column 0, one
 block per line, without its list marker. The indented ones are failure messages for a person.
 
+A deletion must leave a script that still parses. If not, the tests go red for the wrong reason and the
+sentence reads as pinned. So the format is read only when it is one quoted string, whole, that holds no
+unescaped `$` or backtick between double quotes. Any other quoted format at column 0 stops the run:
+
+```
+printf 'One rule here.\n' "$1"             -> read
+printf 'Read this run'"'"'s line.\n'       -> exit 1, names the file and the line
+printf "Read $(date) now.\n"               -> exit 1, same line
+```
+
 **Cuts inside a block**, on a copy where each code span becomes one word starting with `X`:
 
 | Cut | Pattern | Applies |
@@ -141,6 +152,7 @@ block per line, without its list marker. The indented ones are failure messages 
 **Known limits.** Frontmatter `description:` text and indented `printf` text are not read. A clause cut by
 a comma or a dash is not tested alone. An abbreviation before a code span (`e.g.` then code) cuts early:
 both pieces are still tested. A command line inside hook text counts as a sentence.
+A line of a heredoc that opens with `printf '` is read as a `printf`.
 
 ### 4. Already in the base
 
@@ -202,7 +214,8 @@ and the tests are all read from that clone, so a commit that lands meanwhile cha
 work is not judged: the last line names the head commit.
 
 `main` runs in `try`/`finally`, and the `finally` removes the temp folder. SIGINT, SIGTERM and SIGHUP
-abort one `AbortController`. Each test file leads its own process group, and the abort kills the group: the
+abort one `AbortController`, and so does a write that fails on stdout or stderr, `| head -1` for
+example. Each test file leads its own process group, and the abort kills the group: the
 children of a test die with it, the pool rejects,
 the `finally` runs. SIGKILL leaves one folder in the temp directory and nothing in the repository.
 
@@ -216,7 +229,9 @@ the `finally` runs. SIGKILL leaves one folder in the temp directory and nothing 
 | clean copy red | — | `unpinned-sentences: the clean copy is red, nothing judged: <files>` | 1 |
 | a sentence that no test file could judge | — | `unpinned-sentences: no test file reads skills, agents, contracts or hooks` | 1 |
 | unknown base, no common commit, not a repository | — | `unpinned-sentences: <git's message>`, or `git merge-base failed: 1` where git prints none | 1 |
+| a hook format that is not one plain quoted string | — | `unpinned-sentences: hooks/h.sh:2 holds a printf format that is not one plain quoted string` | 1 |
 | signal | the survivors found so far | `unpinned-sentences: stopped by SIGTERM` | 1 |
+| closed stdout or stderr | the survivors read before that | `unpinned-sentences: stopped by write EPIPE`, unless stderr is the closed one | 1 |
 | no argument, or more than one | — | `usage: unpinned-sentences.sh <base-ref>` | 2 |
 
 `UNPINNED:` is the last line of every complete run and of no other. Survivor text goes through
@@ -320,7 +335,8 @@ them out of the tool's own selection.
 **Seeded property test**, a fixed count of inputs that mix every construct of section 3. For each
 sentence: its span, whitespace collapsed, is its text; spans are in order and never overlap; the deletion
 removes nothing but the span, whitespace and one list marker. As a control, the same search over a copy of
-the extractor that shifts one offset must find a counter-example.
+the extractor that shifts one offset must find a counter-example. A second search mixes the quotings of a
+printed word: each deletion stays inside the word, and `bash -n` accepts the script after it.
 
 **`unpinned-sentences-main.test.js`, a small fixture repository** built in a temp folder with its own git
 identity and no signing: `agents/fixer.md`, a prose test, two commits.
@@ -334,8 +350,8 @@ identity and no signing: `agents/fixer.md`, a prose test, two commits.
 | ambient `NODE_TEST_CONTEXT` and `GIT_DIR` naming another repository | same result, that repository unchanged |
 | any run | the fixture's status, refs and files unchanged; no temp folder left |
 
-**`unpinned-sentences.bin.test.js`**: SIGTERM during a slow test gives exit 1, the stderr line and no temp
-folder. R-560's sweep covers the bin through a symlink. `shellcheck` covers the wrapper.
+**`unpinned-sentences.bin.test.js`**: SIGTERM during a slow test, or a reader that closes stdout after the
+first survivor, gives exit 1, the stderr line and no temp folder. R-560's sweep covers the bin through a symlink. `shellcheck` covers the wrapper.
 
 **Wiring**, one small file under `test/`: the review context path in `.claude/workflow.md` is a tracked
 file, its first paragraph names the `tests` dimension, and the script it calls exists.

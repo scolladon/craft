@@ -34,6 +34,15 @@ const GROUP_ENDED_CODES = Object.freeze(['ESRCH', 'EPERM']);
 
 const execFileAsync = promisify(execFile);
 
+const stoppedBy = (cause) => new Error(`stopped by ${cause}`);
+
+/** Writes and waits for the outcome, so nothing runs on behind a closed output. */
+function print(stream, text) {
+  return new Promise((resolve, reject) => {
+    stream.write(text, (err) => (err ? reject(stoppedBy(err.message)) : resolve()));
+  });
+}
+
 function withoutAmbientKeys(env) {
   return Object.fromEntries(Object.entries(env).filter(([key]) => !AMBIENT_KEYS.includes(key)));
 }
@@ -113,7 +122,7 @@ function runsGreen({ env, signal, timeoutMs }, tree, file) {
 async function isRed(host, tree, file) {
   if (await runsGreen(host, tree, file)) return false;
   if (!(await runsGreen(host, tree, file))) return true;
-  host.io.stderr.write(`${LABEL}: ${safeLabel(file)} went red, then green on a second run\n`);
+  await print(host.io.stderr, `${LABEL}: ${safeLabel(file)} went red, then green on a second run\n`);
   return false;
 }
 
@@ -157,7 +166,7 @@ async function printSurvivors(host, tree, testFiles, sentences) {
   let count = 0;
   for (const sentence of sentences) {
     if (!(await survives(host, tree, testFiles, sentence))) continue;
-    host.io.stdout.write(`${safeLabel(sentence.file)}:${sentence.line} | ${safeLabel(sentence.text)}\n`);
+    await print(host.io.stdout, `${safeLabel(sentence.file)}:${sentence.line} | ${safeLabel(sentence.text)}\n`);
     count += 1;
   }
   return count;
@@ -169,13 +178,13 @@ async function judgeBranch(host, folder, baseRef) {
   const headRules = headTexts(tree, await trackedFiles(host, tree, head, isRuleFile));
   const sentences = addedSentences(await baseTexts(host, { tree, base }), headRules);
   if (sentences.length === 0) {
-    host.io.stdout.write(`UNPINNED: no added sentence ${commits}\n`);
+    await print(host.io.stdout, `UNPINNED: no added sentence ${commits}\n`);
     return;
   }
   const testFiles = headTexts(tree, await trackedFiles(host, tree, head, isTestFile));
   await checkCleanCopy(host, tree, testFiles, sentences);
   const count = await printSurvivors(host, tree, testFiles, sentences);
-  host.io.stdout.write(`UNPINNED: ${count} of ${sentences.length} added sentences survive ${commits}\n`);
+  await print(host.io.stdout, `UNPINNED: ${count} of ${sentences.length} added sentences survive ${commits}\n`);
 }
 
 async function inTempFolder(parent, act) {
@@ -189,26 +198,34 @@ async function inTempFolder(parent, act) {
 
 /** Turns the stop signals into one abort; the returned function takes the listeners off. */
 function abortOnSignals(signals, controller) {
-  const stop = (name) => controller.abort(new Error(`stopped by ${name}`));
+  const stop = (name) => controller.abort(stoppedBy(name));
   for (const name of STOP_SIGNALS) signals.on(name, stop);
   return () => {
     for (const name of STOP_SIGNALS) signals.off(name, stop);
   };
 }
 
+/** Turns a failed write into the same abort. The listeners stay: the error of the last write comes after the run. */
+function abortOnClosedOutput({ stdout, stderr }, controller) {
+  const stop = (err) => controller.abort(stoppedBy(err.message));
+  stdout.on('error', stop);
+  stderr.on('error', stop);
+}
+
 /**
  * @param {string[]} argv the base ref, alone
- * @param {{ stdout: { write(s: string): void }, stderr: { write(s: string): void } }} io
+ * @param {{ stdout: import('node:stream').Writable, stderr: import('node:stream').Writable }} io
  * @param {{ cwd?: string, env?: object, temp?: string, signals?: import('node:events').EventEmitter, timeoutMs?: number }} [surroundings]
  * @returns {Promise<number>} 0 for a complete run, 1 for one that judged nothing or not everything, 2 for a wrong call
  */
 export async function main(argv, io, surroundings = {}) {
+  const controller = new AbortController();
+  abortOnClosedOutput(io, controller);
   if (argv.length !== 1) {
     io.stderr.write(USAGE);
     return EXIT_USAGE;
   }
   const { cwd = process.cwd(), env = process.env, temp = tmpdir(), signals = process, timeoutMs = TEST_TIMEOUT_MS } = surroundings;
-  const controller = new AbortController();
   const { signal } = controller;
   const host = { io, cwd, env: withoutAmbientKeys(env), signal, timeoutMs };
   const release = abortOnSignals(signals, controller);
