@@ -57,6 +57,11 @@ Each was run on this host in a throwaway clone.
 The 84 survivors are the ones of the measurement, one for one. A quick sentence takes 2.4 s at most.
 A hook sentence that reaches the slow files takes 11 to 36 s.
 
+The shipped script refuses `2ddcf5a` and `bbe87e9e` as they stand: a printed format of
+`hooks/reorient-after-compact.sh` there closes and reopens its quotes around an apostrophe, a form that
+section 3 no longer reads. No hook holds that form since `ba61267`. With that one apostrophe replaced,
+the shipped script gives the same 30 of 91 on `bbe87e9e`.
+
 ## Requirements
 
 - **R1.** `scripts/unpinned-sentences.sh <base>` prints one `file:line | sentence` line per added
