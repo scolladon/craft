@@ -10,6 +10,8 @@ gates:
   part: "node --test <touched-tests> && bash scripts/static-lints.sh"
   phase: "bash scripts/ci.sh"
 phases:
+  review:
+    context: docs/contributing/review-tests-only.md
   validation:
     harness:
       techniques:
@@ -47,6 +49,11 @@ gate: it runs once after the last part, not once per part. Without `gates.part`,
 planner wrote the full gate into each part.
 A suite that runs from its own folder keeps that form in a part's Gate section, for
 example `(cd engine && node --test test/<file>.test.js)`.
+
+## Review context
+
+The `review` context file is for the `tests` reviewer alone. The contract block names its path:
+that reviewer reads it before it starts.
 
 ## Per-hunk mutation scope
 
