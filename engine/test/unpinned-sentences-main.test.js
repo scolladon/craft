@@ -1,0 +1,376 @@
+import { afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { makeCaptureIo } from '../test-helpers/capture-io.js';
+import { main } from '../src/unpinned-sentences-main.js';
+
+const PINNED_ENV = Object.freeze({
+  PATH: process.env.PATH,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+});
+const IDENTITY = ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', '-c', 'commit.gpgsign=false'];
+const DEADLINE_MS = 60_000;
+const POLL_MS = 20;
+
+const AGENT = 'agents/fixer.md';
+const PINNED = 'Run no wider gate.';
+const UNPINNED = 'So does a HIGH or CRITICAL security class you found.';
+const BASE_TEXT = '# Fixer\n\nYou fix the findings.\n';
+const HEAD_TEXT = `${BASE_TEXT}\n- ${PINNED}\n- ${UNPINNED}\n`;
+const PROSE_TEST = `
+const fs = require('node:fs');
+if (!fs.readFileSync('${AGENT}', 'utf8').includes('${PINNED}')) process.exit(1);
+`;
+
+// A base whose only test is green whatever the agent file says.
+const GREEN_BASE = Object.freeze({ [AGENT]: BASE_TEXT, 'test/green.test.js': '// agents' });
+
+const scratchFolders = [];
+
+afterEach(() => {
+  for (const folder of scratchFolders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+function scratch() {
+  const folder = mkdtempSync(join(tmpdir(), 'craft-unpinned-test-'));
+  scratchFolders.push(folder);
+  return folder;
+}
+
+const git = (root, ...args) =>
+  execFileSync('git', [...IDENTITY, ...args], { cwd: root, env: PINNED_ENV, encoding: 'utf8', stdio: 'pipe' }).trim();
+
+function commitFiles(root, files) {
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  }
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'fixture');
+  return git(root, 'rev-parse', 'HEAD');
+}
+
+/** A repository of two commits: the base holds `baseFiles`, the head adds `headFiles`. */
+function fixtureRepository(headFiles, baseFiles = { [AGENT]: BASE_TEXT, 'test/fixer-prose.test.js': PROSE_TEST }) {
+  const root = join(scratch(), 'repo');
+  mkdirSync(root);
+  git(root, 'init', '-q', '-b', 'main');
+  const base = commitFiles(root, baseFiles);
+  const head = commitFiles(root, headFiles);
+  return { root, base, head, commits: `(base ${base.slice(0, 7)}, head ${head.slice(0, 7)})` };
+}
+
+const stateOf = (root) => ({
+  status: git(root, 'status', '--porcelain'),
+  refs: git(root, 'for-each-ref'),
+  head: git(root, 'rev-parse', 'HEAD'),
+  stash: git(root, 'stash', 'list'),
+  index: git(root, 'ls-files', '--stage'),
+  text: readFileSync(join(root, AGENT), 'utf8'),
+});
+
+function start(repository, { argv = [repository.base], env = PINNED_ENV, ...surroundings } = {}) {
+  const io = makeCaptureIo();
+  const temp = scratch();
+  const code = main(argv, io, { cwd: repository.root, env, temp, ...surroundings });
+  return { io, temp, code };
+}
+
+async function run(repository, options) {
+  const { io, temp, code } = start(repository, options);
+  return { code: await code, stdout: io.stdout.joined(), stderr: io.stderr.joined(), left: readdirSync(temp) };
+}
+
+async function until(isTrue, label) {
+  const deadline = Date.now() + DEADLINE_MS;
+  while (!isTrue()) {
+    if (Date.now() > deadline) throw new Error(`waited too long for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+}
+
+// ─── complete runs ──────────────────────────────────────────────────────────
+
+test('Given one pinned and one unpinned sentence, when the branch is judged, then only the unpinned one is printed and the repository is unchanged', async () => {
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT });
+  const before = stateOf(repository.root);
+
+  const result = await run(repository);
+
+  assert.deepEqual(result, {
+    code: 0,
+    stdout: `${AGENT}:6 | ${UNPINNED}\nUNPINNED: 1 of 2 added sentences survive ${repository.commits}\n`,
+    stderr: '',
+    left: [],
+  });
+  assert.deepEqual(stateOf(repository.root), before);
+});
+
+test('Given only a pinned sentence, when the branch is judged from a subfolder, then the count is zero', async () => {
+  const repository = fixtureRepository({ [AGENT]: `${BASE_TEXT}\n- ${PINNED}\n` });
+
+  const result = await run(repository, { cwd: join(repository.root, 'agents') });
+
+  assert.deepEqual([result.code, result.stdout], [0, `UNPINNED: 0 of 1 added sentences survive ${repository.commits}\n`]);
+});
+
+test('Given uncommitted text and a base ahead of the branch point, when the branch is judged, then only the commits of the branch count', async () => {
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT });
+  git(repository.root, 'checkout', '-q', '-b', 'ahead', repository.base);
+  commitFiles(repository.root, { 'agents/other.md': UNPINNED });
+  git(repository.root, 'checkout', '-q', 'main');
+  writeFileSync(join(repository.root, AGENT), `${HEAD_TEXT}- One more rule here.\n`);
+
+  const result = await run(repository, { argv: ['ahead'] });
+
+  assert.equal(result.stdout.split('\n').at(-2), `UNPINNED: 1 of 2 added sentences survive ${repository.commits}`);
+});
+
+test('Given no added sentence, when the branch is judged, then it says so and runs no test', async () => {
+  const marker = join(scratch(), 'ran');
+  const leavesMarker = `// agents\nrequire('node:fs').writeFileSync(${JSON.stringify(marker)}, '');`;
+  const repository = fixtureRepository({ 'README.md': 'A sentence of the readme.', 'test/marker.test.js': leavesMarker });
+
+  const result = await run(repository);
+
+  assert.deepEqual(result, { code: 0, stdout: `UNPINNED: no added sentence ${repository.commits}\n`, stderr: '', left: [] });
+  assert.equal(existsSync(marker), false);
+});
+
+test('Given a hook sentence that only a slow test reads, when the branch is judged, then that test pins it', async () => {
+  const hook = "printf 'Read %s right now.\nTell the owner now.\n' \"$1\"\n";
+  const slowTest = "if (!require('node:fs').readFileSync('hooks/h.sh', 'utf8').includes('right now')) process.exit(1);";
+  const repository = fixtureRepository({ 'hooks/h.sh': hook, 'test/hooks.test.js': slowTest }, GREEN_BASE);
+
+  const result = await run(repository);
+
+  assert.equal(result.stdout, `hooks/h.sh:2 | Tell the owner now.\nUNPINNED: 1 of 2 added sentences survive ${repository.commits}\n`);
+});
+
+test('Given a survivor that holds a control character, when it is printed, then the character is escaped', async () => {
+  const repository = fixtureRepository({ [AGENT]: `${BASE_TEXT}\n- One \u001b[31m rule here.\n` }, GREEN_BASE);
+
+  const result = await run(repository);
+
+  assert.equal(result.stdout.split('\n')[0], `${AGENT}:5 | One \\x1b[31m rule here.`);
+});
+
+test('Given a rule file that is a link to a file outside, when the branch is judged, then the link is not read', async () => {
+  const outside = join(scratch(), 'outside.md');
+  writeFileSync(outside, 'A rule of the outside file.');
+  const repository = fixtureRepository({});
+  symlinkSync(outside, join(repository.root, 'agents/link.md'));
+  const head = commitFiles(repository.root, {});
+
+  const result = await run(repository);
+
+  assert.equal(result.stdout, `UNPINNED: no added sentence (base ${repository.base.slice(0, 7)}, head ${head.slice(0, 7)})\n`);
+});
+
+test('Given a test that needs an installed dependency, when the branch is judged, then the clone reaches it and the source keeps it', async () => {
+  const files = {
+    '.gitignore': 'node_modules/\n',
+    [AGENT]: `${BASE_TEXT}\n- ${UNPINNED}\n`,
+    'engine/test/needs-dependency.test.js': "// agents\nrequire('installed');",
+  };
+  const repository = fixtureRepository(files, GREEN_BASE);
+  const dependency = join(repository.root, 'engine/node_modules/installed/index.js');
+  mkdirSync(dirname(dependency), { recursive: true });
+  writeFileSync(dependency, '');
+
+  const result = await run(repository);
+
+  assert.deepEqual([result.code, result.stderr, result.left], [0, '', []]);
+  assert.equal(existsSync(dependency), true);
+});
+
+// ─── a red file and a flake ─────────────────────────────────────────────────
+
+test('Given a test that is red on its first run only, when the branch is judged, then it counts as green and stderr names it', async () => {
+  const marker = join(scratch(), 'ran');
+  const flaky = `// agents
+const fs = require('node:fs');
+if (!fs.existsSync(${JSON.stringify(marker)})) { fs.writeFileSync(${JSON.stringify(marker)}, ''); process.exit(1); }`;
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/flaky.test.js': flaky });
+
+  const result = await run(repository);
+
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /^UNPINNED: 1 of 2 /m);
+  assert.equal(result.stderr, 'unpinned-sentences: test/flaky.test.js went red, then green on a second run\n');
+});
+
+test('Given more tests than processes, when they run, then four run at once and never five', async () => {
+  const folder = scratch();
+  const countsItself = `// agents
+const fs = require('node:fs');
+const own = ${JSON.stringify(folder)} + '/on-' + process.pid;
+fs.writeFileSync(own, '');
+const seen = fs.readdirSync(${JSON.stringify(folder)}).filter((name) => name.startsWith('on-')).length;
+fs.appendFileSync(${JSON.stringify(folder)} + '/seen', seen + '\\n');
+setTimeout(() => fs.unlinkSync(own), 300);`;
+  const tests = Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`test/t${index}.test.js`, countsItself]));
+  const repository = fixtureRepository({ [AGENT]: `${BASE_TEXT}\n- ${UNPINNED}\n`, ...tests }, GREEN_BASE);
+
+  await run(repository);
+
+  const seen = readFileSync(join(folder, 'seen'), 'utf8').trim().split('\n').map(Number);
+  assert.equal(Math.max(...seen), 4);
+});
+
+test('Given a sentence whose first test is red, when it is judged, then no waiting test starts', async () => {
+  const folder = scratch();
+  const countsRuns = (name) => `// agents\nrequire('node:fs').appendFileSync(${JSON.stringify(join(folder, name))}, 'x');`;
+  const slowRed = (name) => `${countsRuns(name)}\n${PROSE_TEST.replace('process.exit(1)', 'setTimeout(() => process.exit(1), 50)')}`;
+  const tests = Object.fromEntries(['a', 'b', 'c', 'd'].map((name) => [`test/${name}.test.js`, slowRed(name)]));
+  const repository = fixtureRepository({ [AGENT]: `${BASE_TEXT}\n- ${PINNED}\n`, ...tests, 'test/z.test.js': countsRuns('z') });
+
+  await run(repository);
+
+  assert.equal(readFileSync(join(folder, 'z'), 'utf8'), 'x');
+});
+
+// ─── runs that judge nothing ────────────────────────────────────────────────
+
+test('Given a clean copy with two red tests, when the branch is judged, then it stops and names both', async () => {
+  const red = '// agents\nprocess.exit(1);';
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/b.test.js': red, 'test/a.test.js': red });
+
+  const result = await run(repository);
+
+  assert.deepEqual(result, {
+    code: 1,
+    stdout: '',
+    stderr: 'unpinned-sentences: the clean copy is red, nothing judged: test/a.test.js, test/b.test.js\n',
+    left: [],
+  });
+});
+
+test('Given a test that never ends, when the time limit passes, then it counts as red', async () => {
+  const files = { [AGENT]: HEAD_TEXT, 'test/hangs.test.js': '// agents\nsetInterval(() => {}, 1000);' };
+  const repository = fixtureRepository(files, { [AGENT]: BASE_TEXT });
+
+  const result = await run(repository, { timeoutMs: 300 });
+
+  assert.equal(result.stderr, 'unpinned-sentences: the clean copy is red, nothing judged: test/hangs.test.js\n');
+});
+
+const NO_TEST_FILE = 'unpinned-sentences: no test file reads skills, agents, contracts or hooks\n';
+
+test('Given no test that reads rule text, when the branch is judged, then it stops with that cause', async () => {
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT }, { [AGENT]: BASE_TEXT, 'test/a.test.js': '' });
+
+  const result = await run(repository);
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: NO_TEST_FILE, left: [] });
+});
+
+test('Given a hook sentence, an agent sentence and only a slow test, when the branch is judged, then it stops with that cause', async () => {
+  const files = { [AGENT]: HEAD_TEXT, 'hooks/h.sh': "printf 'Read it right now.'", 'test/hooks.test.js': '// hooks' };
+  const repository = fixtureRepository(files, { [AGENT]: BASE_TEXT });
+
+  const result = await run(repository);
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: NO_TEST_FILE, left: [] });
+});
+
+test('Given an unknown base, when the branch is judged, then git tells the cause', async () => {
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT });
+
+  const result = await run(repository, { argv: ['no-such-ref'] });
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'unpinned-sentences: fatal: Needed a single revision\n', left: [] });
+});
+
+test('Given a base with no common commit, when the branch is judged, then the failed step is named', async () => {
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT });
+  git(repository.root, 'checkout', '-q', '--orphan', 'apart');
+  commitFiles(repository.root, {});
+  git(repository.root, 'checkout', '-q', 'main');
+
+  const result = await run(repository, { argv: ['apart'] });
+
+  assert.deepEqual(result, { code: 1, stdout: '', stderr: 'unpinned-sentences: git merge-base failed: 1\n', left: [] });
+});
+
+test('Given a folder outside any repository, when the branch is judged, then git tells the cause', async () => {
+  const result = await run({ root: scratch(), base: 'HEAD' });
+
+  assert.deepEqual([result.code, result.stdout, result.left], [1, '', []]);
+  assert.match(result.stderr, /^unpinned-sentences: fatal: not a git repository/);
+});
+
+for (const argv of [[], ['main', 'other']]) {
+  test(`Given ${argv.length} arguments, when the check is called, then it prints its usage and exits 2`, async () => {
+    const result = await run({ root: scratch() }, { argv });
+
+    assert.deepEqual(result, { code: 2, stdout: '', stderr: 'usage: unpinned-sentences.sh <base-ref>\n', left: [] });
+  });
+}
+
+// ─── the surroundings of the run ────────────────────────────────────────────
+
+test('Given ambient git and test-runner variables, when the branch is judged, then the result is the same and the other repository is unchanged', async () => {
+  const seesEnvironment = `// agents
+const { KEPT, NODE_TEST_CONTEXT, GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE } = process.env;
+if (KEPT !== 'yes' || NODE_TEST_CONTEXT || GIT_DIR || GIT_WORK_TREE || GIT_INDEX_FILE) process.exit(1);`;
+  const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/env.test.js': seesEnvironment });
+  const other = fixtureRepository({});
+  const before = stateOf(other.root);
+  const env = {
+    ...PINNED_ENV,
+    KEPT: 'yes',
+    NODE_TEST_CONTEXT: 'child-v8',
+    GIT_DIR: join(other.root, '.git'),
+    GIT_WORK_TREE: other.root,
+    GIT_INDEX_FILE: join(other.root, '.git/index'),
+  };
+
+  const result = await run(repository, { env });
+
+  assert.deepEqual([result.code, result.stderr], [0, '']);
+  assert.equal(result.stdout.split('\n').at(-2), `UNPINNED: 1 of 2 added sentences survive ${repository.commits}`);
+  assert.deepEqual(stateOf(other.root), before);
+});
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  test(`Given a test that is running, when ${name} arrives, then the run stops, its processes end and no clone is left`, async () => {
+    const pidFile = join(scratch(), 'pid');
+    const startsChild = `// agents
+const child = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`;
+    const endsSoon = '// agents\nsetTimeout(() => {}, 300);';
+    const repository = fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/ends.test.js': endsSoon, 'test/runs.test.js': startsChild });
+    const signals = new EventEmitter();
+    const { io, temp, code } = start(repository, { signals });
+    await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '', 'the running test');
+    const [clone] = readdirSync(temp);
+    // Holds the event loop: a test that ends meanwhile is not reaped when the signal arrives.
+    execFileSync('sleep', ['1']);
+
+    signals.emit(name, name);
+
+    assert.equal(await code, 1);
+    assert.match(clone, /^craft-unpinned-/);
+    assert.equal(io.stderr.joined(), `unpinned-sentences: stopped by ${name}\n`);
+    assert.equal(io.stdout.joined(), '');
+    assert.deepEqual(readdirSync(temp), []);
+    assert.equal(signals.listenerCount(name), 0);
+    await until(() => !isRunning(Number(readFileSync(pidFile, 'utf8'))), 'the child of the test to end');
+  });
+}
