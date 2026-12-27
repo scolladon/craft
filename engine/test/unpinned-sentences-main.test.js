@@ -566,6 +566,42 @@ test('Given a git hook that is running, when SIGTERM arrives, then its processes
   assert.equal(existsSync(ended), false);
 });
 
+test('Given a git hook whose process left the group and holds the pipes, when SIGTERM arrives, then the run ends before that process', async (t) => {
+  const [hooks, home] = [scratch(), scratch()];
+  const [pidFile, config] = ['pid', 'config'].map((file) => join(home, file));
+  const startsEscapedChild = `#!${process.execPath}
+const life = 'setTimeout(() => {}, ${FIXTURE_LIFE_MS});';
+const child = require('node:child_process').spawn(process.execPath, ['-e', life], { detached: true, stdio: 'inherit' });
+require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, child.pid + '\\n');`;
+  writeFileSync(join(hooks, 'post-checkout'), startsEscapedChild, { mode: 0o755 });
+  writeFileSync(config, `[core]\n\thooksPath = ${hooks}\n`);
+  const signals = new EventEmitter();
+  const { code } = start(fixtureRepository({}), { signals, env: { ...PINNED_ENV, GIT_CONFIG_GLOBAL: config } });
+  await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').endsWith('\n'), 'the git hook');
+  const escaped = Number(readFileSync(pidFile, 'utf8'));
+  t.after(() => process.kill(escaped, 'SIGKILL'));
+
+  signals.emit('SIGTERM', 'SIGTERM');
+
+  assert.equal(await inTime(code), 1);
+  assert.equal(isRunning(escaped), true);
+});
+
+test('Given a test that is running, when SIGTERM arrives, then its process has ended before the run does', async () => {
+  const pidFile = join(scratch(), 'pid');
+  const tellsItsPid = `// agents
+require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n');
+setTimeout(() => {}, ${FIXTURE_LIFE_MS});`;
+  const signals = new EventEmitter();
+  const { code } = start(fixtureRepository({ [AGENT]: HEAD_TEXT, 'test/runs.test.js': tellsItsPid }), { signals });
+  await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').endsWith('\n'), 'the running test');
+
+  signals.emit('SIGTERM', 'SIGTERM');
+
+  await code;
+  assert.equal(isRunning(Number(readFileSync(pidFile, 'utf8'))), false);
+});
+
 test('Given a host with no git, when the branch is judged, then the run fails and names git', async () => {
   const result = await run({ root: scratch(), base: 'HEAD' }, { env: { PATH: scratch() } });
 
