@@ -7,6 +7,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Fixed
+- A fixer or a part implementer no longer waits on the full gate when the run's brief or the repo's own docs ask for it before every commit. It commits on the targeted gate, and the session runs the full gate after the last part, once per review round and before the push. A commit can then be red on the full gate until that run, and a red round gate goes to a fresh fixer.
+
 ## [4.2.0] - 2026-12-27
 
 ### Changed

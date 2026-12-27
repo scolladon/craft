@@ -31,8 +31,9 @@ Contract:
   answer `FOUND` before you fix it. An invariant that holds is `REFUTED`, with the seed and the
   count. A search that the host refuses is `BLOCKED`, never forced.
 - One commit per dimension, or per fold, with the message given, on a green targeted gate. Run no
-  wider gate. Stage each file by its path: never `git add -A`, `git add .` or `git commit -a`.
-  Never amend a commit, and never pass `--no-verify` or `--no-gpg-sign`.
+  wider gate, even where the repo's docs ask for one before a commit: the session runs it. Stage
+  each file by its path: never `git add -A`, `git add .` or `git commit -a`. Never amend
+  a commit, and never pass `--no-verify` or `--no-gpg-sign`.
 - Held findings come last, after every commit. So does every HIGH or CRITICAL security finding,
   listed as held or not, and every such class you found. Fix them, get the targeted gate green, and
   leave them uncommitted: the owner reads that diff first.

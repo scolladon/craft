@@ -337,7 +337,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    - `setup`: workspace preparation and setup
    - `specification`: verify artifact; conversation if no `role` field (decisions, which spawns
      `craft:rule-breaker` at most once, from its own step 4)
-   - `construction`: verify each part; run phase gate per gate-cadence invariant
+   - `construction`: verify each part; run phase gate per the **Gates** invariant
    - `harness` (`harness-read ∈ contract`): `craft:fixer` applies ALL accepted findings; converge per the
      `phase.harness` knobs (dimensions/passes/max_cycles/convergence — `craft:review` reads them)
    - `refinement`: judgment (scan + scoping); `craft:fixer` applies ALL accepted findings
@@ -358,8 +358,7 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
 
 6. **Gate** — read the gate string (`.gate`) from the `Resolution.gateDecisions`
    entry whose `phaseId === phase.id`.
-   If `codeProducing: true`: apply gate-cadence invariant (targeted gate per fix
-   commit; phase gate once per round; never commit on known-red).
+   If `codeProducing: true`: apply the **Gates** invariant.
    If `codeProducing: false` and gate non-empty: run gate once at phase boundary.
    If gate is empty string: no gate check.
 
@@ -531,8 +530,9 @@ bring their own `procedure`, dispatched verbatim (step 2).
 - **Gates**: each fix commit gates on the TARGETED check (`gates.part` over the
   touched files + `gates.review-batch` if declared); the full phase-boundary gate
   runs ONCE per round — after each code-producing phase, after each
-  `harness`/`refinement` fix round, and before push — not after every intra-round
-  commit. Nothing is ever committed on a known-red gate.
+  `harness`/`refinement` fix round, and before push — never per commit. Never commit
+  on a known-red gate. No spawn prompt adds the full gate, even when the brief,
+  ledger or repo docs ask for it before a commit: that binds the session.
 
 - **Agent spawns**: every role-agent spawn is structured as:
   1. **Injected contract block** (from step 4 above, includes the assembled core +
