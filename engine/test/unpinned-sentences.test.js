@@ -169,6 +169,8 @@ const REFUSED_FORMATS = [
   ['an escaped space before its quotes', "x\\ 'One rule here.'"],
   ['a command substitution', '"\\n $(printf "a b c. d e f.")"'],
   ['a backtick substitution', '"\\n `printf "a b c. d e f."`"'],
+  ['a command substitution with no inner quote', '"Read $(echo One rule. Then stop there) now."'],
+  ['a backtick substitution with no inner quote', '"Read `echo One rule. Then stop there` now."'],
   ['a parameter expansion', '"\\n ${1:-"a b c. d e f."}"'],
   ['escapes read by the shell', "$'One rule here. Then \\' stop there.'"],
   ['no closing quote', "'One rule here."],
@@ -323,7 +325,7 @@ const PLAIN_TEXTS = ['One rule here. ', 'Stop. ', 'Is it (one; two) here?', '\n'
 const SINGLE_QUOTED_TEXTS = [...PLAIN_TEXTS, '\\', '"', '$(', '`'];
 const DOUBLE_QUOTED_TEXTS = [
   ...PLAIN_TEXTS, '\\"', '\\\\', '\\\n', '\\`', "'", '$', '$1', '$(printf "a b c. D e f.")', '`printf "a b c. D e f."`',
-  '${1:-"a b c. D e f."}', '$((1 + 2))',
+  '${1:-"a b c. D e f."}', '$((1 + 2))', '$(echo a b c. D e f.)', '`echo a b c. D e f.`',
 ];
 const UNQUOTED_PIECES = ["\\'", '\\ ', 'word', "$'A b c.\\' D e f.'"];
 
