@@ -88,7 +88,7 @@ function rowsWithOffsets(text) {
 
 function isSkipped({ text, role }, next) {
   if (role !== 'outside' || text.trim() === '' || HEADING.test(text)) return true;
-  return TABLE_ROW.test(text) && (TEXTLESS_ROW.test(text) ||TABLE_SEPARATOR.test(next?.text));
+  return TABLE_ROW.test(text) && (TEXTLESS_ROW.test(text) || TABLE_SEPARATOR.test(next?.text));
 }
 
 function blockOf({ text, start }) {

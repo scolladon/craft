@@ -219,10 +219,10 @@ work is not judged: the last line names the head commit.
 `main` runs in `try`/`finally`, and the `finally` removes the temp folder. SIGINT, SIGTERM and SIGHUP
 abort one `AbortController`, and so does a write that fails on stdout or stderr, `| head -1` for
 example, or a test file that the host refuses to start. Every wait ends on the abort, a write that nobody
-reads included. Each test file and each git command leads its own process group. The abort kills the group, and so does the end of its leader: what a
-test or a git hook leaves behind dies with it. Then the pool rejects and the `finally` runs. The bin exits
-without waiting for an unread write. SIGKILL leaves one folder in the temp directory and nothing in the
-repository.
+reads included. Each test file and each git command leads its own process group. The abort kills the
+group, and so does the end of its leader: what a test or a git hook leaves behind dies with it. Then the
+pool rejects and the `finally` runs. The bin exits without waiting for an unread write. SIGKILL leaves one
+folder in the temp directory and nothing in the repository.
 
 ### 8. Output and exit codes
 
