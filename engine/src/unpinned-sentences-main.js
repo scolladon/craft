@@ -19,7 +19,6 @@ const NO_TEST_FILE = 'no test file reads skills, agents, contracts or hooks';
 
 const TEMP_PREFIX = 'craft-unpinned-';
 const DEPENDENCIES = 'engine/node_modules';
-// equivalent mutant (no `^`): the mode is the only place of a row where these digits can stand before ` blob `
 const REGULAR_FILE_ROW = /^100\d{3} blob (\S+)\t([^]+)/;
 const SHORT_SHA_LENGTH = 7;
 const MAX_REMOVE_RETRIES = 5;
@@ -101,6 +100,7 @@ async function runGroup({ env, signal }, command, args, { timeoutMs = NO_TIME_LI
     return code;
   });
   // A host with no free file descriptor gives a child with no `stdio`: a throw here would leave `exited` unhandled.
+  // equivalent mutant (a non-empty fallback): a child with no `stdio` never started, so `exited` rejects and no pipe is read
   const pipes = (child.stdio ?? []).filter((stream) => stream !== null);
   try {
     const [code, ...texts] = await untilStopped(signal, Promise.all([exited, ...pipes.map(textOf)]));
@@ -125,14 +125,13 @@ async function git(host, cwd, args) {
 const gitLine = async (host, cwd, args) => (await git(host, cwd, args)).trimEnd();
 
 /** A clone of the head commit, linked to the dependencies of the tree it comes from. */
-async function cloneHead(host, folder, base) {
+async function cloneHead(host, tree, base) {
   const root = await gitLine(host, host.cwd, ['rev-parse', '--show-toplevel']);
   const named = await gitLine(host, root, ['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`]);
-  const tree = join(folder, 'tree');
   await git(host, root, ['clone', '--quiet', root, tree]);
   if (existsSync(join(root, DEPENDENCIES))) symlinkSync(join(root, DEPENDENCIES), join(tree, DEPENDENCIES));
   const head = await gitLine(host, tree, ['rev-parse', 'HEAD']);
-  return { tree, head, base: await gitLine(host, root, ['merge-base', named, head]) };
+  return { head, base:await gitLine(host, root, ['merge-base', named, head]) };
 }
 
 /** The regular files of a commit that are wanted; a link is left out, so no write follows it. */
@@ -220,8 +219,8 @@ async function printSurvivors(host, tree, testFiles, sentences) {
   return count;
 }
 
-async function judgeBranch(host, folder, baseRef) {
-  const { tree, base, head } = await cloneHead(host, folder, baseRef);
+async function judgeBranch(host, tree, baseRef) {
+  const { base, head } = await cloneHead(host, tree, baseRef);
   const commits = `(base ${base.slice(0, SHORT_SHA_LENGTH)}, head ${head.slice(0, SHORT_SHA_LENGTH)})`;
   const headRules = headTexts(tree, await trackedFiles(host, tree, head, isRuleFile));
   const sentences = addedSentences(await baseTexts(host, { tree, base }), headRules);

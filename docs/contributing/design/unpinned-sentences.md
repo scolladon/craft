@@ -212,7 +212,7 @@ Here both sides are the same branch, and the clone lives for minutes.
 
 ### 7. Clone and clean-up
 
-`mkdtemp` under `os.tmpdir()`, then `git clone --quiet <root> <temp>/tree`. The base text, the head text
+`mkdtemp` under `os.tmpdir()`, then `git clone --quiet <root> <temp>`. The base text, the head text
 and the tests are all read from that clone, so a commit that lands meanwhile changes nothing. Uncommitted
 work is not judged: the last line names the head commit.
 
