@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -177,6 +177,92 @@ test('Given --descriptor-id design --manifest with-context.md, when main runs, t
   assert.ok(io.stdout.joined().includes('GLOBAL_CONTEXT_SENTINEL'), 'global context sentinel must be injected');
   assert.ok(io.stdout.joined().includes('DESIGN_CONTEXT_SENTINEL'), 'per-phase context sentinel must be injected for design descriptor');
   assert.ok(!io.stdout.joined().includes('BODY_SENTINEL'), 'body sentinel must NOT appear');
+});
+
+// ─── context files: their text goes in, never their path ─────────────────────
+
+/** A repository folder that holds `files` and a manifest with this frontmatter; gives the manifest path. */
+function repositoryWith(files, frontmatter) {
+  const root = join(makeTmpDir(), 'repository');
+  for (const [file, text] of Object.entries({ ...files, '.claude/workflow.md': `---\n${frontmatter}\n---\n` })) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  }
+  return join(root, '.claude', 'workflow.md');
+}
+
+function assembleReview(manifestPath) {
+  const io = makeCaptureIo();
+  const code = main(['--descriptor-id', 'review', '--manifest', manifestPath], io);
+  return { code, stdout: io.stdout.joined(), stderr: io.stderr.joined() };
+}
+
+test('Given a global and a per-phase context file, when main runs, then the block ends with the text of both, global first, and names neither path', () => {
+  const files = { 'docs/house.md': 'House rule one.\nHouse rule two.\n', 'docs/lens.md': 'Review lens.\n' };
+  const manifestPath = repositoryWith(files, 'context: docs/house.md\nphases:\n  review:\n    context: docs/lens.md');
+
+  const result = assembleReview(manifestPath);
+
+  assert.equal(result.code, 0, result.stderr);
+  assert.ok(result.stdout.endsWith('\nHouse rule one.\nHouse rule two.\n\nReview lens.\n\n'), result.stdout.slice(-120));
+  assert.doesNotMatch(result.stdout, /docs\/(?:house|lens)\.md/);
+});
+
+test('Given a list of context files, when main runs, then the text of each one is in the block, in list order', () => {
+  const files = { 'docs/a.md': 'Rule of file a.', 'docs/b.md': 'Rule of file b.' };
+  const manifestPath = repositoryWith(files, 'phases:\n  review:\n    context: [docs/b.md, docs/a.md]');
+
+  const result = assembleReview(manifestPath);
+
+  assert.equal(result.code, 0, result.stderr);
+  assert.ok(result.stdout.endsWith('\nRule of file b.\nRule of file a.\n'), result.stdout.slice(-120));
+});
+
+for (const [name, value] of [['no value', ''], ['a tilde in quotes', "'~'"], ['an empty text', "''"], ['a list of empty texts', "['', '~']"]]) {
+  test(`Given a context key with ${name}, when main runs, then the block is the one of a manifest without the key`, () => {
+    const plain = assembleReview(repositoryWith({}, 'gates: {}'));
+
+    const result = assembleReview(repositoryWith({}, `context: ${value}\nphases:\n  review:\n    context: ${value}`));
+
+    assert.deepEqual(result, plain);
+  });
+}
+
+test('Given a missing context file of another phase, when main runs, then it is not read', () => {
+  const manifestPath = repositoryWith({}, 'phases:\n  design:\n    context: docs/gone.md');
+
+  const result = assembleReview(manifestPath);
+
+  assert.equal(result.code, 0, result.stderr);
+});
+
+const UNREADABLE_ROWS = [
+  ['a missing global file', 'context: docs/gone.md', 'context', 'docs/gone.md'],
+  ['a missing phase file', 'phases:\n  review:\n    context: docs/gone.md', 'phases.review.context', 'docs/gone.md'],
+  ['a missing file after a good one', 'context: [docs/good.md, docs/gone.md]', 'context', 'docs/gone.md'],
+  ['a folder', 'context: docs', 'context', 'docs'],
+  ['a file outside the repository', 'context: ../outside.md', 'context', '../outside.md'],
+];
+for (const [name, frontmatter, label, path] of UNREADABLE_ROWS) {
+  test(`Given ${name} as context, when main runs, then it prints no block and exits 2 naming the key and the file`, () => {
+    const manifestPath = repositoryWith({ 'docs/good.md': 'A good rule.' }, frontmatter);
+    writeFileSync(join(dirname(manifestPath), '..', '..', 'outside.md'), 'not a rule of this repository');
+
+    const result = assembleReview(manifestPath);
+
+    assert.deepEqual(result, { code: 2, stdout: '', stderr: `contract-assemble: ${label} references an unreadable file: ${path}\n` });
+  });
+}
+
+test('Given a context link that leaves the repository, when main runs, then the file behind it is not injected', () => {
+  const outside = join(makeTmpDir(), 'secret.md');
+  writeFileSync(outside, 'not a rule of this repository');
+  const manifestPath = repositoryWith({}, 'context: link.md');
+  symlinkSync(outside, join(dirname(manifestPath), '..', 'link.md'));
+
+  const result = assembleReview(manifestPath);
+
+  assert.deepEqual([result.code, result.stdout], [2, '']);
 });
 
 // ─── requirements descriptor (producer bundle) ───────────────────────────────

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
@@ -204,8 +204,10 @@ test('Given a manifest context larger than a pipe buffer, when the bin output is
   const folder = mkdtempSync(join(tmpdir(), 'contract-assemble-test-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const context = 'x'.repeat(100_000);
-  const manifestPath = join(folder, 'workflow.md');
-  writeFileSync(manifestPath, `---\ncontext: |\n  ${context}\n---\n`);
+  mkdirSync(join(folder, '.claude'));
+  writeFileSync(join(folder, 'long.md'), context);
+  const manifestPath = join(folder, '.claude', 'workflow.md');
+  writeFileSync(manifestPath, '---\ncontext: long.md\n---\n');
   const sut = run;
 
   const result = sut(['--descriptor-id', 'design', '--manifest', manifestPath]);

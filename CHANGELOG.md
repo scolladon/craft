@@ -9,6 +9,7 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ### Fixed
 - A fixer or a part implementer no longer waits on the full gate when the run's brief or the repo's own docs ask for it before every commit. It commits on the targeted gate, and the session runs the full gate after the last part, once per review round and before the push. A commit can then be red on the full gate until that run, and a red round gate goes to a fresh fixer.
+- The text of a `context:` file now reaches the agents. The contract block held only its path, so an agent saw your rules only when it chose to open the file. This holds for the global key and for `phases.<id>.context`. A context file that craft cannot read now stops the phase, with a message that names the key and the file. Write such a file for the middle of a prompt: a line like "stop reading here" would hide what follows it.
 
 ## [4.2.0] - 2026-12-27
 

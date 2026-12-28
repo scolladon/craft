@@ -1,6 +1,7 @@
 # Review context for the tests dimension only
 
-If your dimension is not `tests`, stop reading: nothing below is for you.
+If your dimension is not `tests`, skip to the line that says where this context ends: nothing before it
+is for you.
 
 On cycle 1, run this once from the working directory, with the Bash timeout at 600000 ms.
 `<base>` is the left side of your diff range.
@@ -17,3 +18,5 @@ holds, and it is not one of the validation techniques you must leave alone.
 - `UNPINNED:` opens the last line of a complete run. Without it, report one `PROBE` finding with the
   stderr text: the run judged nothing, or not everything.
 - On a later cycle, do not run it.
+
+The context for the tests dimension ends here. What follows is for every dimension.

@@ -1,8 +1,8 @@
 ---
-context: GLOBAL_CONTEXT_SENTINEL
+context: contexts/global.md
 phases:
   design:
-    context: DESIGN_CONTEXT_SENTINEL
+    context: contexts/design.md
 ---
 
 # Repo workflow

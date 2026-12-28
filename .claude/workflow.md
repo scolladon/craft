@@ -52,8 +52,8 @@ example `(cd engine && node --test test/<file>.test.js)`.
 
 ## Review context
 
-The `review` context file is for the `tests` reviewer alone. The contract block names its path:
-that reviewer reads it before it starts.
+The `review` context file is for the `tests` reviewer alone. The contract block carries its text to every
+reviewer: its first and last paragraphs tell the other dimensions what to skip.
 
 ## Per-hunk mutation scope
 

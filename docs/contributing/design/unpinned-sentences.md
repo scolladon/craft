@@ -268,20 +268,28 @@ phases:
 `docs/contributing/` reaches a clone; `.claude/*` does not, outside three files.
 
 **How the other dimensions stay out.** Every reviewer receives the same contract block, so the file limits
-itself: its name says "tests only" and its first line sends the others away. The assembler puts the
-*path* in the block, not the text (`contract-assemble.js --descriptor-id review --manifest <file>` ends
-with the bare path), while `skills/review/SKILL.md` step 1 says the files go verbatim. The file works
-under both readings. The body section states the fact the bare path does not:
+itself: its name says "tests only", its first paragraph sends the others to its last line, and that line
+says that the rest of the prompt is for everyone. The block holds the text of the file, so "stop reading"
+would hide the task that follows. The body section of the manifest says the same:
 
 > **Review context.** The `review` context file is for the `tests` reviewer alone. The contract block
-> names its path: that reviewer reads it before it starts.
+> carries its text to every reviewer: its first and last paragraphs tell the other dimensions what to skip.
+
+### 11. The text of a context file
+
+Found by this change and fixed in it, on the owner's decision. The assembler put the path of a `context:`
+file in the block, while the run skill and the phase skills promise its text and forbid the session to
+add it. `engine/src/contract-assemble-main.js` now reads the global file and the file of the phase at hand,
+from the root that `manifest-lint` checks them against and under the same containment. `assembleContract`
+stays pure. A file that cannot be read gives exit 2 and no block. This part ships to plugin users.
 
 Text of `docs/contributing/review-tests-only.md`:
 
 ```markdown
 # Review context for the tests dimension only
 
-If your dimension is not `tests`, stop reading: nothing below is for you.
+If your dimension is not `tests`, skip to the line that says where this context ends: nothing before it
+is for you.
 
 On cycle 1, run this once from the working directory, with the Bash timeout at 600000 ms.
 `<base>` is the left side of your diff range.
@@ -298,6 +306,8 @@ holds, and it is not one of the validation techniques you must leave alone.
 - `UNPINNED:` opens the last line of a complete run. Without it, report one `PROBE` finding with the
   stderr text: the run judged nothing, or not everything.
 - On a later cycle, do not run it.
+
+The context for the tests dimension ends here. What follows is for every dimension.
 ```
 
 `docs/contributing/README.md` gets a row for the new file. No contract or skill line is added, so the
@@ -379,5 +389,4 @@ file, its first paragraph names the `tests` dimension, and the script it calls e
 - CI, a manifest key, plugin users: the brief keeps the tool local and advisory.
 - `adapters/*/test`: its mirror tests would mark every agent sentence as pinned.
 - Frontmatter descriptions: no measurement covers them.
-- What the assembler injects for `context:`: an engine behaviour outside this change.
 - Removing the script if two PRs give no finding: the brief's follow-up check decides it.

@@ -26,11 +26,13 @@ test('Given the manifest of this repository, when its review context is read, th
   assert.strictEqual(tracked, `${sut}\n`);
 });
 
-test('Given the review context file, when a reviewer opens it, then its first paragraph sends every other dimension away', () => {
-  const [title, firstParagraph] = read(reviewContextPath()).split('\n\n');
+test('Given the review context file inside a longer prompt, when another dimension reads it, then it skips to the end of the file and no further', () => {
+  const paragraphs = read(reviewContextPath()).trimEnd().split('\n\n');
+  const [title, firstParagraph] = paragraphs;
 
   assert.strictEqual(title, '# Review context for the tests dimension only');
-  assert.strictEqual(firstParagraph, 'If your dimension is not `tests`, stop reading: nothing below is for you.');
+  assert.strictEqual(firstParagraph, 'If your dimension is not `tests`, skip to the line that says where this context ends: nothing before it\nis for you.');
+  assert.strictEqual(paragraphs.at(-1), 'The context for the tests dimension ends here. What follows is for every dimension.');
 });
 
 test('Given the review context file, when its command is read, then the script it calls exists', () => {
