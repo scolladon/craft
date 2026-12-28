@@ -12,7 +12,7 @@ const TRAILER_HEADING = /^### Provenance & verification/;
 const PR_BODY_STEP = /^ {3}No findings/;
 const PROPOSE = fs.readFileSync(path.join(ROOT, 'skills', 'propose', 'SKILL.md'), 'utf8');
 const PROPOSE_STEP = /^3\. \*\*Consult .propose/;
-const REFRESH_LINES = 'Refresh the Decisions and Questions lines first: a gap found after the draft can add a ruling or a question.';
+const REFRESH_LINES = 'Refresh the Decisions, Questions, Doctrine and Veto lines first, as the documentation phase writes them: a gap found after the draft can add a ruling, a question or a doctrine entry.';
 const OBEY_SURFACE = 'Obey the returned surface:';
 const PROSE_LINT = '**Prose-lint the drafted body';
 const INTEGRATE = fs.readFileSync(path.join(ROOT, 'skills', 'integrate', 'SKILL.md'), 'utf8');
@@ -104,7 +104,7 @@ test('Given the documentation skill, when the PR-body step is read, then it coun
   assert.ok(sut.includes(QUESTIONS_COUNT));
 });
 
-test('Given the propose skill, when the propose step is read, then the Decisions and Questions lines are refreshed before the body is shown or linted', () => {
+test('Given the propose skill, when the propose step is read, then the Decisions, Questions, Doctrine and Veto lines are refreshed before the body is shown or linted', () => {
   const sut = sliceProse(PROPOSE, PROPOSE_STEP, TO_END);
 
   const result = sut.indexOf(REFRESH_LINES);

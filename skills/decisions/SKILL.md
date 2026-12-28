@@ -65,7 +65,8 @@ and the doctrine writes live in the session.
      `mechanics`. In doubt, take the level the contract block lists first. A row with no level, as
      in an older doc, or with another word, gets its level the same way.
    - Check (a) and (b) first: a covering source never overrides (a) or (b). Both hold on a row of
-     any level.
+     any level. A departure from the reference that a ruling, a precedent or a doctrine entry already
+     settles is not a conflict (a).
    - An entry covers a candidate when its Trigger describes the candidate's trade-off and its
      Rule picks the recommended option; a Rule that picks another option is a conflict (a). A
      withdrawn entry covers nothing. A recommended pick the index marks as vetoed, or as

@@ -119,7 +119,9 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      - `REFUTED`: accept it from its text, but open the evidence yourself for a HIGH, a CRITICAL or a
        security finding. Accepted, it gets its `RULED-OUT` record and stops counting for convergence.
        Rejected, it needs a direction.
-     - `BLOCKED`: Decide, or ask the user.
+     - `BLOCKED`: when the fix needs a choice, triage it by **Found gap** of `craft:decisions`, printed
+       with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" decisions found-gap`. For any
+       other reason, decide or ask the user.
      - `FOUND`: Append it at the end of the cycle's findings file: it counts for convergence, and from
        then on its id is its place in that file.
      - `HELD`: step 5, before any other fixer of the round.

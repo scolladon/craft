@@ -51,6 +51,7 @@ const TRIAGE_RULES = [
   ['doubt takes the first level', 'In doubt, take the level the contract block lists first.'],
   ['a row with no level is judged the same way', 'A row with no level, as in an older doc, or with another word, gets its level the same way.'],
   ['(a) and (b) hold on any level', 'Both hold on a row of any level.'],
+  ['a settled departure from the reference is no conflict', 'A departure from the reference that a ruling, a precedent or a doctrine entry already settles is not a conflict (a).'],
   ['(b) is what a revert would not undo', '(b) means that reverting the PR would not undo it (a release, a support floor, an external send, a deletion).'],
   ['a public change alone is not irreversible', 'A change of a public surface alone is not (b).'],
   ['(c) fires only on a story row', '(c) fires only on a `story` row.'],
@@ -440,7 +441,7 @@ const ESCALATED_RULES = [
   ['with no run the lines go to the output', 'With no open run, list them in the final output.'],
 ];
 const FOUND_GAP_RULES = [
-  ['the run skill sends here from any phase', 'The run skill sends here, from any phase, an in-scope finding whose fix needs a choice.'],
+  ['the run and review skills send here from any phase', 'The run and review skills send here, from any phase, an in-scope finding whose fix needs a choice.'],
   ['the candidate is the choice of the fix', 'The candidate is that choice, never whether to fold or to defer.'],
   ['the choice is stated as a row', 'State it as a row: the options, one recommendation, a level and a basis.'],
   ['the same test triages it', 'Triage it by step 1, with the contract block of this phase: when the block is not in the context, make the call of Preamble 4.'],
@@ -448,7 +449,9 @@ const FOUND_GAP_RULES = [
   ['an adopted gap is ruled then folded', 'Adopted: write its register line as step 5 says, then fold the finding.'],
   ['a case that fires asks', 'A case fires: ask as step 2 says.'],
   ['deferring may be an option', 'One of the options may be to defer the finding.'],
-  ['the answer is recorded', 'Record the answer as step 5 says.'],
+  ['an answer that picks an option is tested, recorded, then folded', 'The answer picks an option: go through steps 4 and 5, then fold the finding.'],
+  ['an answer that defers writes no register line', 'The answer defers: skip steps 4 and 5, so write no register line. Defer the finding through `run-ledger.sh defer` with reason needs its own decision: its `DEFERRED(` line answers the question.'],
+  ['a fold in review goes to the fixer', 'In `review`, to fold is to hand the pick to the next fixer as its direction.'],
   ['the ledger lines carry the phase in flight', 'The ledger lines carry the phase in flight.'],
   ['the reference is run and pinned first', 'When the choice turns on the reference, run the reference and add the pinned row to the design doc first.'],
 ];

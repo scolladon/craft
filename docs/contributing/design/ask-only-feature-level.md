@@ -126,7 +126,8 @@ covers is adopted, unless (d) fires." These bullets replace the first one and th
      `mechanics`. In doubt, take the level the contract block lists first. A row with no level, as
      in an older doc, or with another word, gets its level the same way.
    - Check (a) and (b) first: a covering source never overrides (a) or (b). Both hold on a row of
-     any level.
+     any level. A departure from the reference that a ruling, a precedent or a doctrine entry already
+     settles is not a conflict (a).
    - (b) means that reverting the PR would not undo it (a release, a support floor, an external
      send, a deletion). A change of a public surface alone is not (b).
    - (c) fires only on a `story` row. A question under (c) names both values and the options that
@@ -220,8 +221,8 @@ contract, its lessons and its skill, and this text is read at another moment:
 ````
 ## Found gap
 
-The run skill sends here, from any phase, an in-scope finding whose fix needs a choice. The
-candidate is that choice, never whether to fold or to defer. State it as a row: the options, one
+The run and review skills send here, from any phase, an in-scope finding whose fix needs a choice.
+The candidate is that choice, never whether to fold or to defer. State it as a row: the options, one
 recommendation, a level and a basis. Triage it by step 1, with the contract block of this phase:
 when the block is not in the context, make the call of Preamble 4.
 
@@ -232,11 +233,15 @@ The steps named here are those of the decisions skill. When it is not in the con
 ```
 
 - Adopted: write its register line as step 5 says, then fold the finding.
-- A case fires: ask as step 2 says. One of the options may be to defer the finding. Record the answer
-  as step 5 says.
+- A case fires: ask as step 2 says. One of the options may be to defer the finding.
+  - The answer picks an option: go through steps 4 and 5, then fold the finding.
+  - The answer defers: skip steps 4 and 5, so write no register line. Defer the finding through
+    `run-ledger.sh defer` with reason needs its own decision: its `DEFERRED(` line answers the
+    question.
 
 The ledger lines carry the phase in flight. When the choice turns on the reference, run the reference
-and add the pinned row to the design doc first.
+and add the pinned row to the design doc first. In `review`, to fold is to hand the pick to the next
+fixer as its direction.
 ````
 
 In the invariant of `skills/run/SKILL.md`, "It is never folded or deferred silently." is followed by "The
@@ -251,6 +256,17 @@ first rule that fits decides:", and the two bullets on a new decision and on a p
     fold it the same way, or defer it with reason needs its own decision.
 ```
 
+An answer goes through the same steps as in the decisions phase: the rule test and the register write.
+A deferral settles no trade-off, so it writes neither.
+
+The review fixer's `BLOCKED` answer takes the same route. `skills/review/SKILL.md` step 3:
+
+```
+     - `BLOCKED`: when the fix needs a choice, triage it by **Found gap** of `craft:decisions`, printed
+       with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" decisions found-gap`. For any
+       other reason, decide or ask the user.
+```
+
 The order matters. A finding that adds feature behaviour and also needs a choice cannot be folded, so
 asking or adopting first would settle a choice nobody applies. A local run of the reference is neither a
 paid nor a live probe.
@@ -259,7 +275,7 @@ paid nor a live probe.
 
 | Token | Written | Reader |
 |---|---|---|
-| `ESCALATED(<key>): <a\|b\|c\|d> <level> — <what collides>` | before the question is shown, one line per question | the PR body's count; the resume row |
+| `ESCALATED(<key>): <a\|b\|c\|d> <level> — <what collides>` | before the question is shown, one line per question | the PR body's count; the resume rule |
 | `COVERED(<key>): <level> — <what changes>` | after triage, one line per adopted candidate that changes a contract others consume | the PR body's mark |
 
 `<key>` is the trade-off key of the register line. The phase column is the phase in flight, so a found gap
@@ -288,8 +304,13 @@ At the head of step 2:
    private facts and hold no secret. With no open run, list them in the final output.
 ```
 
-`skills/run/rebuild.md`, end of the `decisions` resume row: "A key with an `ESCALATED(<key>):` line and no
-register line is answered in a user message, or asked again with no new line."
+`skills/run/rebuild.md`, under the resume table, because a gap is asked in any phase:
+
+```
+   In every phase, a key with an `ESCALATED(<key>):` line is settled by its register line, or by the
+   `DEFERRED(` line of its finding. With neither, it is answered in a user message, or asked again with
+   no new line.
+```
 
 `docs/contributing/specs/run-record.md`: both tokens join the greppable-only list after `RULE(`, with the
 key, the phase column, the first-letter rule and the private-fact limit. No regex row: `run-state` reads
@@ -328,8 +349,9 @@ counts this run's `ESCALATED(<key>):` lines per case, or reads `none`. For these
 `RULE(<key>):`, `COVERED(<key>):` and `ESCALATED(<key>):` are the only run-record tokens read."
 Ratified against adopted still comes from the register alone.
 
-`skills/propose/SKILL.md` step 3, before the prose lint: "Refresh the Decisions and Questions lines first: a
-gap found after the draft can add a ruling or a question." The background harness, `lessons` and
+`skills/propose/SKILL.md` step 3, before the prose lint: "Refresh the Decisions, Questions, Doctrine and Veto
+lines first, as the documentation phase writes them: a gap found after the draft can add a ruling, a
+question or a doctrine entry." The background harness, `lessons` and
 `impact-triage` can all end after the draft.
 
 ### 8. Living docs, evals, register

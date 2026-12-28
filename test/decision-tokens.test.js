@@ -30,7 +30,8 @@ const QUESTION_SPEC_PHRASES = [
   'The phase column is the phase in flight',
   'Both lines follow the limit of `RULE(<key>)`',
 ];
-const ESCALATED_RESUME_PHRASE = 'A key with an `ESCALATED(<key>):` line and no register line is answered in a user message, or asked again with no new line.';
+const ESCALATED_RESUME_PHRASE = 'In every phase, a key with an `ESCALATED(<key>):` line is settled by its register line, or by the `DEFERRED(` line of its finding. With neither, it is answered in a user message, or asked again with no new line.';
+const RESUME_TABLE_END = /^ {3}In every phase, /;
 const TABLE_ROW_PREFIX = '|';
 const RULE_FORM_HOMES = [
   ['the token table of the run skill', RUN_SKILL_PATH, /^### Run-record tokens/, /^## Phase walk/],
@@ -116,10 +117,16 @@ test('Given the token vocabulary of the run-record spec, when read, then it boun
   assertIncludesAll(sut, QUESTION_SPEC_PHRASES);
 });
 
-test('Given skills/run/rebuild.md, when its decisions resume row is read, then a question already recorded writes no new line', () => {
-  const sut = sliceProse(readRunSkill('rebuild'), /^## Rebuild after compaction/, TO_END);
+test('Given skills/run/rebuild.md, when the text under its resume table is read, then a question already recorded writes no new line in any phase', () => {
+  const sut = sliceProse(readRunSkill('rebuild'), RESUME_TABLE_END, /^6\. /);
 
   assert.ok(sut.includes(ESCALATED_RESUME_PHRASE));
+});
+
+test('Given skills/run/rebuild.md, when its resume table is read, then no row states the rule of an open question', () => {
+  const sut = sliceProse(readRunSkill('rebuild'), /^5\. \*\*Resume/, RESUME_TABLE_END);
+
+  assert.ok(!sut.includes('ESCALATED('));
 });
 
 test('Given the run-record spec\'s parsed-token table, when its rows are read, then neither question token has a regex row', () => {
