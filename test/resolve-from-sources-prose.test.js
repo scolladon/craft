@@ -45,6 +45,34 @@ for (const file of [PRODUCER_CONTRACT, ...TEMPLATES]) {
   });
 }
 
+const LEVEL_FORMS = [
+  'Level: <story|contract|mechanics>. Trade-off: <key> -> <pick>. Basis: <basis>.',
+  'Level: <level>. ASK(<a|b|c>): <reason>',
+];
+for (const file of [PRODUCER_CONTRACT, ...TEMPLATES]) {
+  test(`Given ${file}, When read, Then each row form states its level before its closing token`, () => {
+    for (const form of LEVEL_FORMS) assertContains(file, form);
+  });
+}
+
+const PRODUCER_RULES = [
+  ['the sources include the pinned reference', "Resolve each row from the sources — rulings, precedents, doctrine, a pinned reference behaviour, the owner principles, the code's own patterns — and end its Why with"],
+  ['an ask needs the escalation test', 'instead only when the escalation test in this contract block fires'],
+  ['the letters are options and the reason opens with the case', 'the letters in `ASK(` are the options, and the reason opens with the case that fires, as in `case (d)`.'],
+  ['a missing source is never a reason to ask', 'A choice no source covers, or a source you were not given, is never by itself a reason to ask.'],
+];
+for (const [name, sentence] of PRODUCER_RULES) {
+  test(`Given the producer contract, When read, Then ${name}`, () => {
+    assertContains(PRODUCER_CONTRACT, sentence);
+  });
+}
+
+for (const file of TEMPLATES) {
+  test(`Given ${file}, When read, Then the decisions phase checks the level of each row`, () => {
+    assertContains(file, 'when the owner must choose: the letters are the options. The decisions phase checks each level and verdict and records it.');
+  });
+}
+
 test('Given the producer contract, When read, Then the candidate line applies only to a template that carries the section', () => {
   assertContains(PRODUCER_CONTRACT, 'when the template carries one');
 });
@@ -186,6 +214,15 @@ for (const { file, descriptorId, hintsItem } of AUTHOR_SKILLS) {
 
     assert.ok(sut.includes('`Basis:`'));
     assert.ok(sut.includes('`ASK(`'));
+  });
+
+  test(`Given the return step of ${file}, When read, Then each candidate row is checked for its level`, () => {
+    const sut = procedureStep(file, /^2\. When/, /^3\. /);
+
+    assertIncludesAll(sut, [
+      'that each row holds `Level:` and ends with `Basis:` or `ASK(`.',
+      'A row that lacks one is triaged from its prose.',
+    ]);
   });
 }
 
