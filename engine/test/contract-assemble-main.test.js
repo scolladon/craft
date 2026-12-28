@@ -228,6 +228,26 @@ for (const [name, value] of [['no value', ''], ['a tilde in quotes', "'~'"], ['a
   });
 }
 
+test('Given an empty context file, when main runs, then it is accepted', () => {
+  const manifestPath = repositoryWith({ 'docs/empty.md': '' }, 'context: docs/empty.md');
+
+  const result = assembleReview(manifestPath);
+
+  assert.deepEqual([result.code, result.stderr], [0, '']);
+});
+
+test('Given a phase under its old name, when main runs, then its context text, its tools and its turn budget reach the block', () => {
+  const settings = 'phases:\n  docs:\n    context: docs/lens.md\n    tools: [Read]\n    turn_budget: 7';
+  const manifestPath = repositoryWith({ 'docs/lens.md': 'Page lens.' }, settings);
+  const io = makeCaptureIo();
+
+  const code = main(['--descriptor-id', 'documentation', '--manifest', manifestPath], io);
+
+  assert.equal(code, 0, io.stderr.joined());
+  assert.match(io.stdout.joined(), /\nPage lens\.\n.*Read/);
+  assert.match(io.stdout.joined(), /~7 tool calls/);
+});
+
 test('Given a missing context file of another phase, when main runs, then it is not read', () => {
   const manifestPath = repositoryWith({}, 'phases:\n  design:\n    context: docs/gone.md');
 
@@ -242,6 +262,7 @@ const UNREADABLE_ROWS = [
   ['a missing file after a good one', 'context: [docs/good.md, docs/gone.md]', 'context', 'docs/gone.md'],
   ['a folder', 'context: docs', 'context', 'docs'],
   ['a file outside the repository', 'context: ../outside.md', 'context', '../outside.md'],
+  ['a name with control characters', String.raw`context: "\e[2J\nforged"`, 'context', String.raw`\x1b[2J\x0aforged`],
 ];
 for (const [name, frontmatter, label, path] of UNREADABLE_ROWS) {
   test(`Given ${name} as context, when main runs, then it prints no block and exits 2 naming the key and the file`, () => {

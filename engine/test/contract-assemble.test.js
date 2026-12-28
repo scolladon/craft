@@ -216,6 +216,20 @@ test('Given a manifest context larger than a pipe buffer, when the bin output is
   assert.ok(result.stdout.includes(context), `context cut; stdout holds ${result.stdout.length} characters`);
 });
 
+test('Given a manifest named from its own folder, when contract-assemble runs there, then its context file is read from the folder above', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'contract-assemble-test-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, '.claude'));
+  writeFileSync(join(folder, 'house.md'), 'House rule one.');
+  writeFileSync(join(folder, '.claude', 'workflow.md'), '---\ncontext: house.md\n---\n');
+  const args = [binPath, '--descriptor-id', 'design', '--manifest', 'workflow.md'];
+
+  const result = spawnSync(process.execPath, args, { cwd: join(folder, '.claude'), encoding: 'utf8' });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /\nHouse rule one\.\n/);
+});
+
 // ─── --descriptor-json via stdin ("-"): source==='-' guard ───────────────────
 // Kills: Survived ConditionalExpression (text = false) and StringLiteral (source === "")
 // at contract-assemble-main.js:92, plus NoCoverage at :93 ('/dev/stdin' and 'utf8').

@@ -79,9 +79,9 @@ export async function resolvePipeline(manifestPath) {
  *
  * @param {string} phaseId
  * @param {string} [manifestPath] optional path to a committed manifest; when
- *   given it is forwarded as --manifest <path> so the engine injects manifest
- *   context values into the assembled block.
- * @returns {Promise<string>} the assembled block text
+ *   given it is forwarded as --manifest <path> so the engine injects the
+ *   text of its context files into the assembled block.
+ * @returns {Promise<string>} the assembled block text; rejects when a context file cannot be read
  */
 export async function assembleBlock(phaseId, manifestPath) {
   const baseArgs = [

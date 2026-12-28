@@ -30,3 +30,13 @@ export function resolveAlias(name) {
   // inherited Object.prototype member.
   return Object.hasOwn(ALIAS_MAP, name) ? ALIAS_MAP[name] : name;
 }
+
+/**
+ * The `phases` block of a manifest with each old phase name turned into the one in use.
+ *
+ * @param {Record<string, unknown>|null|undefined} phases
+ * @returns {Record<string, unknown>}
+ */
+export function canonicalPhases(phases) {
+  return Object.fromEntries(Object.entries(phases ?? {}).map(([name, block]) => [resolveAlias(name), block]));
+}

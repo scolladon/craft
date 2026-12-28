@@ -7,7 +7,7 @@
  *        resolveGatesAndWaivers → buildManifestRecords
  */
 
-import { resolveAlias } from './alias-map.js';
+import { canonicalPhases, resolveAlias } from './alias-map.js';
 import { validatePipeline } from './graph.js';
 import { expandProfile, applyProfileToArchetype, HARNESS_ARCHETYPE } from './profile.js';
 import { DEFAULT_EXECUTION, VALID_EXECUTIONS } from './descriptor.js';
@@ -30,14 +30,11 @@ function aliasResolve(manifest) {
     after:  ins.after  !== undefined ? resolveAlias(ins.after)  : ins.after,
     before: ins.before !== undefined ? resolveAlias(ins.before) : ins.before,
   }));
-  const resolvedPhases = Object.fromEntries(
-    Object.entries(manifest.phases ?? {}).map(([k, v]) => [resolveAlias(k), v]),
-  );
   const resolvedReorder = (pipeline.reorder ?? []).map(resolveAlias);
   return {
     ...manifest,
     pipeline: { ...pipeline, skip: resolvedSkip, insert: resolvedInsert, reorder: resolvedReorder },
-    phases: resolvedPhases,
+    phases: canonicalPhases(manifest.phases),
   };
 }
 

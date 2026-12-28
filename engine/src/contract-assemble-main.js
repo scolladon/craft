@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { canonicalPhases } from './alias-map.js';
+import { safeLabel } from './cli-io.js';
 import { parseManifestContent } from './frontmatter.js';
 import { parsePipeline } from './descriptor.js';
 import { assembleContract } from './contract.js';
@@ -133,7 +135,7 @@ function resolveDescriptor(descriptorId, descriptorJsonSource, defaultDescriptor
 function contextTexts(label, value, readFile) {
   return fileRefPaths(value).map((path) => {
     const text = readFile(path);
-    if (text === null) throw new Error(`${label} references an unreadable file: ${path}`);
+    if (text === null) throw new Error(`${safeLabel(label)} references an unreadable file: ${safeLabel(path)}`);
     return text;
   });
 }
@@ -146,12 +148,13 @@ function contextTexts(label, value, readFile) {
  * @param {(path: string) => string|null} readFile
  */
 function withContextTexts(manifest, phaseId, readFile) {
-  const phase = manifest.phases?.[phaseId];
+  const phases = canonicalPhases(manifest.phases);
+  const phase = phases[phaseId];
   const phaseContext = contextTexts(`phases.${phaseId}.context`, phase?.context, readFile);
   return {
     ...manifest,
     context: contextTexts('context', manifest.context, readFile),
-    phases: { ...manifest.phases, [phaseId]: { ...phase, context: phaseContext } },
+    phases: { ...phases, [phaseId]: { ...phase, context: phaseContext } },
   };
 }
 
