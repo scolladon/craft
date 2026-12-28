@@ -840,3 +840,9 @@ unpinned-sentences implementation turns=34 tool_calls=58 tokens=1569182 duration
 unpinned-sentences planning turns=43 tool_calls=64 tokens=8013942 duration_ms=3337316 cache_read=7235996 cache_creation=648922 output=128936 avg_ctx=183372 equiv=2179520
 unpinned-sentences review turns=78 tool_calls=131 tokens=4715793 duration_ms=4413750 cache_read=3698078 cache_creation=895591 output=121968 avg_ctx=58895 equiv=2099293
 unpinned-sentences validation turns=18 tool_calls=39 tokens=1571987 duration_ms=674220 cache_read=1431102 cache_creation=107086 output=33763 avg_ctx=85457 equiv=445819
+ask-only-feature-level design turns=15 tool_calls=41 tokens=2985122 duration_ms=570790 cache_read=2633443 cache_creation=285599 output=66050 avg_ctx=194605 equiv=950623
+ask-only-feature-level fix turns=27 tool_calls=47 tokens=2877181 duration_ms=487764 cache_read=2605313 cache_creation=237927 output=33887 avg_ctx=105307 equiv=727429
+ask-only-feature-level implementation turns=95 tool_calls=171 tokens=4964908 duration_ms=692751 cache_read=4487393 cache_creation=407617 output=69708 avg_ctx=51528 equiv=1306991
+ask-only-feature-level planning turns=13 tool_calls=33 tokens=2315176 duration_ms=468491 cache_read=1998806 cache_creation=257031 output=59313 avg_ctx=173528 equiv=817760
+ask-only-feature-level review turns=43 tool_calls=80 tokens=3125194 duration_ms=869876 cache_read=2525786 cache_creation=547357 output=51965 avg_ctx=71470 equiv=1196686
+ask-only-feature-level validation turns=9 tool_calls=9 tokens=403752 duration_ms=85798 cache_read=342302 cache_creation=54241 output=7191 avg_ctx=44062 equiv=138004
