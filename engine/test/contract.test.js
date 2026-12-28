@@ -631,3 +631,14 @@ for (const [name, manifest] of [['a manifest without a reference', {}], ['a null
     assert.deepEqual(result, []);
   });
 }
+
+for (const phaseId of DECIDING_PHASES) {
+  test(`Given a manifest without a reference, when ${phaseId} is assembled, then the retrieval note directly follows the last bundle`, () => {
+    const lastBundle = SHIPPED_DESCRIPTORS.find(d => d.id === phaseId).contract.at(-1);
+    const sut = assembleShipped;
+
+    const result = sut(phaseId, {}, 'agent');
+
+    assert.ok(result.includes(`${REFERENCE_FRAGMENTS[lastBundle]}\nretrieval:`), result);
+  });
+}

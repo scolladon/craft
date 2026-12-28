@@ -575,6 +575,24 @@ test('Given a multi-line gate with no fence line, when joinManifest runs, then i
   assert.ok(result.includes('part: |-\n    a\n    b\n'));
 });
 
+test('Given a long one-line reference, when joinManifest runs, then it stays on one line', () => {
+  const reference = Array(60).fill('git').join(' ');
+  const sut = joinManifest;
+
+  const result = sut(emitManifest({ name: 'ci', reference }));
+
+  assert.ok(result.includes(`\nreference: ${reference}\n`), result);
+});
+
+test('Given a gate that holds a fence line, when joinManifest runs, then the gate and the other texts are written in double quotes', () => {
+  const sut = joinManifest;
+
+  const result = sut(emitManifest({ name: 'ci', gate: { part: 'a\n---\nb' }, dod: 'docs/DOD.md' }));
+
+  assert.ok(result.includes('\n  part: "a\\n---\\nb"\n'), result);
+  assert.ok(result.includes('\n  dod: "docs/DOD.md"\n'), result);
+});
+
 const SEED = 20261228;
 const SAMPLES = 1000;
 const MAX_PARTS = 12;
