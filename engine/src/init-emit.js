@@ -132,8 +132,17 @@ export function emitManifest(answers) {
   return { frontmatter, prose: PROSE_HEADER };
 }
 
+const FENCE = '---';
 // A folded text could put a `---` of its own alone on a line, which reads as the closing fence.
 const NEVER_FOLD = -1;
+const ONE_LINE_TEXTS = { forceQuotes: true, quotingType: '"' };
+
+const holdsFenceLine = (yaml) => yaml.split('\n').some((line) => line.trim() === FENCE);
+
+function dumpFrontmatter(frontmatter) {
+  const yaml = dump(frontmatter, { lineWidth: NEVER_FOLD });
+  return holdsFenceLine(yaml) ? dump(frontmatter, { lineWidth: NEVER_FOLD, ...ONE_LINE_TEXTS }) : yaml;
+}
 
 /**
  * Join a { frontmatter, prose } pair into a manifest string.
@@ -142,6 +151,5 @@ const NEVER_FOLD = -1;
  * @returns {string}
  */
 export function joinManifest({ frontmatter, prose }) {
-  const yaml = dump(frontmatter, { lineWidth: NEVER_FOLD });
-  return `---\n${yaml}---\n\n${prose}\n`;
+  return `${FENCE}\n${dumpFrontmatter(frontmatter)}${FENCE}\n\n${prose}\n`;
 }

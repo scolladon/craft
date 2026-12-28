@@ -557,6 +557,24 @@ for (const [name, reference] of FOLDING_REFERENCES) {
   });
 }
 
+for (const [name, part] of [['a fence line', 'a\n---\nb'], ['an indented fence line', 'a\n  ---  \nb']]) {
+  test(`Given a multi-line gate that holds ${name}, when emit→join→parse runs, then it comes back unchanged beside the other keys`, () => {
+    const sut = reread;
+
+    const result = sut({ name: 'ci', gate: { part }, dod: 'docs/DOD.md' });
+
+    assert.deepEqual(result, { gates: { part }, paths: { dod: 'docs/DOD.md' } });
+  });
+}
+
+test('Given a multi-line gate with no fence line, when joinManifest runs, then it stays a readable block', () => {
+  const sut = joinManifest;
+
+  const result = sut(emitManifest({ name: 'ci', gate: { part: 'a\nb' } }));
+
+  assert.ok(result.includes('part: |-\n    a\n    b\n'));
+});
+
 const SEED = 20261228;
 const SAMPLES = 1000;
 const MAX_PARTS = 12;
