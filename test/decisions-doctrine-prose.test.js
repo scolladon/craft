@@ -14,6 +14,8 @@ const STEP_3 = /^3\. \*\*No escalated/;
 const STEP_4 = /^4\. \*\*Cross-candidate/;
 const STEP_5 = /^5\. Author each/;
 const STEP_6 = /^6\. \*\*Scope-fold/;
+const FOUND_GAP = /^## Found gap/;
+const PRINT_SKILL = '"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" decisions';
 const RETIRED_TOKEN = 'DOCTRINE-HARVEST';
 const RETIRED_STEP = '2b.';
 const ADOPT_TOKENS = [
@@ -25,9 +27,11 @@ const ADOPT_TOKENS = [
   '`PATTERN(<repo path>)`',
   '`BRIEF(<words>)`',
   '`no trade-off: <reason>`',
+  '`REFERENCE(<pin row>)`',
 ];
 
 const skill = () => fs.readFileSync(path.join(ROOT, 'skills', 'decisions', 'SKILL.md'), 'utf8');
+const foundGap = () => fs.readFileSync(path.join(ROOT, 'skills', 'decisions', 'found-gap.md'), 'utf8');
 const runRecordSpec = () =>
   fs.readFileSync(path.join(ROOT, 'docs', 'contributing', 'specs', 'run-record.md'), 'utf8');
 
@@ -37,16 +41,34 @@ test('Given the decisions skill step 1, when read, then it asks on the contract 
   const result = sliceProse(sut, STEP_1, STEP_2);
 
   assert.ok(result.includes("the escalation test of this phase's contract block"));
-  assert.ok(result.includes('A choice no source covers is adopted.'));
+  assert.ok(result.includes('A choice no source covers is adopted, unless (d) fires.'));
   assert.equal(result.includes('that no ruling or doctrine entry covers'), false);
 });
 
 const TRIAGE_RULES = [
-  ['an antagonism it cannot word is adopted', 'When you cannot write that sentence, adopt.'],
+  ['the mark of a level is only a proposal', 'The `Level:` of a row is a proposal. Judge it from the alternatives, not from the mark: name what a consumer can observe that differs between them.'],
+  ['a nameable difference is not mechanics', 'When you can name one, the row is not `mechanics`.'],
+  ['doubt takes the first level', 'In doubt, take the level the contract block lists first.'],
+  ['a row with no level is judged the same way', 'A row with no level, as in an older doc, or with another word, gets its level the same way.'],
+  ['(a) and (b) hold on any level', 'Both hold on a row of any level.'],
+  ['(b) is what a revert would not undo', '(b) means that reverting the PR would not undo it (a release, a support floor, an external send, a deletion).'],
+  ['a public change alone is not irreversible', 'A change of a public surface alone is not (b).'],
+  ['(c) fires only on a story row', '(c) fires only on a `story` row.'],
+  ['a question under (c) names both values', 'A question under (c) names both values and the options that win on them.'],
+  ['an antagonism it cannot word is not (c)', 'When you cannot write that sentence, (c) does not fire.'],
+  ['(d) fires on what others consume', '(d) fires on a `story` or `contract` row that adds, changes or removes something others consume.'],
+  ['a ranking source covers (d)', 'Any source of the table below that ranks the options with the recommended pick covers it.'],
+  ['no trade-off never covers (d)', '`no trade-off` names no source, so it never covers (d).'],
+  ['a mechanics row with clashing values is adopted', 'A `mechanics` row with two clashing values is adopted on its recommendation.'],
+  ['an unranked mechanics row has its basis', 'When no source ranks it, its basis is `no trade-off: no consumer can observe the pick`.'],
+  ['a pinned row counts only when the reference was run', "A pinned row covers a candidate only when the design doc's matrix shows what the reference did when it was run."],
+  ['a pinned row covers a requirements row too', 'It covers a row of the requirements doc too.'],
+  ['two opposite instructions rank nothing', 'Two instructions that rank the options in opposite ways rank nothing, and no lower source settles them: (c) on a `story` row, (d) on a row that changes a contract.'],
+  ['a row with no recommendation is not asked for that alone', 'A row with no recommendation is not asked for that alone: pick one from the sources, or show (c) or (d).'],
+  ['a reference basis names a pinned row', "a row of the design doc's pinned matrix, in a few words of that row; only with a `Reference:` line in the contract block"],
   ['a withdrawn entry covers nothing', 'A withdrawn entry covers nothing.'],
   ['a vetoed or contested pick is a conflict', 'A recommended pick the index marks as vetoed, or as contested by a live line, is a conflict (a).'],
   ['the sources are ranked', "the owner's instructions beat the notes, which beat a code pattern."],
-  ['two opposite instructions rank nothing', 'Two instructions that rank the options in opposite ways rank nothing: (c).'],
   ['an unmatched principle does not count', 'A `PRINCIPLE` that matches no instruction or note in this session does not count.'],
   ['a key is reused only for the same question', 'Reuse a key only when the question is the same: open the cited line and compare.'],
   ['a pattern basis names a path in the register form', 'A `PATTERN` path is repo-relative, with no trailing slash, blank or bracket.'],
@@ -121,6 +143,14 @@ test('Given the decisions skill Preamble, when read, then it loads the contract 
   assert.ok(result.includes('--descriptor-id decisions --inline'));
   assert.ok(result.includes('A non-zero exit stops the phase'));
   assert.ok(result.includes("the owner's instructions"));
+});
+
+test('Given the decisions skill Preamble, when read, then a pinned row is a seventh source with a reference line', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, PREAMBLE, PROCEDURE);
+
+  assert.ok(result.includes('With a `Reference:` line in the contract block, a pinned row is a seventh.'));
 });
 
 test('Given the decisions skill Preamble, when read, then it prints the owner public rules and never opens their file', () => {
@@ -393,4 +423,58 @@ test('Given the decisions skill step 6, when read, then a ruling against a row r
   assert.ok(result.includes('is revised BEFORE the planning phase, by a FRESH author fed the R-ids + the doc PATH'));
   assert.ok(result.includes('A design row: spawn a FRESH **craft:designer** to revise, committing `docs(design): revise <slug> against rulings <range>`'));
   assert.ok(result.includes('A requirements row: first spawn a FRESH **craft:requirements-writer**, committing `docs(requirements): revise <slug> against rulings <range>`, then the designer as for a design row'));
+});
+
+const COVERED_RULES = [
+  ['an adopted contract change gets its line', 'For each adopted candidate that changes a contract others consume, append `COVERED(<key>): <level> — <what changes>` to the ledger, all of them in one call.'],
+  ['the PR body marks those picks', 'The PR body marks those picks.'],
+  ['the line holds the judged level', '`<level>` is the one you judged, here and in step 2; the row stays as written.'],
+];
+const ESCALATED_RULES = [
+  ['the line comes before the question', 'Before a question is shown, append its line: `ESCALATED(<key>): <a|b|c|d> <level> — <what collides>`, one line per question.'],
+  ['the key is the one of the register line', 'The key is the one the register line will hold.'],
+  ['the first case in letter order is named', 'When several cases fire, name the first in letter order.'],
+  ['the letters of an ask are options', 'In a row, the letters of `ASK(` are the options, never the case.'],
+  ['a key gets one line', 'A key that already has its line is not appended again.'],
+  ['both lines hold no private fact', 'Both tokens follow the limit of step 4 on private facts and hold no secret.'],
+  ['with no run the lines go to the output', 'With no open run, list them in the final output.'],
+];
+const FOUND_GAP_RULES = [
+  ['the run skill sends here from any phase', 'The run skill sends here, from any phase, an in-scope finding whose fix needs a choice.'],
+  ['the candidate is the choice of the fix', 'The candidate is that choice, never whether to fold or to defer.'],
+  ['the choice is stated as a row', 'State it as a row: the options, one recommendation, a level and a basis.'],
+  ['the same test triages it', 'Triage it by step 1, with the contract block of this phase: when the block is not in the context, make the call of Preamble 4.'],
+  ['the steps are printed when they are not in the context', `The steps named here are those of the decisions skill. When it is not in the context, print it first: \`\`\` ${PRINT_SKILL} \`\`\``],
+  ['an adopted gap is ruled then folded', 'Adopted: write its register line as step 5 says, then fold the finding.'],
+  ['a case that fires asks', 'A case fires: ask as step 2 says.'],
+  ['deferring may be an option', 'One of the options may be to defer the finding.'],
+  ['the answer is recorded', 'Record the answer as step 5 says.'],
+  ['the ledger lines carry the phase in flight', 'The ledger lines carry the phase in flight.'],
+  ['the reference is run and pinned first', 'When the choice turns on the reference, run the reference and add the pinned row to the design doc first.'],
+];
+const LEDGER_SECTIONS = [
+  ['step 1', skill, STEP_1, STEP_2, COVERED_RULES],
+  ['step 2', skill, STEP_2, STEP_3, ESCALATED_RULES],
+  ['Found gap section', foundGap, FOUND_GAP, TO_END, FOUND_GAP_RULES],
+];
+for (const [section, read, start, end, rules] of LEDGER_SECTIONS) {
+  for (const [name, sentence] of rules) {
+    test(`Given the decisions skill ${section}, when read, then ${name}`, () => {
+      const sut = read();
+
+      const result = sliceProse(sut, start, end);
+
+      assert.ok(result.includes(sentence));
+    });
+  }
+}
+
+test('Given the decisions skill step 2, when read, then the escalation line is appended before the question', () => {
+  const sut = skill();
+
+  const result = sliceProse(sut, STEP_2, STEP_3);
+
+  const line = result.indexOf('ESCALATED(<key>):');
+  assert.notEqual(line, -1);
+  assert.ok(line < result.indexOf('Per escalated candidate:'));
 });

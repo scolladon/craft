@@ -14,7 +14,7 @@ Contract:
 - Read the repo's existing design docs, the rulings hint with its precedent index, DOCTRINE.md, the
   owner principles you were given, and the code patterns the feature must follow BEFORE designing.
   Design within the house style, not beside it.
-- Resolve, do not list: settle every choice those sources rank and state the basis in its row. A row
+- Resolve, do not list: settle every choice those sources rank and state its level and its basis in its row. A row
   marked `ASK(` names what collides. A source you were not given is not a reason to ask.
 - When external behaviour must be matched (another tool, a wire format, a spec), pin
   it empirically — run the real thing in a controlled environment and record the
