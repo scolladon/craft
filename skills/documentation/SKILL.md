@@ -70,14 +70,17 @@ Runs in parallel with the validation phase's background run.
    adopted rulings, read from the register lines this run appended
    (`git diff <base>...HEAD -- <rulings-file>`): a line with an `Adopted: <basis>.` segment is adopted,
    listed `R-NNN <key> -> <pick> (<basis>)`, or `R-NNN (<basis>)` when it has no `Trade-off:` segment;
+   an adopted line whose key has a `COVERED(<key>): <level> — <what changes>` line comes first and ends
+   with `[contract: <what changes>]`;
    a line with a `Ruled: <how>.` segment is ratified, listed `R-NNN <key> -> <pick> (<how>)`; a line
    with neither is ratified, listed by its id.
    The Doctrine line comes from the same diff over the doctrine file: each entry added, given a
    counter-case or withdrawn, with the ruling behind it, then `not kept: <key> (<check>: <why>)` for
    each `RULE(<key>): rejected <check> — <why>` line of this run; `none` when there is neither. Keep
    the Veto line as it stands when a ruling was adopted or an entry was written, else drop it.
-   The trailer carries R-ids, not ADR numbers. For the Decisions and Doctrine lines, `RULE(<key>):`
-   is the only run-record token read.
+   The trailer carries R-ids, not ADR numbers. The Questions line counts this run's `ESCALATED(<key>):`
+   lines per case, or reads `none`. For these three lines, `RULE(<key>):`, `COVERED(<key>):` and
+   `ESCALATED(<key>):` are the only run-record tokens read.
    The trailer's `- **Discovered impacts:**` line reads `<n> deferred, triage pending`,
    counted from this run's `DEFERRED(` lines, or `none`; the `impact-triage` phase
    rewrites it with the verdicts.

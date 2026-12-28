@@ -20,7 +20,9 @@ description: Craft phase 10 - pre-PR gate, push, and PR creation per repo policy
    conventional commit; re-gate.
 2. **Consult `push` action** (see `docs/contributing/specs/policy.md` for surface semantics).
    Obey the returned surface, then push `-u origin <branch>`.
-3. **Consult `propose` action** (see `docs/contributing/specs/policy.md`). Obey the returned surface:
+3. **Consult `propose` action** (see `docs/contributing/specs/policy.md`).
+   Refresh the Decisions and Questions lines first: a gap found after the draft can add a ruling or a
+   question. Obey the returned surface:
    - `ask` (default, R-127) — hand the drafted body to the user and stop (`pr.creator: user`
      behaviour); on approval proceed with the PR creation, on decline record
      `POLICY(ask:propose→declined)` and block.
