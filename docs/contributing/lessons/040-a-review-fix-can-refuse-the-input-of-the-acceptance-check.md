@@ -11,7 +11,7 @@ evidence:
 source: { run: unpinned-sentences, phase: validation, date: 2026-12-27 }
 status: active
 supersedes: []
-last-verified: 2026-12-27
+last-verified: 2026-12-28
 ---
 # 040 — A review fix can refuse the input of the acceptance check
 

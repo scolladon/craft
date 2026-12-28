@@ -15,7 +15,7 @@ evidence:
 source: { run: phase-boundary, phase: review, date: 2026-12-15 }
 status: active
 supersedes: []
-last-verified: 2026-12-26
+last-verified: 2026-12-28
 ---
 # 023 — A command that can arrive late names the state it expects
 
