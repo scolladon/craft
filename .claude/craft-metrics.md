@@ -833,3 +833,10 @@ opencode-guard-fail-loud fix turns=10 tool_calls=11 tokens=361043 duration_ms=20
 opencode-guard-fail-loud implementation turns=13 tool_calls=19 tokens=511962 duration_ms=121778 cache_read=457539 cache_creation=46564 output=7833 avg_ctx=38779 equiv=143150
 opencode-guard-fail-loud planning turns=13 tool_calls=20 tokens=950706 duration_ms=325790 cache_read=840157 cache_creation=91545 output=18978 avg_ctx=71671 equiv=293363
 opencode-guard-fail-loud review turns=17 tool_calls=24 tokens=573924 duration_ms=258751 cache_read=358499 cache_creation=199261 output=16130 avg_ctx=32811 equiv=365610
+unpinned-sentences design turns=22 tool_calls=39 tokens=3036919 duration_ms=1035479 cache_read=2790947 cache_creation=190651 output=55277 avg_ctx=135529 equiv=793837
+unpinned-sentences fix turns=58 tool_calls=205 tokens=6081522 duration_ms=3518418 cache_read=5396013 cache_creation=574281 output=111112 avg_ctx=102938 equiv=1813129
+unpinned-sentences impact-triage turns=7 tool_calls=11 tokens=359292 duration_ms=152285 cache_read=285886 cache_creation=66497 output=6895 avg_ctx=50342 equiv=146199
+unpinned-sentences implementation turns=34 tool_calls=58 tokens=1569182 duration_ms=469423 cache_read=1372478 cache_creation=154398 output=42238 avg_ctx=44910 equiv=541503
+unpinned-sentences planning turns=43 tool_calls=64 tokens=8013942 duration_ms=3337316 cache_read=7235996 cache_creation=648922 output=128936 avg_ctx=183372 equiv=2179520
+unpinned-sentences review turns=78 tool_calls=131 tokens=4715793 duration_ms=4413750 cache_read=3698078 cache_creation=895591 output=121968 avg_ctx=58895 equiv=2099293
+unpinned-sentences validation turns=18 tool_calls=39 tokens=1571987 duration_ms=674220 cache_read=1431102 cache_creation=107086 output=33763 avg_ctx=85457 equiv=445819
