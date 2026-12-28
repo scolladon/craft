@@ -28,9 +28,15 @@ const PROPOSE_BULLET_START = /^\s+- `delivery` \(`propose`\):/;
 const NOT_FOUND = -1;
 const VERDICT_PHRASES = ['one verdict, folded or deferred',
   'the brief or the design lists as out of scope is deferred, whatever the boundary says',
-  'fold it with a ruling recorded through the decisions flow, or defer it',
+  'The first rule that fits decides:',
+  'An in-scope finding whose fix needs a new decision is a candidate: triage it by **Found gap** of `craft:decisions`, printed with `skill-text.sh decisions found-gap`.',
+  'Adopted: fold it with a ruling recorded through the decisions flow.',
+  'A case fires: ask through the blocker protocol, then fold it the same way',
+  'defer it with reason needs its own decision',
   'It is never folded or deferred silently',
   'the reason: out of scope, needs its own decision, needs a probe, waits on an external trigger, adds feature behaviour, or the fix did not pass its gate'];
+const DEFERRED_KINDS_BULLET = 'An in-scope finding whose fix needs a paid or live probe, waits on an external trigger, or adds feature behaviour is deferred.';
+const NEW_DECISION_BULLET = 'An in-scope finding whose fix needs a new decision';
 const HARNESS_EXCEPTION_PHRASE = 'A triage EXCEPTION the background harness lands after this step gets the same triage before `propose`';
 const SKILL_PATH_DISCIPLINE_PHRASE = 'follows the same discipline as `<file>`: paths repo-relative';
 const SPEC_PATH_DISCIPLINE_PHRASE = '`<reason>` carry repo-relative paths';
@@ -68,6 +74,15 @@ test('Given the run skill\'s impacts invariant, when its region is read, then it
   for (const phrase of VERDICT_PHRASES) {
     assert.ok(sut.includes(phrase), `missing: ${phrase}`);
   }
+});
+
+test('Given the run skill\'s impacts invariant, when a finding adds feature behaviour and needs a choice, then the deferral rule is read before the decision rule', () => {
+  const sut = invariant;
+
+  const result = [sut.indexOf(DEFERRED_KINDS_BULLET), sut.indexOf(NEW_DECISION_BULLET)];
+
+  assert.ok(!result.includes(NOT_FOUND), `missing bullet at ${result}`);
+  assert.ok(result[0] < result[1], `deferral rule comes after the decision rule: ${result}`);
 });
 
 test('Given the run skill\'s impacts invariant, when a step has three folds, then one fixer makes them and the session keeps the check', () => {

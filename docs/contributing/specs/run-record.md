@@ -138,6 +138,17 @@ The tokens below are greppable only: no regex row, and `run-state` does not cons
   carries no name of a person or a client, no link, no absolute path, no path outside the
   repository and no private fact, no secret and no env assignment. After a failed replay, `<why>` names the pick, never the words of
   the user.
+- `ESCALATED(<key>): <a|b|c|d> <level> — <what collides>` — emitted by `craft:decisions` step 2, one
+  line per question, before the question is shown. `<key>` is the trade-off key the register line will
+  hold, and `<level>` is the level the phase judged. The phase column is the phase in flight, so a gap
+  found in `validation` reads `<run-id> validation ESCALATED(<key>): …`. When several cases fire, the line
+  names the first in letter order. A key that already has its line is not appended again, so a resumed run
+  writes no second line. The `documentation` phase counts these lines per case in the PR body.
+- `COVERED(<key>): <level> — <what changes>` — emitted by `craft:decisions` step 1, after triage, one line
+  per adopted candidate that changes a contract others consume, all in one append. The phase column is
+  the phase in flight. The `documentation` phase lists those picks first and marks them.
+  Both lines follow the limit of `RULE(<key>)`: no name of a person or a client, no link, no absolute
+  path, no path outside the repository and no private fact, no secret and no env assignment.
 - `MEMORY-RETRACT(<concern>): <merge-key>` — emitted by the phase that owns a concern's
   write surface, on a mechanical re-check that disproves a stored entry (never a
   judgment call). Derived at `skills/run/done.md` `## Done` into

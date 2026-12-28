@@ -74,6 +74,7 @@ these are emitted elsewhere — full definitions in
 | `STUB-FOUND(<file>): <marker>@L<n>`, `STUB-WAIVE(<file>): <reason>`, `SLOP-FOUND(<file>): <entry>`, `SLOP-WAIVE(<file>): <reason>` | the `ci.sh` hygiene cadence |
 | `DECISION-REVERSAL(R-NNN): <what changed> -> R-MMM` | the `decisions` phase, one line per reversal |
 | `RULE(<key>): none — <why>`, `RULE(<key>): survived — Trigger: <trigger> Rule: <rule>`, `RULE(<key>): rejected <check> — <why>` | the `decisions` phase step 4, one line per key of the answered questions, before the first register line |
+| `ESCALATED(<key>): <a\|b\|c\|d> <level> — <what collides>`, `COVERED(<key>): <level> — <what changes>` | `craft:decisions` steps 1 and 2, in any phase; `ESCALATED(` before its question is shown |
 | `MEMORY-RETRACT(<concern>): <merge-key>` | the phase that owns a concern's write surface, on a mechanical re-check that disproves a stored entry |
 | `FOLDED(<file>): <finding> -> <sha>` | the phase that folds, under the invariant **Impacts: fold or defer at discovery**, one line per locus file |
 | `DEFERRED(<file>): I<n> <title>` | `run-ledger.sh defer`, phase column = the capturing phase, one line per entry |
@@ -399,11 +400,6 @@ Walk each phase descriptor in `Resolution.effective[]` order. For each phase:
    tier (`MODEL-RETRY`); otherwise, or on a second overload of that spawn, mark the
    tier degraded and re-resolve to fallback (`MODEL-DEGRADED`); respawn from artifact.
 
-`design` and `review` are already concern-named (no alias); every other craft-native phase
-id maps to a `skills/<id>/` dir of the same name, so its `procedure` is
-`craft:<phase.id>` and the walk dispatches it with no translation table. Inserted phases
-bring their own `procedure`, dispatched verbatim (step 2).
-
 ### Walk error paths
 
 | Condition | Behavior |
@@ -464,7 +460,8 @@ bring their own `procedure`, dispatched verbatim (step 2).
   in a handback, a refinement's reported-not-executed refactor, a review or harness
   finding whose locus is outside the change's scope, or the session's own observation.
   The orchestrator gives each impact one verdict, folded or deferred, in the phase that
-  received it, before that phase closes. It is never folded or deferred silently.
+  received it, before that phase closes. It is never folded or deferred silently. The
+  first rule that fits decides:
   - A finding the brief or the design lists as out of scope is deferred, whatever the
     boundary says.
   - It is in scope when its locus file is in `git diff --name-only <base>...HEAD`, or
@@ -472,11 +469,12 @@ bring their own `procedure`, dispatched verbatim (step 2).
     contradicts what the diff now makes true, in at most one file outside the diff. The
     run's own design doc, plan, rulings and BACKLOG.md are in the diff. A finding out of
     scope is deferred.
-  - An in-scope finding whose fix needs a new decision goes to the user through the
-    blocker protocol `{ unit, reason, ≤3 options }`: fold it with a ruling recorded
-    through the decisions flow, or defer it with reason needs its own decision.
   - An in-scope finding whose fix needs a paid or live probe, waits on an external
     trigger, or adds feature behaviour is deferred.
+  - An in-scope finding whose fix needs a new decision is a candidate: triage it by **Found gap** of
+    `craft:decisions`, printed with `skill-text.sh decisions found-gap`. Adopted: fold it with a
+    ruling recorded through the decisions flow. A case fires: ask through the blocker protocol, then
+    fold it the same way, or defer it with reason needs its own decision.
   - Every other finding is folded.
 
   **Fold**: the session makes the fix itself, in prose, or in source and tests that add
@@ -550,7 +548,6 @@ bring their own `procedure`, dispatched verbatim (step 2).
      on-disk state rather than re-transcribing it.
   The pre-chew mandate forbids making an agent re-explore the codebase — reading a
   committed plan is not re-exploring.
-  (This block is the Execution port's spawn verb — the Claude binding. See docs/contributing/specs/execution.md.)
 
 - **Model resolution & fallback**: resolve each spawn's model as manifest
   `models.<role>` → the descriptor's `model:` field (the canonical per-role tier;
