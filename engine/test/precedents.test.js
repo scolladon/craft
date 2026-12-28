@@ -23,6 +23,7 @@ describe('parseBasis', () => {
     ['a principle', 'PRINCIPLE(YAGNI and KISS)', 'principle', 'YAGNI and KISS'],
     ['a pattern', 'PATTERN(engine/src/rulings.js)', 'pattern', 'engine/src/rulings.js'],
     ['a brief', 'BRIEF(measurable from now on)', 'brief', 'measurable from now on'],
+    ['a reference', 'REFERENCE(a pinned row)', 'reference', 'a pinned row'],
     ['a free text padded with spaces', 'BRIEF( x )', 'brief', ' x '],
     ['a reason holding a comma', 'no trade-off: same output, fewer lines', 'none', 'same output, fewer lines'],
     ['a reason of one character', 'no trade-off: x', 'none', 'x'],
@@ -79,6 +80,8 @@ describe('parseBasis', () => {
     'r-936', 'PRECEDENT(r-901)', 'precedent(R-901)', 'doctrine(D-91)', 'principle(a)', 'no trade-off: x\ny',
     'OWNER()', 'OWNER( )', 'OWNER( a)', 'OWNER(a )', 'OWNER(a, b)', 'OWNER(a (b))', 'OWNER(R-123 says)',
     'OWNER(notes.md)', 'OWNER(a: b)', `OWNER(${'a'.repeat(81)})`, 'xOWNER(a)', 'OWNER(a)x', 'owner(a)',
+    'REFERENCE()', 'REFERENCE( )', 'REFERENCE(a, b)', 'REFERENCE(a (b))', 'xREFERENCE(a)', 'REFERENCE(a)x',
+    'reference(a)',
   ];
   for (const text of refused) {
     it(`Given the text ${JSON.stringify(text)}, when the basis is parsed, then it is refused`, () => {
@@ -229,6 +232,7 @@ describe('precedentFindings, a precedent citation', () => {
   const clean = [
     ['the target was ruled by the owner', [keyed(901), citing(901)]],
     ['the target was adopted on an owner phrase', [keyed(901, 'Adopted: OWNER(types over runtime checks).'), citing(901)]],
+    ['the target was adopted on a pinned row of the reference', [keyed(901, 'Adopted: REFERENCE(a pinned row).'), citing(901)]],
     ['an opposing line carries the id of the citing line', [keyed(901), citing(901), opposing(905)]],
     ['the target rests on a precedent and a principle', [keyed(901), keyed(902, 'Adopted: PRECEDENT(R-901), PRINCIPLE(a).'), citing(902)]],
     ['the target is superseded only after the line', [keyed(901, `${OWNER} Superseded by R-906: all.`), citing(901)]],
@@ -969,6 +973,7 @@ const OLDER_BASES = [
   quoted((text) => `PRINCIPLE(${text})`, 'principle', randomPhrase),
   quoted((text) => `PATTERN(${text})`, 'pattern', randomPath),
   quoted((text) => `BRIEF(${text})`, 'brief', randomPhrase),
+  quoted((text) => `REFERENCE(${text})`, 'reference', randomPhrase),
 ];
 
 const randomBasisList = (random) =>

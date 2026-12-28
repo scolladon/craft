@@ -160,6 +160,19 @@ function checkLessonsDir(value, errors) {
   if (!repoRelative) errors.push('paths.lessons must be a repo-relative directory path');
 }
 
+const REFERENCE_PROBLEM = 'reference must be a non-empty one-line string, such as "git 2.56.1"';
+const CONTROL_OR_LINE_BREAK = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+
+/**
+ * Validate `reference`: one line naming the tool the product must match.
+ * @param {unknown} value
+ * @param {string[]} errors
+ */
+function checkReference(value, errors) {
+  const oneLine = typeof value === 'string' && value.trim() !== '' && !CONTROL_OR_LINE_BREAK.test(value);
+  if (!oneLine) errors.push(REFERENCE_PROBLEM);
+}
+
 /**
  * Validate the `scripts` sub-object.
  * @param {Record<string, unknown>} scripts
@@ -636,6 +649,9 @@ export function validateManifest(manifest, opts) {
         break;
       case 'lessons':
         validateLessons(value, errors);
+        break;
+      case 'reference':
+        checkReference(value, errors);
         break;
       case 'extends':
         validateExtends(value, fileExists, errors);

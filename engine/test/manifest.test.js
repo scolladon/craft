@@ -4296,3 +4296,40 @@ test('Given an empty lessons object, when validateManifest runs, then ok:true', 
 
   assert.equal(result.ok, true, `expected ok but got: ${JSON.stringify(result.errors)}`);
 });
+
+test('Given a reference naming a tool and its version, when validateManifest runs, then ok:true with no error', () => {
+  const sut = validateManifest;
+
+  const result = sut(
+    { reference: 'git 2.56.1' },
+    { fileExists: ALWAYS_EXISTS },
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.errors, []);
+});
+
+for (const [label, reference] of [
+  ['a number', 2.56],
+  ['null', null],
+  ['a list', ['git']],
+  ['an object', { name: 'git' }],
+  ['empty', ''],
+  ['three blanks', '   '],
+  ['a text with an inner line feed', 'git\n2.56.1'],
+  ['a text with a trailing line feed', 'git 2.56.1\n'],
+  ['a text with a tab', 'git\t2.56.1'],
+  ['a text with a line separator', 'git\u20282.56.1'],
+  ['a text with a paragraph separator', 'git\u20292.56.1'],
+]) {
+  test(`Given reference as ${label}, when validateManifest runs, then the only error says it must be a one-line string`, () => {
+    const sut = validateManifest;
+
+    const result = sut(
+      { reference },
+      { fileExists: ALWAYS_EXISTS },
+    );
+
+    assert.deepEqual(result.errors, ['reference must be a non-empty one-line string, such as "git 2.56.1"']);
+  });
+}

@@ -25,6 +25,7 @@ const BASIS_TOKENS = [
   ['owner', worded('OWNER'), publicPhrase],
   ['pattern', worded('PATTERN'), repoPath],
   ['brief', worded('BRIEF'), String],
+  ['reference', worded('REFERENCE'), String],
 ];
 
 function parseToken(token) {
