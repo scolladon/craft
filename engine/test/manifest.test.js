@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { validateManifest, registeredBacklogNames, validatePhases } from '../src/manifest.js';
+import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 
 const ALWAYS_EXISTS = () => true;
 const NEVER_EXISTS  = () => false;
@@ -4297,6 +4298,8 @@ test('Given an empty lessons object, when validateManifest runs, then ok:true', 
   assert.equal(result.ok, true, `expected ok but got: ${JSON.stringify(result.errors)}`);
 });
 
+const REFERENCE_PROBLEM = 'reference must be a non-empty one-line string of visible characters and plain spaces, such as "git 2.56.1"';
+
 test('Given a reference naming a tool and its version, when validateManifest runs, then ok:true with no error', () => {
   const sut = validateManifest;
 
@@ -4322,7 +4325,7 @@ for (const [label, reference] of [
   ['a text with a line separator', 'git\u20282.56.1'],
   ['a text with a paragraph separator', 'git\u20292.56.1'],
 ]) {
-  test(`Given reference as ${label}, when validateManifest runs, then the only error says it must be a one-line string`, () => {
+  test(`Given reference as ${label}, when validateManifest runs, then the only error says what the text may hold`, () => {
     const sut = validateManifest;
 
     const result = sut(
@@ -4330,6 +4333,72 @@ for (const [label, reference] of [
       { fileExists: ALWAYS_EXISTS },
     );
 
-    assert.deepEqual(result.errors, ['reference must be a non-empty one-line string, such as "git 2.56.1"']);
+    assert.deepEqual(result.errors, [REFERENCE_PROBLEM]);
   });
 }
+
+const VISIBLE_REFERENCES = [
+  ['accents', 'éditeur 2'], ['a decomposed accent', 'e\u0301diteur 2'], ['another script', '編集 2.1'],
+  ['an astral symbol', 'git \u{1F680}'], ['quotes and signs', '"git" <2.56.1> + (lfs) #1'],
+];
+for (const [label, reference] of VISIBLE_REFERENCES) {
+  test(`Given a reference with ${label}, when validateManifest runs, then it is accepted`, () => {
+    const sut = validateManifest;
+
+    const result = sut({ reference }, { fileExists: ALWAYS_EXISTS });
+
+    assert.deepEqual(result.errors, []);
+  });
+}
+
+// One row per way a character reaches the agent and not the reader.
+const HIDDEN_CHARACTERS = [
+  ['a zero-width space', '\u200B'],
+  ['a right-to-left override', '\u202E'],
+  ['a bidi isolate', '\u2066'],
+  ['a soft hyphen', '\u00AD'],
+  ['a tag character', '\u{E0041}'],
+  ['a variation selector', '\uFE0F'],
+  ['a Hangul filler', '\u3164'],
+  ['a lone surrogate', '\uD800'],
+  ['a private-use character', '\uE000'],
+  ['an unassigned character', '\uFFFF'],
+  ['a no-break space', '\u00A0'],
+  ['an ideographic space', '\u3000'],
+  ['a blank Braille cell', '\u2800'],
+  ['a null notehead', '\u{1D159}'],
+  ['a blank hieroglyph', '\u{13441}'],
+  ['a half-blank hieroglyph', '\u{13442}'],
+];
+for (const [label, hidden] of HIDDEN_CHARACTERS) {
+  for (const [place, reference] of [['alone', hidden], ['inside a text', `git ${hidden}2.56.1`]]) {
+    test(`Given a reference that holds ${label} ${place}, when validateManifest runs, then it is refused`, () => {
+      const sut = validateManifest;
+
+      const result = sut({ reference }, { fileExists: ALWAYS_EXISTS });
+
+      assert.deepEqual(result.errors, [REFERENCE_PROBLEM]);
+    });
+  }
+}
+
+const REFERENCE_SEED = 20261228;
+const REFERENCE_SAMPLES = 2000;
+const HIDDEN_RANGES = [[0x00, 0x1F], [0x7F, 0xA0], [0x2000, 0x200F], [0x2028, 0x202F], [0x205F, 0x206F],
+  [0xD800, 0xDFFF], [0xE000, 0xF8FF], [0xFE00, 0xFE0F], [0xE0000, 0xE0FFF]];
+const VISIBLE_TEXTS = ['git', '2.56.1', ' ', 'é', '編', '\u{1F680}', '-', '(', '"'];
+
+test('Given random visible texts, when one hidden character lands in each, then the text alone is accepted and the mixed one is refused', () => {
+  const random = seeded(REFERENCE_SEED);
+  const drawHidden = () => {
+    const [first, last] = oneOf(HIDDEN_RANGES, random);
+    return String.fromCodePoint(first + Math.floor(random() * (last - first + 1)));
+  };
+  const drawText = () => `git${Array.from({ length: Math.floor(random() * 6) }, () => oneOf(VISIBLE_TEXTS, random)).join('')}`;
+  const cases = Array.from({ length: REFERENCE_SAMPLES }, () => ({ before: drawText(), hidden: drawHidden(), after: drawText() }));
+  const sut = (reference) => validateManifest({ reference }, { fileExists: ALWAYS_EXISTS }).ok;
+
+  const result = cases.filter(({ before, hidden, after }) => !sut(before + after) || sut(before + hidden + after));
+
+  assert.deepEqual(result.map((wrong) => JSON.stringify(wrong)), []);
+});

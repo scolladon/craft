@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { emitManifest, joinManifest } from '../src/init-emit.js';
 import { validateManifest } from '../src/manifest.js';
 import { parseManifestContent } from '../src/frontmatter.js';
+import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 
 const TOP_KEYS = new Set([
   'backlog', 'memory', 'paths', 'context', 'gates', 'phases',
@@ -537,6 +538,44 @@ for (const [name, answers] of [['no reference', { name: 'ci' }], ['an empty refe
     assert.equal(Object.hasOwn(result.frontmatter, 'reference'), false);
   });
 }
+
+const reread = (answers) => parseManifestContent(joinManifest(emitManifest(answers)));
+
+const FOLDING_REFERENCES = [
+  ['a fence word past the folding width', `git ${'y'.repeat(76)} --- ${'x'.repeat(80)}`],
+  ['a fence word that opens a long text', `--- ${'y'.repeat(100)}`],
+  ['a long text with no fence word', Array(60).fill('git').join(' ')],
+  ['a quoted long text with a fence word', `git: ${'y'.repeat(76)} --- # ${'x'.repeat(80)}`],
+];
+for (const [name, reference] of FOLDING_REFERENCES) {
+  test(`Given a reference that is ${name}, when emit→join→parse runs, then it comes back unchanged beside the other keys`, () => {
+    const sut = reread;
+
+    const result = sut({ name: 'ci', reference, dod: 'docs/DOD.md' });
+
+    assert.deepEqual(result, { reference, paths: { dod: 'docs/DOD.md' } });
+  });
+}
+
+const SEED = 20261228;
+const SAMPLES = 1000;
+const MAX_PARTS = 12;
+const LONG_RUN = 79;
+const REFERENCE_PARTS = ['git', '2.56.1', '---', '--- ', ' ---', '...', ' ', '  ', ': ', ' #', "'", '"', '>-', '|', '&a', '*a', '!t',
+  '%', '@', '`', '{', '[', ',', '- ', '? ', '~', 'null', '\\', 'é', 'x'.repeat(LONG_RUN)];
+
+test('Given random accepted references, when emit→join→parse runs, then each comes back unchanged beside the other keys', () => {
+  const random = seeded(SEED);
+  const drawText = () => Array.from({ length: 1 + Math.floor(random() * MAX_PARTS) }, () => oneOf(REFERENCE_PARTS, random)).join(oneOf(['', ' '], random));
+  const references = Array.from({ length: SAMPLES }, drawText)
+    .filter((reference) => validateManifest({ reference }, { fileExists: () => true }).ok);
+  const sut = reread;
+
+  const result = references.map((reference) => sut({ name: 'ci', reference, dod: 'docs/DOD.md' }));
+
+  assert.ok(references.length > SAMPLES / 2, `only ${references.length} accepted`);
+  assert.deepEqual(result, references.map((reference) => ({ reference, paths: { dod: 'docs/DOD.md' } })));
+});
 
 test('Given skills/init/SKILL.md, when read, then the Tier-0 catalog asks for the reference and emits the reference key', () => {
   const sut = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skills', 'init', 'SKILL.md');

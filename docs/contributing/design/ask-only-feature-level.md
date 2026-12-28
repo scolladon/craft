@@ -170,10 +170,10 @@ reference: git 2.56.1
 | Place | Edit |
 |---|---|
 | `engine/src/manifest-vocabulary.js` | `'reference'` joins `TOP_KEYS` |
-| `engine/src/manifest.js` | `checkReference(value, errors)`, called from a new `case 'reference'` of `validateManifest`; it pushes `reference must be a non-empty one-line string, such as "git 2.56.1"` for a non-string, a blank text, or a text matching `/[\p{Cc}\p{Zl}\p{Zp}]/u` |
+| `engine/src/manifest.js` | `checkReference(value, errors)`, called from a new `case 'reference'` of `validateManifest`; it pushes `reference must be a non-empty one-line string of visible characters and plain spaces, such as "git 2.56.1"` for a non-string, a blank text, or a text that holds a character a reader of the manifest cannot see: `\p{C}`, `\p{Z}` but the plain space, `\p{Default_Ignorable_Code_Point}`, and four characters with a blank glyph |
 | manifest lint | nothing: `manifest-lint` runs `validateManifest` |
 | `engine/src/contract.js` | `renderReferenceLine(manifest, descriptor)`, below |
-| `engine/src/init-emit.js` | `Answers.reference` (string, optional); `if (answers.reference) frontmatter.reference = answers.reference;` |
+| `engine/src/init-emit.js` | `Answers.reference` (string, optional); `if (answers.reference) frontmatter.reference = answers.reference;`; `joinManifest` never folds a long text, because a folded ` --- ` could read as the closing fence |
 | `skills/init/SKILL.md` | Tier-0 catalog row `reference`: "Does this product copy the behaviour of another tool? (name and version, e.g. `git 2.56.1`, or leave empty)" emits `reference: <text>` |
 | `docs/guides/customizing.md` | a row in the "Ports (cross-cutting)" table, after **user doctrine**: what it buys, the `REFERENCE(` basis, the cost "each cited behaviour is pinned by a run of the reference", sample `—` |
 

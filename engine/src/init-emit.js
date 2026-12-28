@@ -132,6 +132,9 @@ export function emitManifest(answers) {
   return { frontmatter, prose: PROSE_HEADER };
 }
 
+// A folded text could put a `---` of its own alone on a line, which reads as the closing fence.
+const NEVER_FOLD = -1;
+
 /**
  * Join a { frontmatter, prose } pair into a manifest string.
  * Shape: `---\n<yaml-dump>---\n\n<prose>\n`
@@ -139,6 +142,6 @@ export function emitManifest(answers) {
  * @returns {string}
  */
 export function joinManifest({ frontmatter, prose }) {
-  const yaml = dump(frontmatter);
+  const yaml = dump(frontmatter, { lineWidth: NEVER_FOLD });
   return `---\n${yaml}---\n\n${prose}\n`;
 }
