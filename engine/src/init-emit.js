@@ -29,6 +29,7 @@ import { dump } from 'js-yaml';
  * @property {{ source: string, ref: string }} [memory]  - Memory source/ref → memory.
  * @property {{ always?: string[], ask?: string[], never?: string[] }} [policy] - Policy verdicts.
  * @property {string}   [context]    - Global context path → context.
+ * @property {string}   [reference]  - Name and version of the tool the product copies → reference.
  * @property {Object}   [phaseContext] - Phase→path map → phases.<id>.context.
  * @property {Object}   [override]   - Phase→path map → phases.<id>.override.
  * @property {Object}   [role]       - Phase→path map → phases.<id>.role.
@@ -125,9 +126,22 @@ export function emitManifest(answers) {
   if (answers.memory) frontmatter.memory = { ...answers.memory };
   if (answers.policy) frontmatter.policy = { ...answers.policy };
   if (answers.context) frontmatter.context = answers.context;
+  if (answers.reference) frontmatter.reference = answers.reference;
   if (answers.dod) frontmatter.paths = { dod: answers.dod };
 
   return { frontmatter, prose: PROSE_HEADER };
+}
+
+const FENCE = '---';
+// A folded text could put a `---` of its own alone on a line, which reads as the closing fence.
+const NEVER_FOLD = -1;
+const ONE_LINE_TEXTS = { forceQuotes: true, quotingType: '"' };
+
+const holdsFenceLine = (yaml) => yaml.split('\n').some((line) => line.trim() === FENCE);
+
+function dumpFrontmatter(frontmatter) {
+  const yaml = dump(frontmatter, { lineWidth: NEVER_FOLD });
+  return holdsFenceLine(yaml) ? dump(frontmatter, { lineWidth: NEVER_FOLD, ...ONE_LINE_TEXTS }) : yaml;
 }
 
 /**
@@ -137,6 +151,5 @@ export function emitManifest(answers) {
  * @returns {string}
  */
 export function joinManifest({ frontmatter, prose }) {
-  const yaml = dump(frontmatter);
-  return `---\n${yaml}---\n\n${prose}\n`;
+  return `${FENCE}\n${dumpFrontmatter(frontmatter)}${FENCE}\n\n${prose}\n`;
 }

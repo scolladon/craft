@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { TO_END, sliceProse } = require('./helpers/region-slice');
+const { TO_END, assertIncludesAll, sliceProse, sliceRegion } = require('./helpers/region-slice');
 const { readRunSkill } = require('./helpers/run-skill');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -20,6 +20,19 @@ const RULE_TOKEN = 'RULE(<key>):';
 const RULE_RESUME_PHRASE = "A key with a `RULE(<key>):` line is not tested again: take its outcome, and the text of a survivor, from that line.";
 const RULE_PER_KEY = 'one line per key of the answered questions';
 const RULE_SURVIVOR_FORM = 'RULE(<key>): survived — Trigger: <trigger> Rule: <rule>';
+const ESCALATED_FORM = 'ESCALATED(<key>): <a|b|c|d> <level> — <what collides>';
+const ESCALATED_TABLE_FORM = 'ESCALATED(<key>): <a\\|b\\|c\\|d> <level> — <what collides>';
+const COVERED_FORM = 'COVERED(<key>): <level> — <what changes>';
+const QUESTION_TOKEN_PREFIXES = ['ESCALATED(', 'COVERED('];
+const QUESTION_TABLE_EMITTER = '`craft:decisions` steps 1 and 2, in any phase; `ESCALATED(` before its question is shown';
+const QUESTION_SPEC_PHRASES = [
+  'names the first in letter order',
+  'The phase column is the phase in flight',
+  'Both lines follow the limit of `RULE(<key>)`',
+];
+const ESCALATED_RESUME_PHRASE = 'In every phase, a key with an `ESCALATED(<key>):` line is settled by its register line, or by the `DEFERRED(` line of its finding. With neither, it is answered in a user message, or asked again with no new line.';
+const RESUME_TABLE_END = /^ {3}In every phase, /;
+const TABLE_ROW_PREFIX = '|';
 const RULE_FORM_HOMES = [
   ['the token table of the run skill', RUN_SKILL_PATH, /^### Run-record tokens/, /^## Phase walk/],
   ['the decisions skill', DECISIONS_SKILL_PATH, /^## Procedure/, TO_END],
@@ -82,6 +95,51 @@ for (const [name, file, start, end] of RULE_FORM_HOMES.filter(([, file]) => file
     assert.ok(sut.includes(RULE_PER_KEY));
   });
 }
+
+for (const [name, file, start, end] of RULE_FORM_HOMES) {
+  test(`Given ${name}, when read, then it holds the form of the question line and of the covered line`, () => {
+    const sut = readRegion(file, start, end);
+    const escalatedForm = file === RUN_SKILL_PATH ? ESCALATED_TABLE_FORM : ESCALATED_FORM;
+
+    assertIncludesAll(sut, [escalatedForm, COVERED_FORM]);
+  });
+}
+
+test('Given the token table of the run skill, when read, then it names who writes the two question lines and when', () => {
+  const sut = readRegion(RUN_SKILL_PATH, /^### Run-record tokens/, /^## Phase walk/);
+
+  assert.ok(sut.includes(QUESTION_TABLE_EMITTER));
+});
+
+test('Given the token vocabulary of the run-record spec, when read, then it bounds the two question lines', () => {
+  const sut = readRegion(RUN_RECORD_SPEC_PATH, /^## Token vocabulary/, /^## Compaction survival/);
+
+  assertIncludesAll(sut, QUESTION_SPEC_PHRASES);
+});
+
+test('Given skills/run/rebuild.md, when the text under its resume table is read, then a question already recorded writes no new line in any phase', () => {
+  const sut = sliceProse(readRunSkill('rebuild'), RESUME_TABLE_END, /^6\. /);
+
+  assert.ok(sut.includes(ESCALATED_RESUME_PHRASE));
+});
+
+test('Given skills/run/rebuild.md, when its resume table is read, then no row states the rule of an open question', () => {
+  const sut = sliceProse(readRunSkill('rebuild'), /^5\. \*\*Resume/, RESUME_TABLE_END);
+
+  assert.ok(!sut.includes('ESCALATED('));
+});
+
+test('Given the run-record spec\'s parsed-token table, when its rows are read, then neither question token has a regex row', () => {
+  const spec = fs.readFileSync(path.join(ROOT, RUN_RECORD_SPEC_PATH), 'utf8');
+
+  const sut = sliceRegion(spec, /^## Token vocabulary/, /^## Compaction survival/)
+    .split('\n')
+    .filter((line) => line.startsWith(TABLE_ROW_PREFIX));
+
+  for (const row of sut) {
+    assert.ok(!QUESTION_TOKEN_PREFIXES.some((prefix) => row.includes(prefix)), `regex row: ${row}`);
+  }
+});
 
 test('Given the token vocabulary of the run-record spec, when read, then a rule line holds no private fact', () => {
   const sut = readRegion(RUN_RECORD_SPEC_PATH, /^## Token vocabulary/, /^## Compaction survival/);

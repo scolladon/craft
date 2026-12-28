@@ -11,7 +11,7 @@ evidence:
 source: { run: unpinned-sentences, phase: review, date: 2026-12-27 }
 status: active
 supersedes: []
-last-verified: 2026-12-27
+last-verified: 2026-12-28
 ---
 # 039 — An exported git variable sends a clone into the caller's repository
 

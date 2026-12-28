@@ -6,12 +6,12 @@ phases: [design, implementation, review]
 kind: trap
 trigger: changing when a lint note that names an action is printed or silenced
 evidence:
-  - engine/src/precedents.js:239-247
-  - engine/test/precedents.test.js:619
+  - engine/src/precedents.js:240-248
+  - engine/test/precedents.test.js:623
 source: { run: derive-rule-from-escalation, phase: review, date: 2026-12-24 }
 status: active
 supersedes: []
-last-verified: 2026-12-24
+last-verified: 2026-12-28
 ---
 # 033 — A note must clear once the action it names is done
 
@@ -32,4 +32,4 @@ A rule that silences a note has two readers: the one that decides when to ask, a
 
 ## Evidence
 
-`engine/src/precedents.js:239-247` clears a note when every line it names is cited, whatever the other rule says. `engine/test/precedents.test.js:619` holds the register that got stuck: drop `|| isWritten` from line 246 and it fails.
+`engine/src/precedents.js:240-248` clears a note when every line it names is cited, whatever the other rule says. `engine/test/precedents.test.js:623` holds the register that got stuck: drop `|| isWritten` from line 247 and it fails.

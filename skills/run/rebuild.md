@@ -116,6 +116,10 @@ The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `st
    | `impact-triage` | every `DEFERRED` id has a `TRIAGED` line and a `FILED` line exists for each `backlog:*` verdict (or the `NO-OP(impact-triage):` line, or this phase's `POLICY(` line refusing `backlog-write`) → step 5. Some `TRIAGED` lines missing → re-spawn over the missing ids only. All triaged but the `docs(<slug>): file triaged impacts` commit absent from `git log` → step 4. The store is on disk beside the ledger, so a rebuild never loses a deferral. |
    | `propose` / `integrate` | query the PR's state (VCS port) before `pr create`, and CI and merge state before merging. |
    | `integrate` (after teardown) | check `git worktree list` from `<main-repo-dir>`: when the worktree is gone, teardown already ran — skip step 3 and continue at step 4. The ledger outlives the worktree; `Done` derives the delta and the `--since` isos from it, never from a summary. |
+
+   In every phase, a key with an `ESCALATED(<key>):` line is settled by its register line, or by the
+   `DEFERRED(` line of its finding. With neither, it is answered in a user message, or asked again with
+   no new line.
 6. **Walk from `next`.**
 
 **Closed run.** The ledger is gone, so the summary is all that is left; never guess the

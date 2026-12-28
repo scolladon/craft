@@ -35,8 +35,8 @@ description: Craft requirements phase - produce the product-requirements doc via
    `docs/DOCTRINE.md`) when the file exists; the two hints of Preamble 3.
 2. When it returns: READ THE DOC (not the agent's exploration). Sanity-check it
    against the brief; verify the commit exists and the decision-candidates were
-   returned, and that each row ends with `Basis:` or `ASK(`. A row with neither is
-   triaged from its prose.
+   returned, and that each row holds `Level:` and ends with `Basis:` or `ASK(`. A row
+   that lacks one is triaged from its prose.
 3. The **`design` phase consumes the produced `requirements` artifact**. Carry the
    decision candidates forward to the decisions phase with their verdicts. The verdicts
    are proposals; nothing is asked in this phase. Record the outcome in the run record.

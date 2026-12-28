@@ -44,6 +44,7 @@ const RULE_PHRASES = [
   DEGRADED_SKIP_PHRASE,
   IN_FLIGHT_PHRASE,
 ];
+const RETIRED_NAMING_NOTE_PHRASE = 'are already concern-named';
 const CHAIN_START = "→ the descriptor's `model:` field";
 const CHAIN_END = '→ session model';
 
@@ -133,11 +134,17 @@ test('Given step 9 of the skills/run/SKILL.md phase walk, when it is read, then 
   const sut = sliceProse(
     runSkill,
     /^9\. \*\*On model-down\*\*/,
-    /^`design` and `review` are already concern-named/
+    /^### Walk error paths/
   );
 
   assertIncludesExactly(sut, [RETRY_TOKEN_NAME, DEGRADED_TOKEN_NAME], 'step 9');
   assertIncludesEvery(sut, [SAME_TIER_PHRASE, STEP_NINE_SECOND_OVERLOAD_PHRASE], 'step 9');
+});
+
+test('Given skills/run/SKILL.md, when it is read, then it no longer repeats the note on concern-named phases', () => {
+  const sut = normaliseWhitespace(readWholeRunSkill());
+
+  assert.ok(!sut.includes(RETIRED_NAMING_NOTE_PHRASE));
 });
 
 test("Given the run skill's Run-record tokens list and the run-record spec's family list, when each is read, then each names both full tokens", () => {

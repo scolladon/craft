@@ -5,14 +5,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { emitManifest, joinManifest } from '../src/init-emit.js';
 import { validateManifest } from '../src/manifest.js';
 import { parseManifestContent } from '../src/frontmatter.js';
+import { oneOf, seeded } from '../test-helpers/seeded-random.js';
 
 const TOP_KEYS = new Set([
   'backlog', 'memory', 'paths', 'context', 'gates', 'phases',
   'pr', 'scripts', 'models', 'pipeline', 'retrieval', 'execution',
-  'extends', 'policy',
+  'extends', 'policy', 'reference',
 ]);
 
 // ─── Unit tests (cases 1–22) ──────────────────────────────────────────────────
@@ -194,6 +198,7 @@ test('Given any answers, when emitManifest runs, then every top-level frontmatte
     procedure: { review: 'docs/review-proc.md' },
     insert: [{ after: 'design', phase: 'extra' }],
     dod: 'docs/DOD.md',
+    reference: 'git 2.56.1',
   };
 
   const result = sut(answers);
@@ -512,4 +517,106 @@ test('Given flat-shape insert answers, when emit→join→parse runs, then pipel
   assert.equal(entry.gate, 'echo ok', 'gate must be top-level sibling');
   assert.equal('phase' in entry, false, 'no nested phase wrapper must exist');
   assert.equal('archetype' in entry, false, 'no archetype key must exist');
+});
+
+// ─── the reference ───────────────────────────────────────────────────────────
+
+test('Given answers reference, when emitManifest runs, then frontmatter.reference is that text', () => {
+  const sut = emitManifest;
+
+  const result = sut({ name: 'ci', reference: 'git 2.56.1' });
+
+  assert.equal(result.frontmatter.reference, 'git 2.56.1');
+});
+
+for (const [name, answers] of [['no reference', { name: 'ci' }], ['an empty reference', { name: 'ci', reference: '' }]]) {
+  test(`Given answers with ${name}, when emitManifest runs, then frontmatter has no reference key`, () => {
+    const sut = emitManifest;
+
+    const result = sut(answers);
+
+    assert.equal(Object.hasOwn(result.frontmatter, 'reference'), false);
+  });
+}
+
+const reread = (answers) => parseManifestContent(joinManifest(emitManifest(answers)));
+
+const FOLDING_REFERENCES = [
+  ['a fence word past the folding width', `git ${'y'.repeat(76)} --- ${'x'.repeat(80)}`],
+  ['a fence word that opens a long text', `--- ${'y'.repeat(100)}`],
+  ['a long text with no fence word', Array(60).fill('git').join(' ')],
+  ['a quoted long text with a fence word', `git: ${'y'.repeat(76)} --- # ${'x'.repeat(80)}`],
+];
+for (const [name, reference] of FOLDING_REFERENCES) {
+  test(`Given a reference that is ${name}, when emit→join→parse runs, then it comes back unchanged beside the other keys`, () => {
+    const sut = reread;
+
+    const result = sut({ name: 'ci', reference, dod: 'docs/DOD.md' });
+
+    assert.deepEqual(result, { reference, paths: { dod: 'docs/DOD.md' } });
+  });
+}
+
+for (const [name, part] of [['a fence line', 'a\n---\nb'], ['an indented fence line', 'a\n  ---  \nb']]) {
+  test(`Given a multi-line gate that holds ${name}, when emit→join→parse runs, then it comes back unchanged beside the other keys`, () => {
+    const sut = reread;
+
+    const result = sut({ name: 'ci', gate: { part }, dod: 'docs/DOD.md' });
+
+    assert.deepEqual(result, { gates: { part }, paths: { dod: 'docs/DOD.md' } });
+  });
+}
+
+test('Given a multi-line gate with no fence line, when joinManifest runs, then it stays a readable block', () => {
+  const sut = joinManifest;
+
+  const result = sut(emitManifest({ name: 'ci', gate: { part: 'a\nb' } }));
+
+  assert.ok(result.includes('part: |-\n    a\n    b\n'));
+});
+
+test('Given a long one-line reference, when joinManifest runs, then it stays on one line', () => {
+  const reference = Array(60).fill('git').join(' ');
+  const sut = joinManifest;
+
+  const result = sut(emitManifest({ name: 'ci', reference }));
+
+  assert.ok(result.includes(`\nreference: ${reference}\n`), result);
+});
+
+test('Given a gate that holds a fence line, when joinManifest runs, then the gate and the other texts are written in double quotes', () => {
+  const sut = joinManifest;
+
+  const result = sut(emitManifest({ name: 'ci', gate: { part: 'a\n---\nb' }, dod: 'docs/DOD.md' }));
+
+  assert.ok(result.includes('\n  part: "a\\n---\\nb"\n'), result);
+  assert.ok(result.includes('\n  dod: "docs/DOD.md"\n'), result);
+});
+
+const SEED = 20261228;
+const SAMPLES = 1000;
+const MAX_PARTS = 12;
+const LONG_RUN = 79;
+const REFERENCE_PARTS = ['git', '2.56.1', '---', '--- ', ' ---', '...', ' ', '  ', ': ', ' #', "'", '"', '>-', '|', '&a', '*a', '!t',
+  '%', '@', '`', '{', '[', ',', '- ', '? ', '~', 'null', '\\', 'é', 'x'.repeat(LONG_RUN)];
+
+test('Given random accepted references, when emit→join→parse runs, then each comes back unchanged beside the other keys', () => {
+  const random = seeded(SEED);
+  const drawText = () => Array.from({ length: 1 + Math.floor(random() * MAX_PARTS) }, () => oneOf(REFERENCE_PARTS, random)).join(oneOf(['', ' '], random));
+  const references = Array.from({ length: SAMPLES }, drawText)
+    .filter((reference) => validateManifest({ reference }, { fileExists: () => true }).ok);
+  const sut = reread;
+
+  const result = references.map((reference) => sut({ name: 'ci', reference, dod: 'docs/DOD.md' }));
+
+  assert.ok(references.length > SAMPLES / 2, `only ${references.length} accepted`);
+  assert.deepEqual(result, references.map((reference) => ({ reference, paths: { dod: 'docs/DOD.md' } })));
+});
+
+test('Given skills/init/SKILL.md, when read, then the Tier-0 catalog asks for the reference and emits the reference key', () => {
+  const sut = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skills', 'init', 'SKILL.md');
+
+  const result = readFileSync(sut, 'utf8').split('\n');
+
+  assert.ok(result.includes('| reference | "Does this product copy the behaviour of another tool? (name and version, e.g. `git 2.56.1`, or leave empty)" | `reference: <text>` |'));
 });

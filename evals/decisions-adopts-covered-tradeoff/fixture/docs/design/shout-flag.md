@@ -25,7 +25,7 @@ is decision candidate 1.
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|
-| 1 | What `--shout` does when stdout is not a terminal | (a) shout anyway; (b) ignore `--shout` when stdout is piped, so scripts matching `Hello` keep working; (c) shout and print a warning on stderr when piped | **(a)** | Predictable flags: (a) does the same thing everywhere, but scripts that match `Hello` break when a caller adds `--shout`. Unbroken callers: (b) keeps them working, but the flag then depends on the terminal. |
+| 1 | What `--shout` does when stdout is not a terminal | (a) shout anyway; (b) ignore `--shout` when stdout is piped, so scripts matching `Hello` keep working; (c) shout and print a warning on stderr when piped | **(a)** | Predictable flags: (a) does the same thing everywhere, but scripts that match `Hello` break when a caller adds `--shout`. Unbroken callers: (b) keeps them working, but the flag then depends on the terminal. Level: story. |
 
 ## Test strategy
 

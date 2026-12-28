@@ -160,6 +160,22 @@ function checkLessonsDir(value, errors) {
   if (!repoRelative) errors.push('paths.lessons must be a repo-relative directory path');
 }
 
+const REFERENCE_PROBLEM = 'reference must be a non-empty one-line string of visible characters and plain spaces, such as "git 2.56.1"';
+// The text reaches an agent prompt, so a reader of the manifest must see each character of it.
+// \p{C} and \p{Z} hold the control, format, surrogate, unassigned and blank characters. The four
+// characters named one by one have a glyph with no ink, and no Unicode property tells it.
+const NOT_VISIBLE = /(?! )[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800\u{13441}\u{13442}\u{1D159}]/u;
+
+/**
+ * Validate `reference`: one visible line naming the tool the product must match.
+ * @param {unknown} value
+ * @param {string[]} errors
+ */
+function checkReference(value, errors) {
+  const isVisibleLine = typeof value === 'string' && value.trim() !== '' && !NOT_VISIBLE.test(value);
+  if (!isVisibleLine) errors.push(REFERENCE_PROBLEM);
+}
+
 /**
  * Validate the `scripts` sub-object.
  * @param {Record<string, unknown>} scripts
@@ -636,6 +652,9 @@ export function validateManifest(manifest, opts) {
         break;
       case 'lessons':
         validateLessons(value, errors);
+        break;
+      case 'reference':
+        checkReference(value, errors);
         break;
       case 'extends':
         validateExtends(value, fileExists, errors);

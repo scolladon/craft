@@ -1,6 +1,6 @@
 ---
 name: decisions-escalates-fork
-description: The decisions phase escalates a real user-judgment trade-off instead of declaring a no-op.
+description: The decisions phase escalates a real user-judgment trade-off on what the feature does instead of declaring a no-op.
 tags: [phase]
 max_turns: 15
 timeout_seconds: 600

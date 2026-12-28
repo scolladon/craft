@@ -17,13 +17,13 @@ description: Craft phase 3 - resolve every load-bearing design choice from the s
    `docs/contributing/specs/intention.md`). The `decisions` phase is the **only** register
    writer: it may add paths to a path-less line a settled decision touches, never as a
    read-phase side effect.
-3. **Sources.** Six sources rank the options: the rulings on the touched paths and the
+3. **Sources.** These sources rank the options: the rulings on the touched paths and the
    precedents by trade-off (both in the rulings hint), the doctrine file, the owner's
    instructions, the notes the harness keeps between sessions, and the code's own patterns. The
    instructions and the notes come from this session's own context. An absent source is never a
-   reason to ask. Standalone, build the rulings hint with this call (`<rulings-file>` =
-   `paths.rulings`, else `docs/RULINGS.md`; its stdin is the touched set, the design doc path
-   last):
+   reason to ask.
+   Standalone, build the rulings hint with this call (`<rulings-file>` = `paths.rulings`, else
+   `docs/RULINGS.md`; its stdin is the touched set, the design doc path last):
    ```
    (git diff --no-ext-diff --name-only <base>...HEAD; echo <design-doc-path>) |
      node "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/engine/bin/rulings-hint.js" --register "<rulings-file>"
@@ -58,24 +58,40 @@ and the doctrine writes live in the session.
    first, also with zero candidates: an entry it flags covers nothing, and each `DUE(` or
    `COUNTER(` note is work for step 5.
    Apply the escalation test of this phase's contract block to every candidate, and ESCALATE
-   only when it fires. A choice no source covers is adopted. How to read the test:
-   - Check (a) and (b) first: a covering source never overrides (a) or (b).
+   only when it fires. A choice no source covers is adopted,
+   unless (d) fires. How to read the test:
+   - The `Level:` of a row is a proposal. Judge it from the alternatives, not from the mark: name
+     what a consumer can observe that differs between them. When you can name one, the row is not
+     `mechanics`. In doubt, take the level the contract block lists first. A row with no level, as
+     in an older doc, or with another word, gets its level the same way.
+   - Check (a) and (b) first: a covering source never overrides (a) or (b). Both hold on a row of
+     any level. A departure from the reference that a ruling, a precedent or a doctrine entry already
+     settles is not a conflict (a).
    - An entry covers a candidate when its Trigger describes the candidate's trade-off and its
      Rule picks the recommended option; a Rule that picks another option is a conflict (a). A
      withdrawn entry covers nothing. A recommended pick the index marks as vetoed, or as
      contested by a live line, is a conflict (a). Covering and aligning stay a session judgment.
    - (b) means that reverting the PR would not undo it (a release, a support floor, an external
-     send, a deletion), or that it changes a contract other repos consume.
-   - A question under (c) names both values and the options that win on them. When you cannot
-     write that sentence, adopt.
+     send, a deletion). A change of a public surface alone is not (b).
+   - A question under (c) names both values and the options that win on them. When you cannot write
+     that sentence, (c) does not fire.
+   - (d) fires on a `story` or `contract` row that adds, changes or removes something others consume.
+     Any source of the table below that ranks the options with the recommended pick covers it.
+     `no trade-off` names no source, so it never covers (d).
+   - A `mechanics` row with two clashing values is adopted on its recommendation. When no source
+     ranks it, its basis is `no trade-off: no consumer can observe the pick`.
+   - A pinned row covers a candidate only when the design doc's matrix shows what the reference did
+     when it was run. It covers a row of the requirements doc too.
    - When the other sources disagree, the owner's instructions beat the notes, which beat a code
-     pattern. Two instructions that rank the options in opposite ways rank nothing: (c).
+     pattern.
+     Two instructions that rank the options in opposite ways rank nothing, and no lower source
+     settles them: (c) on a `story` row, (d) on a row that changes a contract.
    - An `OWNER` line ranks as an owner's instruction, below a ruling, a precedent or a doctrine
      entry of the repository. A recommendation that follows an `OWNER` line against one of them is
      a conflict (a). A recommendation that follows the repository is adopted, and cites the
      repository source.
    - A row with no recommendation is not asked for that alone: pick one from the sources, or
-     show (c).
+     show (c) or (d).
    - The `Basis:` of a row is a proposal. Open the source it cites. A `PRINCIPLE` that matches no
      instruction or note in this session does not count. An `OWNER` text the bin did not print in
      this session does not count.
@@ -90,14 +106,25 @@ and the doctrine writes live in the session.
    | `DOCTRINE(D-<n>)` | a doctrine entry |
    | `OWNER(<public line>)` | a line `owner-hint` printed, copied as it stands, never composed |
    | `PRINCIPLE(<rule in a few words>)` | an instruction or a note that no `OWNER` line states; never a path, a name or a private fact |
+   | `REFERENCE(<pin row>)` | a row of the design doc's pinned matrix, in a few words of that row |
    | `PATTERN(<repo path>)` | how the code already does it |
    | `BRIEF(<words>)` | what the resolved brief states |
    | `no trade-off: <reason>` | the options differ only in mechanics, or the pick loses on no value |
 
    The text inside a token holds no comma and no parenthesis. A `PATTERN` path is repo-relative,
    with no trailing slash, blank or bracket. `no trade-off` stands alone.
-2. **Escalated candidates → user conversation.** Per escalated candidate: present ≤3 options
-   with the row's recommendation; under (c), the question names both values that collide.
+
+   For each adopted candidate that changes a contract others consume, append
+   `COVERED(<key>): <level> — <what changes>` to the ledger, all of them in one call. The PR body
+   marks those picks. `<level>` is the one you judged, here and in step 2; the row stays as written.
+2. **Escalated candidates → user conversation.**
+   Before a question is shown, append its line: `ESCALATED(<key>): <a|b|c|d> <level> — <what collides>`,
+   one line per question. The key is the one the register line will hold. When several cases fire,
+   name the first in letter order. In a row, the letters of `ASK(` are the options, never the case. A
+   key that already has its line is not appended again. Both tokens follow the limit of step 4 on
+   private facts and hold no secret. With no open run, list them in the final output.
+   Per escalated candidate: present ≤3 options with the row's recommendation; under (c), the
+   question names both values that collide.
    Capture the user's decision, and how it stands to the recommendation: `with the
    recommendation`, `against the recommendation` (an edited recommended option counts as
    against), or `no recommendation` when none was shown.

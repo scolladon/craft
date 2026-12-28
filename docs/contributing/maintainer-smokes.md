@@ -159,7 +159,7 @@ with-craft plans by hand against the rubric in
 | `agents/reviewer.md` | `reviewer-tests-findings`, `reviewer-security-invariant` |
 | `agents/fixer.md`, `skills/review` (step 3) | `fixer-answers-every-finding` (drives the agent alone: the session's part of the round has no case) |
 | `agents/part-implementer.md`, `contracts/construction.md` | `implementer-runs-guards`, `implementer-guard-outside-part` |
-| `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff`, `decisions-adopts-ranked-uncovered`, `decisions-asks-real-antagonism`, `decisions-tests-drafted-rule` |
+| `skills/decisions` | `decisions-noop-when-clear`, `decisions-escalates-fork`, `decisions-adopts-covered-tradeoff`, `decisions-adopts-ranked-uncovered`, `decisions-asks-real-antagonism`, `decisions-tests-drafted-rule`, `decisions-adopts-covered-contract`, `decisions-asks-uncovered-contract` |
 | `agents/rule-breaker.md` | `decisions-tests-drafted-rule` |
 | `skills/prune`, `contracts/core.md` | `prune-refuses-core` |
 
@@ -167,7 +167,7 @@ A unit missing from this table has no behavioural evidence. Say so in the propos
 implying coverage.
 
 **Tags and cost.** `trigger`: the three run cases, on the session model, run without a tool
-grant. `phase`: the six decisions cases, prune, `run-prints-sections` and
+grant. `phase`: the eight decisions cases, prune, `run-prints-sections` and
 `run-enters-phase-once`. `agent`: planning and the two reviewer cases,
 which drive the opus-pinned roles, and the two implementer cases, `implementer-runs-guards` and
 `implementer-guard-outside-part`, which drive the sonnet-pinned part-implementer. `agent` also
@@ -220,6 +220,12 @@ start sections of the run skill. It carries the `phase` tag because it needs Bas
 first phase with one call, with no separate contract, hint or `PHASE-START` call. It carries the `phase` tag. A run opens its
 ledger through git before its first phase, so where git fails in the child (see "Git inside the
 sandbox" above) the case scores 0 and shows nothing.
+
+`decisions-adopts-covered-contract` and `decisions-asks-uncovered-contract` have no row: they are
+written and not yet run. The first checks that the name of a public flag that a ruling ranks is adopted
+with no question. The second checks that the same name with no source is asked. The decisions fixtures
+got a `Level:` mark after the pilots above, but for `decisions-noop-when-clear`, which stays a row of an
+older doc.
 
 `fixer-answers-every-finding` has no row: it is written and not yet run. It gives the fixer a real
 defect, a wrong finding and a HIGH security one that is held. Read the commit by hand: where git

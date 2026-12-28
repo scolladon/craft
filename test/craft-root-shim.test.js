@@ -15,6 +15,7 @@ const BARE_INVOCATION_PATTERN = /\$\{CLAUDE_PLUGIN_ROOT\}\//;
 const TARGET_FILES = [
   { file: 'hooks/hooks.json', count: 3 },
   { file: 'skills/decisions/SKILL.md', count: 6 },
+  { file: 'skills/decisions/found-gap.md', count: 1 },
   { file: 'skills/design/SKILL.md', count: 2 },
   { file: 'skills/documentation/SKILL.md', count: 1 },
   { file: 'skills/impact-triage/SKILL.md', count: 1 },
@@ -27,7 +28,7 @@ const TARGET_FILES = [
   { file: 'skills/promote-config/SKILL.md', count: 4 },
   { file: 'skills/propose/SKILL.md', count: 2 },
   { file: 'skills/requirements/SKILL.md', count: 2 },
-  { file: 'skills/review/SKILL.md', count: 4 },
+  { file: 'skills/review/SKILL.md', count: 5 },
   { file: 'skills/run/SKILL.md', count: 9 },
   { file: 'skills/run/load.md', count: 4 },
   { file: 'skills/run/rebuild.md', count: 3 },

@@ -24,9 +24,9 @@
 <!-- REQUIRED section, may be empty ("none — fully pre-decided by existing rulings").
      One row per load-bearing choice no existing ruling settles: ≤3 alternatives, one
      recommendation. The author resolves the row from the sources, and the text above is
-     written on that pick. Why ends with `Trade-off: <key> -> <pick>. Basis: <basis>.`, or
-     with `ASK(<a|b|c>): <reason>` when the owner must choose. The decisions phase checks
-     each verdict and records it. -->
+     written on that pick. Why ends with `Level: <story|contract|mechanics>. Trade-off: <key> -> <pick>. Basis: <basis>.`, or
+     with `Level: <level>. ASK(<a|b|c>): <reason>` when the owner must choose: the letters are
+     the options. The decisions phase checks each level and verdict and records it. -->
 
 | # | Choice | Alternatives (≤3) | Recommendation | Why |
 |---|---|---|---|---|

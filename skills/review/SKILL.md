@@ -61,9 +61,10 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      none or when the run skill's resume table does not trust it.
    - Standalone (no craft run): skip the append; the file still lands.
 3. **Triage, then one fixer:** the **actionable set** is `status ∈ {absent, VERIFIED,
-   SUSPECT, PROBE}` — each of these goes to the fixer, or is recorded as RULED-OUT. **`RULED-OUT` is
-   record-only:** write it to the run record as "examined, not a defect" and drop it
-   from the fix set.
+   SUSPECT, PROBE}` — each of these goes to the fixer, is recorded as RULED-OUT, or is deferred.
+   **`RULED-OUT` is record-only:** write it to the run record as "examined, not a defect" and drop it
+   from the fix set. A finding deferred through **Found gap** is closed and leaves the set: no fixer
+   gets it, it never becomes a blocker, and it does not count for convergence.
    - **Triage.** Judge each finding from its text and from what you already hold. Open no file to
      check one: the fixer does. Edit no file of the change in this step.
    - **Impact.** A finding whose locus is outside the review's diff scope is an impact, not an
@@ -83,7 +84,7 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      Working directory: <abs>
      Range: <base>...HEAD    Design: <path>
      Findings: <dir>/code.c1.json, <dir>/tests.c1.json, <dir>/security.c1.json
-     Not yours: tests#2 (RULED-OUT), code#4 (impact)
+     Not yours: tests#2 (RULED-OUT), code#4 (impact), code#5 (deferred)
      Held: security#1
      Held files: <path> <path>
      Directions: security#1 — invariant: <sentence>; prefer <rule>
@@ -119,7 +120,9 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      - `REFUTED`: accept it from its text, but open the evidence yourself for a HIGH, a CRITICAL or a
        security finding. Accepted, it gets its `RULED-OUT` record and stops counting for convergence.
        Rejected, it needs a direction.
-     - `BLOCKED`: Decide, or ask the user.
+     - `BLOCKED`: when the fix needs a choice, triage it by **Found gap** of `craft:decisions`, printed
+       with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" decisions found-gap`. For any
+       other reason, decide or ask the user.
      - `FOUND`: Append it at the end of the cycle's findings file: it counts for convergence, and from
        then on its id is its place in that file.
      - `HELD`: step 5, before any other fixer of the round.
@@ -158,8 +161,8 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      read directly from the rule string — no re-derivation.
    MEDIUM+ → fresh reviewer scoped to the FIX DELTA only (prior findings + fix
    commits' diff; mission: verify resolutions + review the fix diff). The prior-findings
-   payload carries `RULED-OUT` records too, labelled: do not re-raise a RULED-OUT claim
-   unless the fix diff reintroduces the condition. This threaded payload is a **bounded,
+   payload carries `RULED-OUT` and deferred records too, labelled: do not re-raise one of these
+   claims unless the fix diff reintroduces the condition. This threaded payload is a **bounded,
    status-tagged findings-state, never an accumulated transcript**. Fresh agent each
    cycle — never continue a reviewer.
    A `BOUNDARY-DUE(review-c<N>):` line can follow the round's green gate. Take that offer before the

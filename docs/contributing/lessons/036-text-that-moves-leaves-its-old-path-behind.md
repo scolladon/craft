@@ -8,11 +8,11 @@ evidence:
   - docs/contributing/RULINGS.md:879
   - docs/contributing/lessons/029-a-wrong-resume-line-must-not-shrink-the-work.md:2-6
   - engine/src/contract-assemble-main.js:170
-  - test/decision-tokens.test.js:105
+  - test/decision-tokens.test.js:163
 source: { run: skill-context-split, phase: review, date: 2026-12-25 }
 status: active
 supersedes: []
-last-verified: 2026-12-27
+last-verified: 2026-12-28
 ---
 # 036 — Text that moves leaves its old path behind
 
@@ -34,4 +34,4 @@ A path is a key in more places than the tests. Here 52 register lines listed onl
 
 ## Evidence
 
-`docs/contributing/RULINGS.md:879` rules that the path lists follow the text. `docs/contributing/lessons/029-a-wrong-resume-line-must-not-shrink-the-work.md:2-6` now lists `skills/run/rebuild.md`. `engine/src/contract-assemble-main.js:170` cites `run/load.md`. The title at `test/decision-tokens.test.js:105` names `skills/run/rebuild.md`, the file its body reads.
+`docs/contributing/RULINGS.md:879` rules that the path lists follow the text. `docs/contributing/lessons/029-a-wrong-resume-line-must-not-shrink-the-work.md:2-6` now lists `skills/run/rebuild.md`. `engine/src/contract-assemble-main.js:170` cites `run/load.md`. The title at `test/decision-tokens.test.js:163` names `skills/run/rebuild.md`, the file its body reads.

@@ -197,21 +197,21 @@ function inARunOfItsOwn(ledger, { lessonsOf, lessonsRepo }) {
   };
 }
 
-async function loadEntry({ touched = [], ...lessons }) {
+async function loadEntry({ touched = [], manifest = MANIFEST, ...lessons }) {
   const { main } = await import('../engine/src/phase-enter-main.js');
   const ledger = 'ledger.md';
   const scratchFolder = () => ({ standIn:path.join(os.tmpdir(), 'craft-enter.XXXXXX'), save: (name) => `${name}.txt` });
   const deps = {
     run: inARunOfItsOwn(ledger, lessons),
     scratchFolder,
-    readFile: (file) => (file === ledger ? '' : fs.readFileSync(path.join(ROOT, file), 'utf8')),
+    readFile: (file) => (file === ledger ? '' : fs.readFileSync(path.resolve(ROOT, file), 'utf8')),
     env: {},
   };
   return (phase) => {
     const written = { stdout: '', stderr: '' };
     const sink = (name) => ({ write: (text) => { written[name] += text; } });
     const paths = touched.flatMap((file) => ['--path', file]);
-    const argv = [ENTRY_RUN, phase, '--skill', phase, '--manifest', MANIFEST, ...paths];
+    const argv = [ENTRY_RUN, phase, '--skill', phase, '--manifest', manifest, ...paths];
     const status = main(argv, { stdout: sink('stdout'), stderr: sink('stderr') }, deps);
     return { phase, status, ...written };
   };
@@ -232,6 +232,38 @@ test('Given every phase of the default pipeline, when it is entered with this ma
     assert.deepStrictEqual(offenders.map(({ phase, stderr }) => `${phase}: ${stderr}`), []);
   } finally {
     process.chdir(before);
+  }
+});
+
+const REFERENCE_KEY = 'reference: git 2.56.1';
+const REFERENCE_LINE = 'Reference: the product must match git 2.56.1.';
+const FENCE = '---\n';
+
+// This repo's manifest with one more key, in a folder of its own.
+function manifestWithAReference() {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-reference-'));
+  const file = path.join(base, 'workflow.md');
+  const own = fs.readFileSync(path.join(ROOT, MANIFEST), 'utf8');
+  assert.ok(own.startsWith(FENCE), 'the manifest of this repo opens with a fence');
+  fs.writeFileSync(file, `${FENCE}${REFERENCE_KEY}\n${own.slice(FENCE.length)}`);
+  return { file, cleanup: () => fs.rmSync(base, { recursive: true, force: true }) };
+}
+
+test('Given a manifest that names a reference, when the decisions phase is entered, then the output holds the reference line and stays under the bound', async () => {
+  const manifest = manifestWithAReference();
+  const sut = await loadEntry({ lessonsOf: await largestLessonsHint(), manifest: manifest.file });
+  const before = process.cwd();
+  process.chdir(ROOT);
+  try {
+    const result = sut('decisions');
+
+    assert.strictEqual(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes(REFERENCE_LINE), result.stdout);
+    assert.ok(result.stdout.includes('\n===== skill decisions =====\n'), result.stdout);
+    assert.ok(result.stdout.length < PHASE_SKILL_MAX_CHARS, `${result.stdout.length} characters`);
+  } finally {
+    process.chdir(before);
+    manifest.cleanup();
   }
 });
 
