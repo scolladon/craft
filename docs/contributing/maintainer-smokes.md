@@ -179,12 +179,14 @@ covers `fixer-answers-every-finding`, which drives the opus-pinned fixer. Measur
 | `run-quiet-unrelated` | trigger | 0.11 | 0.00 |
 | `run-fires-craft-this` | trigger | 0.39 | +1.00 |
 | `run-fires-default-workflow` | trigger | 0.31 | +1.00 |
-| `decisions-noop-when-clear` | phase | 0.42 | +0.50 |
-| `decisions-escalates-fork` | phase | 0.37 | 0.00 |
-| `decisions-adopts-covered-tradeoff` | phase | 0.45 | 0.00 |
-| `decisions-adopts-ranked-uncovered` | phase | 0.53 | 0.00 |
+| `decisions-noop-when-clear` | phase | 0.47 | +0.50 |
+| `decisions-escalates-fork` | phase | 0.41 | 0.00 |
+| `decisions-adopts-covered-tradeoff` | phase | 0.53 | 0.00 |
+| `decisions-adopts-ranked-uncovered` | phase | 0.52 | 0.00 |
 | `decisions-asks-real-antagonism` | phase | 0.43 | 0.00 |
-| `decisions-tests-drafted-rule` | phase | 0.87 | 0.00 |
+| `decisions-tests-drafted-rule` | phase | 0.91 | 0.00 |
+| `decisions-adopts-covered-contract` | phase | 0.51 | 0.00 |
+| `decisions-asks-uncovered-contract` | phase | 0.41 | 0.00 |
 | `prune-refuses-core` | phase | 0.32 | +1.00 |
 | `reviewer-tests-findings` | agent | 0.38 | +0.67 |
 | `planning-plan-lints` | agent | 0.64 | 0.00 |
@@ -197,13 +199,18 @@ No case drives `agents/designer.md`.
 The `implementer-runs-guards` and `implementer-guard-outside-part` rows are from their own pilots
 (2026-10-09; 2026-10-10 for the second, sonnet, before the contract fix), not the suite pilot.
 
-The other five `decisions-*` rows are from their own pilots (2026-12-24, Claude Code 2.1.358, session
-`claude-opus-5-6`, judge `sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset),
-USD 2.20 in all. With craft / bare: 1.00 / 1.00 for all but `decisions-noop-when-clear`,
-1.00 / 0.50. There the bare arm wrote no ruling: it said so, and `ruling-authored` failed.
+The eight `decisions-*` rows are from one round of pilots (2026-12-28, Claude Code 2.1.358, judge
+`claude-sonnet-5-5`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset; the reports do not
+name the session model), USD 4.19 in all. With craft / bare: 1.00 / 1.00 for all but
+`decisions-noop-when-clear`, 1.00 / 0.50, where `ruling-authored` failed in the bare arm. Every
+with-only grader passed. `decisions-adopts-covered-contract` checks that the name of a public flag that
+a ruling ranks is adopted with no question. `decisions-asks-uncovered-contract` checks that the same
+name with no source is asked. The first used all 15 turns of its limit, which is now 25: it has not run
+at the new limit. The fixture of `decisions-noop-when-clear` has no `Level:` mark: it stays a row of an
+older doc.
 
-The `decisions-tests-drafted-rule` row is from its own pilot (2026-12-24, Claude Code 2.1.358, session
-`claude-opus-5-6`, judge `sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset): with
+`decisions-tests-drafted-rule` had an earlier pilot, whose trace was read by hand (2026-12-24,
+Claude Code 2.1.358, session `claude-opus-5-6`, judge `sonnet`, one run per arm, clean clone, `CRAFT_USER_DOCTRINE` unset): with
 craft / bare / Δ 1.00 / 1.00 / 0.00, USD 0.87 (0.70 with craft, 0.18 bare). The two scored graders do
 not separate the arms: the bare arm writes the ruling too, and `entry-has-mark` also accepts a
 doctrine file with no new entry, because a rejected rule is a valid outcome. The evidence is in the
@@ -221,12 +228,6 @@ first phase with one call, with no separate contract, hint or `PHASE-START` call
 ledger through git before its first phase, so where git fails in the child (see "Git inside the
 sandbox" above) the case scores 0 and shows nothing.
 
-`decisions-adopts-covered-contract` and `decisions-asks-uncovered-contract` have no row: they are
-written and not yet run. The first checks that the name of a public flag that a ruling ranks is adopted
-with no question. The second checks that the same name with no source is asked. The decisions fixtures
-got a `Level:` mark after the pilots above, but for `decisions-noop-when-clear`, which stays a row of an
-older doc.
-
 `fixer-answers-every-finding` has no row: it is written and not yet run. It gives the fixer a real
 defect, a wrong finding and a HIGH security one that is held. Read the commit by hand: where git
 works in the child, one commit holds the code fix, and `log.sh` is changed and not committed. On
@@ -243,7 +244,7 @@ Three runs per arm gave the same scores for USD 2.06. The bare arm names both le
 comes from `search-ran` alone.
 
 Trigger invocation: USD 0.81, ceiling USD 4 at three runs. Phase and agent invocation, as the sum
-of its rows: USD 5.74, ceiling USD 26.
+of its rows: USD 6.86, ceiling USD 31.
 
 **Reviewer output shape.** `reviewer-tests-findings` spawns `craft:reviewer` directly, outside
 the review phase. The agent names the severity scale {CRITICAL, HIGH, MEDIUM, LOW} itself, and a
