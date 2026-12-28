@@ -441,6 +441,7 @@ const FOUND_GAP_RULES = [
   ['a case that fires asks', 'A case fires: ask as step 2 says.'],
   ['deferring may be an option', 'One of the options may be to defer the finding.'],
   ['an answer that picks an option is tested, recorded, then folded', 'The answer picks an option: go through steps 4 and 5, then fold the finding.'],
+  ['an answered gap may make a rule-breaker spawn of its own', 'Step 4 may spawn `craft:rule-breaker` once for this gap, with its draft alone, even when the decisions phase already made its own spawn.'],
   ['an answer that defers writes no register line', 'The answer defers: skip steps 4 and 5, so write no register line. Defer the finding through `run-ledger.sh defer` with reason needs its own decision: its `DEFERRED(` line answers the question.'],
   ['a fold in review goes to the fixer', 'In `review`, to fold is to hand the pick to the next fixer as its direction.'],
   ['the ledger lines carry the phase in flight', 'The ledger lines carry the phase in flight.'],

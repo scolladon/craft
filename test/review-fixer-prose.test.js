@@ -98,6 +98,9 @@ const ANSWER_RULES = [
   ['a refutation is rejected', 'Rejected, it needs a direction'],
   ['a finding is blocked on a choice',
     '`BLOCKED`: when the fix needs a choice, triage it by **Found gap** of `craft:decisions`, printed with `"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" decisions found-gap`.'],
+  ['a blocked finding is deferred',
+    'A finding deferred through **Found gap** is closed and leaves the set: no fixer gets it, it never becomes a blocker, and it does not count for convergence'],
+  ['a deferred finding stays out of the next prompt', 'Not yours: tests#2 (RULED-OUT), code#4 (impact), code#5 (deferred)'],
   ['a finding is blocked for another reason', 'For any other reason, decide or ask the user.'],
   ['a probe finds a class', 'Append it at the end of the cycle\'s findings file: it counts for convergence'],
   ['a found class is named again', 'from then on its id is its place in that file'],
@@ -187,6 +190,14 @@ test('Given step 3, when read, then the invariant procedure is no longer there',
 
   assert.ok(!sut.includes('seeded property test'));
   assert.ok(!sut.includes('run its search first'));
+});
+
+test('Given step 4, when a cycle follows, then the reviewer does not raise a closed finding again', () => {
+  const sut = sliceProse(review, STEP_4, STEP_5);
+
+  assertIncludesAll(sut, [
+    'The prior-findings payload carries `RULED-OUT` and deferred records too, labelled: do not re-raise one of these claims unless the fix diff reintroduces the condition',
+  ]);
 });
 
 test('Given step 5, when a HIGH or CRITICAL security fix comes back, then it is shown before the session commits it', () => {

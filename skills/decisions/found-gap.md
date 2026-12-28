@@ -13,7 +13,9 @@ The steps named here are those of the decisions skill. When it is not in the con
 
 - Adopted: write its register line as step 5 says, then fold the finding.
 - A case fires: ask as step 2 says. One of the options may be to defer the finding.
-  - The answer picks an option: go through steps 4 and 5, then fold the finding.
+  - The answer picks an option: go through steps 4 and 5, then fold the finding. Step 4 may spawn
+    `craft:rule-breaker` once for this gap, with its draft alone, even when the decisions phase already
+    made its own spawn.
   - The answer defers: skip steps 4 and 5, so write no register line. Defer the finding through
     `run-ledger.sh defer` with reason needs its own decision: its `DEFERRED(` line answers the
     question.
