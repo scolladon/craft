@@ -130,8 +130,8 @@ covers is adopted, unless (d) fires." These bullets replace the first one and th
      settles is not a conflict (a).
    - (b) means that reverting the PR would not undo it (a release, a support floor, an external
      send, a deletion). A change of a public surface alone is not (b).
-   - (c) fires only on a `story` row. A question under (c) names both values and the options that
-     win on them. When you cannot write that sentence, (c) does not fire.
+   - A question under (c) names both values and the options that win on them. When you cannot write
+     that sentence, (c) does not fire.
    - (d) fires on a `story` or `contract` row that adds, changes or removes something others consume.
      Any source of the table below that ranks the options with the recommended pick covers it.
      `no trade-off` names no source, so it never covers (d).
@@ -152,7 +152,7 @@ of the ranking bullet becomes:
 The token table gains one row, before `PATTERN`:
 
 ```
-   | `REFERENCE(<pin row>)` | a row of the design doc's pinned matrix, in a few words of that row; only with a `Reference:` line in the contract block |
+   | `REFERENCE(<pin row>)` | a row of the design doc's pinned matrix, in a few words of that row |
 ```
 
 **What stops a wrong level.** An author who marks a public row `mechanics` is caught by the first bullet:

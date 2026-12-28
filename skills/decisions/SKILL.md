@@ -17,11 +17,11 @@ description: Craft phase 3 - resolve every load-bearing design choice from the s
    `docs/contributing/specs/intention.md`). The `decisions` phase is the **only** register
    writer: it may add paths to a path-less line a settled decision touches, never as a
    read-phase side effect.
-3. **Sources.** Six sources rank the options: the rulings on the touched paths and the
+3. **Sources.** These sources rank the options: the rulings on the touched paths and the
    precedents by trade-off (both in the rulings hint), the doctrine file, the owner's
-   instructions, the notes the harness keeps between sessions, and the code's own patterns. With a
-   `Reference:` line in the contract block, a pinned row is a seventh. The instructions and the
-   notes come from this session's own context. An absent source is never a reason to ask.
+   instructions, the notes the harness keeps between sessions, and the code's own patterns. The
+   instructions and the notes come from this session's own context. An absent source is never a
+   reason to ask.
    Standalone, build the rulings hint with this call (`<rulings-file>` = `paths.rulings`, else
    `docs/RULINGS.md`; its stdin is the touched set, the design doc path last):
    ```
@@ -73,8 +73,8 @@ and the doctrine writes live in the session.
      contested by a live line, is a conflict (a). Covering and aligning stay a session judgment.
    - (b) means that reverting the PR would not undo it (a release, a support floor, an external
      send, a deletion). A change of a public surface alone is not (b).
-   - (c) fires only on a `story` row. A question under (c) names both values and the options that
-     win on them. When you cannot write that sentence, (c) does not fire.
+   - A question under (c) names both values and the options that win on them. When you cannot write
+     that sentence, (c) does not fire.
    - (d) fires on a `story` or `contract` row that adds, changes or removes something others consume.
      Any source of the table below that ranks the options with the recommended pick covers it.
      `no trade-off` names no source, so it never covers (d).
@@ -106,7 +106,7 @@ and the doctrine writes live in the session.
    | `DOCTRINE(D-<n>)` | a doctrine entry |
    | `OWNER(<public line>)` | a line `owner-hint` printed, copied as it stands, never composed |
    | `PRINCIPLE(<rule in a few words>)` | an instruction or a note that no `OWNER` line states; never a path, a name or a private fact |
-   | `REFERENCE(<pin row>)` | a row of the design doc's pinned matrix, in a few words of that row; only with a `Reference:` line in the contract block |
+   | `REFERENCE(<pin row>)` | a row of the design doc's pinned matrix, in a few words of that row |
    | `PATTERN(<repo path>)` | how the code already does it |
    | `BRIEF(<words>)` | what the resolved brief states |
    | `no trade-off: <reason>` | the options differ only in mechanics, or the pick loses on no value |

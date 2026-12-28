@@ -54,7 +54,6 @@ const TRIAGE_RULES = [
   ['a settled departure from the reference is no conflict', 'A departure from the reference that a ruling, a precedent or a doctrine entry already settles is not a conflict (a).'],
   ['(b) is what a revert would not undo', '(b) means that reverting the PR would not undo it (a release, a support floor, an external send, a deletion).'],
   ['a public change alone is not irreversible', 'A change of a public surface alone is not (b).'],
-  ['(c) fires only on a story row', '(c) fires only on a `story` row.'],
   ['a question under (c) names both values', 'A question under (c) names both values and the options that win on them.'],
   ['an antagonism it cannot word is not (c)', 'When you cannot write that sentence, (c) does not fire.'],
   ['(d) fires on what others consume', '(d) fires on a `story` or `contract` row that adds, changes or removes something others consume.'],
@@ -66,7 +65,7 @@ const TRIAGE_RULES = [
   ['a pinned row covers a requirements row too', 'It covers a row of the requirements doc too.'],
   ['two opposite instructions rank nothing', 'Two instructions that rank the options in opposite ways rank nothing, and no lower source settles them: (c) on a `story` row, (d) on a row that changes a contract.'],
   ['a row with no recommendation is not asked for that alone', 'A row with no recommendation is not asked for that alone: pick one from the sources, or show (c) or (d).'],
-  ['a reference basis names a pinned row', "a row of the design doc's pinned matrix, in a few words of that row; only with a `Reference:` line in the contract block"],
+  ['a reference basis names a pinned row', "a row of the design doc's pinned matrix, in a few words of that row"],
   ['a withdrawn entry covers nothing', 'A withdrawn entry covers nothing.'],
   ['a vetoed or contested pick is a conflict', 'A recommended pick the index marks as vetoed, or as contested by a live line, is a conflict (a).'],
   ['the sources are ranked', "the owner's instructions beat the notes, which beat a code pattern."],
@@ -144,14 +143,6 @@ test('Given the decisions skill Preamble, when read, then it loads the contract 
   assert.ok(result.includes('--descriptor-id decisions --inline'));
   assert.ok(result.includes('A non-zero exit stops the phase'));
   assert.ok(result.includes("the owner's instructions"));
-});
-
-test('Given the decisions skill Preamble, when read, then a pinned row is a seventh source with a reference line', () => {
-  const sut = skill();
-
-  const result = sliceProse(sut, PREAMBLE, PROCEDURE);
-
-  assert.ok(result.includes('With a `Reference:` line in the contract block, a pinned row is a seventh.'));
 });
 
 test('Given the decisions skill Preamble, when read, then it prints the owner public rules and never opens their file', () => {
