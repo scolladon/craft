@@ -134,6 +134,7 @@ Bind the answer to `scope` (overrides the Preamble pre-fill on disagreement). Re
 | backlog | "Use a tracker? (`file` with a path, `custom` with a label, or leave empty)" | `backlog: { source, ref }` |
 | memory | "Enable per-repo advisory memory? (`file` for default location, `custom` with a path, or leave empty)" | `memory: { source, ref }` |
 | policy | "Permission posture for outward actions? (e.g. `always: [commit, push]`, `ask: [propose]`, `never: [external-send]`)" — skip or note "no remote found; propose/integrate will no-op" if `hasRemote: false` | `policy: { always?, ask?, never? }` |
+| reference | "Does this product copy the behaviour of another tool? (name and version, e.g. `git 2.56.1`, or leave empty)" | `reference: <text>` |
 
 **Catalog questions (Tier-1)**
 

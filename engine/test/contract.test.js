@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { assembleContract, ARCHETYPE_TURN_BUDGET } from '../src/contract.js';
-import { VALID_ARCHETYPES } from '../src/descriptor.js';
+import { parsePipeline, VALID_ARCHETYPES } from '../src/descriptor.js';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const contractsDir = join(__dir, 'fixtures', 'contracts');
@@ -579,3 +579,55 @@ test('Given the committed pipeline, when each descriptor is assembled, then no s
     'the archetype table is the single live home — a declaration here shadows it silently',
   );
 });
+
+// ─── the reference line ──────────────────────────────────────────────────────
+
+const REFERENCE_LINE = 'Reference: the product must match git 2.56.1. Run it to pin a behaviour, never quote it from memory. Its observed behaviour is the default answer. A pinned row is a source, cited as REFERENCE(<pin row>), and it ranks above the owner\'s instructions. A recommendation that departs from it is a conflict (a), unless a ruling, a precedent or a doctrine entry already settles that departure.';
+const REFERENCE_MANIFEST = { reference: 'git 2.56.1' };
+const DECIDING_PHASES = ['requirements', 'design', 'decisions'];
+const EXECUTION_MODES = ['agent', 'inline'];
+const REFERENCE_FRAGMENTS = { ...FRAGMENTS, escalation: readBundle('escalation') };
+const SHIPPED_DESCRIPTORS = parsePipeline(readFileSync(join(__dir, '..', '..', 'pipeline', 'default.yml'), 'utf8'));
+
+function assembleShipped(phaseId, manifest, execution) {
+  const descriptor = SHIPPED_DESCRIPTORS.find(d => d.id === phaseId);
+  return assembleContract(descriptor, manifest, REFERENCE_FRAGMENTS, { execution });
+}
+
+function referenceLines(block) {
+  return block.split('\n').filter(l => l.startsWith('Reference:'));
+}
+
+for (const phaseId of DECIDING_PHASES) {
+  for (const execution of EXECUTION_MODES) {
+    test(`Given a manifest with a reference, when ${phaseId} is assembled (${execution} mode), then the reference line sits once between the escalation text and the retrieval note`, () => {
+      const sut = assembleShipped;
+
+      const result = sut(phaseId, REFERENCE_MANIFEST, execution);
+
+      const lines = result.split('\n');
+      const at = lines.indexOf(REFERENCE_LINE);
+      assert.deepEqual(referenceLines(result), [REFERENCE_LINE]);
+      assert.ok(result.indexOf(REFERENCE_FRAGMENTS.escalation) < result.indexOf(REFERENCE_LINE), result);
+      assert.ok(lines[at + 1].startsWith('retrieval:'), lines[at + 1]);
+    });
+  }
+}
+
+test('Given a manifest with a reference, when a phase without the escalation bundle is assembled, then the block holds no reference line', () => {
+  const sut = assembleShipped;
+
+  const result = sut('planning', REFERENCE_MANIFEST, 'agent');
+
+  assert.deepEqual(referenceLines(result), []);
+});
+
+for (const [name, manifest] of [['a manifest without a reference', {}], ['a null manifest', null]]) {
+  test(`Given ${name}, when the deciding phases are assembled, then no block holds a reference line`, () => {
+    const sut = assembleShipped;
+
+    const result = DECIDING_PHASES.flatMap(phaseId => referenceLines(sut(phaseId, manifest, 'agent')));
+
+    assert.deepEqual(result, []);
+  });
+}

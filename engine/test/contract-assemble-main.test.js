@@ -236,6 +236,16 @@ test('Given an empty context file, when main runs, then it is accepted', () => {
   assert.deepEqual([result.code, result.stderr], [0, '']);
 });
 
+test('Given a manifest with a reference, when main runs for design, then the block holds the reference line', () => {
+  const manifestPath = repositoryWith({}, 'reference: git 2.56.1');
+  const io = makeCaptureIo();
+
+  const result = main(['--descriptor-id', 'design', '--manifest', manifestPath], io);
+
+  assert.equal(result, 0, io.stderr.joined());
+  assert.match(io.stdout.joined(), /^Reference: the product must match git 2\.56\.1\. /m);
+});
+
 test('Given a phase under its old name, when main runs, then its context text, its tools and its turn budget reach the block', () => {
   const settings = 'phases:\n  docs:\n    context: docs/lens.md\n    tools: [Read]\n    turn_budget: 7';
   const manifestPath = repositoryWith({ 'docs/lens.md': 'Page lens.' }, settings);

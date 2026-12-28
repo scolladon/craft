@@ -5,6 +5,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { emitManifest, joinManifest } from '../src/init-emit.js';
 import { validateManifest } from '../src/manifest.js';
 import { parseManifestContent } from '../src/frontmatter.js';
@@ -12,7 +15,7 @@ import { parseManifestContent } from '../src/frontmatter.js';
 const TOP_KEYS = new Set([
   'backlog', 'memory', 'paths', 'context', 'gates', 'phases',
   'pr', 'scripts', 'models', 'pipeline', 'retrieval', 'execution',
-  'extends', 'policy',
+  'extends', 'policy', 'reference',
 ]);
 
 // ─── Unit tests (cases 1–22) ──────────────────────────────────────────────────
@@ -194,6 +197,7 @@ test('Given any answers, when emitManifest runs, then every top-level frontmatte
     procedure: { review: 'docs/review-proc.md' },
     insert: [{ after: 'design', phase: 'extra' }],
     dod: 'docs/DOD.md',
+    reference: 'git 2.56.1',
   };
 
   const result = sut(answers);
@@ -512,4 +516,32 @@ test('Given flat-shape insert answers, when emit→join→parse runs, then pipel
   assert.equal(entry.gate, 'echo ok', 'gate must be top-level sibling');
   assert.equal('phase' in entry, false, 'no nested phase wrapper must exist');
   assert.equal('archetype' in entry, false, 'no archetype key must exist');
+});
+
+// ─── the reference ───────────────────────────────────────────────────────────
+
+test('Given answers reference, when emitManifest runs, then frontmatter.reference is that text', () => {
+  const sut = emitManifest;
+
+  const result = sut({ name: 'ci', reference: 'git 2.56.1' });
+
+  assert.equal(result.frontmatter.reference, 'git 2.56.1');
+});
+
+for (const [name, answers] of [['no reference', { name: 'ci' }], ['an empty reference', { name: 'ci', reference: '' }]]) {
+  test(`Given answers with ${name}, when emitManifest runs, then frontmatter has no reference key`, () => {
+    const sut = emitManifest;
+
+    const result = sut(answers);
+
+    assert.equal(Object.hasOwn(result.frontmatter, 'reference'), false);
+  });
+}
+
+test('Given skills/init/SKILL.md, when read, then the Tier-0 catalog asks for the reference and emits the reference key', () => {
+  const sut = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skills', 'init', 'SKILL.md');
+
+  const result = readFileSync(sut, 'utf8').split('\n');
+
+  assert.ok(result.includes('| reference | "Does this product copy the behaviour of another tool? (name and version, e.g. `git 2.56.1`, or leave empty)" | `reference: <text>` |'));
 });

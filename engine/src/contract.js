@@ -179,11 +179,26 @@ function renderPhaseToolsLine(manifest, phaseId) {
 }
 
 /**
+ * Render the line naming the tool whose behaviour the product copies, or null when
+ * the manifest names none or the phase carries no escalation bundle. The value is
+ * not checked here: manifest-lint refuses a bad one. The execution mode plays no part.
+ *
+ * @param {{ reference?: string }|null|undefined} manifest
+ * @param {{ contract: string[] }} descriptor
+ * @returns {string|null}
+ */
+function renderReferenceLine(manifest, descriptor) {
+  if (!manifest?.reference || !descriptor.contract.includes('escalation')) return null;
+  return `Reference: the product must match ${manifest.reference}. Run it to pin a behaviour, never quote it from memory. Its observed behaviour is the default answer. A pinned row is a source, cited as REFERENCE(<pin row>), and it ranks above the owner's instructions. A recommendation that departs from it is a conflict (a), unless a ruling, a precedent or a doctrine entry already settles that departure.`;
+}
+
+/**
  * Assemble the engine-owned injected contract block for a single phase.
  *
  * Assembly order (fixed):
  *   [U core]
  *   [bundle(s) named by descriptor.contract, in list order]
+ *   [reference line, when the manifest names one and the phase has the escalation bundle]
  *   [derived retrieval note]
  *   [manifest global context verbatim]
  *   [manifest per-phase context verbatim]
@@ -200,7 +215,7 @@ function renderPhaseToolsLine(manifest, phaseId) {
  * untrusted end-user data.
  *
  * @param {{ id: string, contract: string[], archetype?: string, turn_budget?: number|null }} descriptor
- * @param {{ context?: unknown, phases?: Record<string, { context?: unknown, tools?: unknown, turn_budget?: number }> }|null|undefined} manifest
+ * @param {{ context?: unknown, reference?: string, phases?: Record<string, { context?: unknown, tools?: unknown, turn_budget?: number }> }|null|undefined} manifest
  * @param {{ core: string, producer: string, construction: string, 'harness-read': string, 'harness-exec': string, delivery: string, refinement: string, escalation: string }} fragments
  * @param {{ execution?: string }} opts
  * @returns {string}
@@ -221,6 +236,9 @@ export function assembleContract(descriptor, manifest, fragments, opts) {
     }
     sections.push(fragments[bundleName]);
   }
+
+  const referenceLine = renderReferenceLine(manifest, descriptor);
+  if (referenceLine) sections.push(referenceLine);
 
   sections.push(deriveRetrievalNote());
 

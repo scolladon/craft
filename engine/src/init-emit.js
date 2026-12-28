@@ -29,6 +29,7 @@ import { dump } from 'js-yaml';
  * @property {{ source: string, ref: string }} [memory]  - Memory source/ref → memory.
  * @property {{ always?: string[], ask?: string[], never?: string[] }} [policy] - Policy verdicts.
  * @property {string}   [context]    - Global context path → context.
+ * @property {string}   [reference]  - Name and version of the tool the product copies → reference.
  * @property {Object}   [phaseContext] - Phase→path map → phases.<id>.context.
  * @property {Object}   [override]   - Phase→path map → phases.<id>.override.
  * @property {Object}   [role]       - Phase→path map → phases.<id>.role.
@@ -125,6 +126,7 @@ export function emitManifest(answers) {
   if (answers.memory) frontmatter.memory = { ...answers.memory };
   if (answers.policy) frontmatter.policy = { ...answers.policy };
   if (answers.context) frontmatter.context = answers.context;
+  if (answers.reference) frontmatter.reference = answers.reference;
   if (answers.dod) frontmatter.paths = { dod: answers.dod };
 
   return { frontmatter, prose: PROSE_HEADER };
