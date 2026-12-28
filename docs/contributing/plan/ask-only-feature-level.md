@@ -231,7 +231,8 @@ section 2. No exported symbol.
 - Step 2: its opening "2. **Escalated candidates → user conversation.**" stays on its line, since the tests
   slice on it. The `ESCALATED(` paragraph of section 6 follows that opening, before "Per escalated
   candidate:".
-- A new last section, "Found gap", from section 5, at the end of the file.
+- A new section file, skills/decisions/found-gap.md, from section 5. It is not in the skill itself: the
+  entry output of the phase has to stay under 28,000 characters. test/craft-root-shim.test.js lists it.
 - Two sentences the design did not list, and that the new test makes incomplete:
   - Preamble 3 opens with "Six sources rank the options: …". After the sentence that ends "the code's own
     patterns.", add "With a `Reference:` line in the contract block, a pinned row is a seventh."
@@ -451,9 +452,9 @@ Files edited:
 - `test/model-retry-token.test.js`
 
 Design: sections 5 (its second block) and 6. No exported symbol. Part 3 landed both tokens and the section
-"Found gap" in the decisions skill.
+"Found gap", the file skills/decisions/found-gap.md.
 
-**Bound.** The run skill holds at most 45,000 characters: 44,995 today, 44,948 after this part. Do the two
+**Bound.** The run skill holds at most 45,000 characters: 44,995 today, 44,928 after this part. Do the two
 cuts and the additions in one edit session, then check with `wc -m`. A test in test/run-skill-split.test.js
 fails above the bound.
 
@@ -500,7 +501,7 @@ escaped, `<a\|b\|c\|d>`. VERDICT_PHRASES in fold-followups.test.js is read again
 
 ```js
   'The first rule that fits decides:',
-  'An in-scope finding whose fix needs a new decision is a candidate: triage it by **Found gap** of `craft:decisions`, printed with `skill-text.sh decisions` when it is not in the context.',
+  'An in-scope finding whose fix needs a new decision is a candidate: triage it by **Found gap** of `craft:decisions`, printed with `skill-text.sh decisions found-gap`.',
   'Adopted: fold it with a ruling recorded through the decisions flow.',
   'A case fires: ask through the blocker protocol, then fold it the same way',
   'defer it with reason needs its own decision',

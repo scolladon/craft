@@ -213,9 +213,11 @@ An older craft refuses a register that holds the new token, as it did for `OWNER
 
 ### 5. A found gap
 
-`skills/decisions/SKILL.md` gains a last section, so the run skill holds only the route:
+The decisions skill gains a section file, `skills/decisions/found-gap.md`, so the run skill holds only the
+route. It is a file of its own because the entry output of `decisions` has 28,000 characters for its
+contract, its lessons and its skill, and this text is read at another moment:
 
-```
+````
 ## Found gap
 
 The run skill sends here, from any phase, an in-scope finding whose fix needs a choice. The
@@ -223,13 +225,19 @@ candidate is that choice, never whether to fold or to defer. State it as a row: 
 recommendation, a level and a basis. Triage it by step 1, with the contract block of this phase:
 when the block is not in the context, make the call of Preamble 4.
 
+The steps named here are those of the decisions skill. When it is not in the context, print it first:
+
+```
+"${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" decisions
+```
+
 - Adopted: write its register line as step 5 says, then fold the finding.
 - A case fires: ask as step 2 says. One of the options may be to defer the finding. Record the answer
   as step 5 says.
 
 The ledger lines carry the phase in flight. When the choice turns on the reference, run the reference
 and add the pinned row to the design doc first.
-```
+````
 
 In the invariant of `skills/run/SKILL.md`, "It is never folded or deferred silently." is followed by "The
 first rule that fits decides:", and the two bullets on a new decision and on a probe swap places:
@@ -238,9 +246,9 @@ first rule that fits decides:", and the two bullets on a new decision and on a p
   - An in-scope finding whose fix needs a paid or live probe, waits on an external
     trigger, or adds feature behaviour is deferred.
   - An in-scope finding whose fix needs a new decision is a candidate: triage it by **Found gap** of
-    `craft:decisions`, printed with `skill-text.sh decisions` when it is not in the context. Adopted:
-    fold it with a ruling recorded through the decisions flow. A case fires: ask through the blocker
-    protocol, then fold it the same way, or defer it with reason needs its own decision.
+    `craft:decisions`, printed with `skill-text.sh decisions found-gap`. Adopted: fold it with a
+    ruling recorded through the decisions flow. A case fires: ask through the blocker protocol, then
+    fold it the same way, or defer it with reason needs its own decision.
 ```
 
 The order matters. A finding that adds feature behaviour and also needs a choice cannot be folded, so
@@ -291,12 +299,12 @@ neither. `scripts/run-ledger.sh` does not change: `append` takes any one-line re
 
 | Edit | Characters |
 |---|---|
-| the found-gap bullets of section 5 | +145 |
+| the found-gap bullets of section 5 | +125 |
 | "The first rule that fits decides:" and its indent | +36 |
 | the token row below, before the `MEMORY-RETRACT(` row | +198 |
 | cut the paragraph "`design` and `review` are already concern-named … dispatched verbatim (step 2)." before **Walk error paths**: walk step 2 already says each of its facts | −312 |
 | cut "(This block is the Execution port's spawn verb — the Claude binding. See docs/contributing/specs/execution.md.)": it instructs nobody | −114 |
-| **Total** | **44,948** |
+| **Total** | **44,928** |
 
 ```
 | `ESCALATED(<key>): <a\|b\|c\|d> <level> — <what collides>`, `COVERED(<key>): <level> — <what changes>` | `craft:decisions` steps 1 and 2, in any phase; `ESCALATED(` before its question is shown |
