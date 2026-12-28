@@ -45,8 +45,10 @@ craft externalizes the delivery loop so it survives the transcript:
 - **Never commit on red.** The engine runs your repo's gate at every cadence boundary.
   Non-negotiable.
 - **Decisions are yours, captured as rulings.** craft settles a design choice from your rulings,
-  doctrine, instructions, code and the rules you mark public in your own file. It asks you when its pick conflicts with a ruling or a doctrine
-  entry, when the choice is irreversible or outward-facing, or when two values you hold collide.
+  doctrine, instructions, code and the rules you mark public in your own file. It asks you when its pick conflicts with a ruling, a doctrine
+  entry or the reference your product copies, when the choice is irreversible, when two values you hold
+  collide on what the feature does, or when it changes a contract others consume and no source ranks the
+  options.
   Every pick is recorded, and you can veto it in the PR.
 - **Review and validation are real phases**, not vibes — configurable dimensions,
   convergence rounds, and triage, each gating the PR.
@@ -112,7 +114,7 @@ try `/craft:review` on a branch, or `/craft:run` on a brief.
 
 workspace       → feature branch + isolated git worktree, deps installed
 design          → designer agent writes the design doc, self-reviews to convergence
-decisions   🧑  → you rule on conflicts, irreversible choices and colliding values; the rest are adopted with their basis and listed in the PR
+decisions   🧑  → you rule on conflicts, irreversible choices, colliding feature values and public contracts no source settles; the rest are adopted with their basis and listed in the PR
 planning        → TDD plan split into parts, each with its own pre-chewed context block
 implementation  → one implementer agent per part; RED → GREEN → REFACTOR; one commit per part
 review          → parallel reviewers, one dimension each; fixes applied until convergence

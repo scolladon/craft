@@ -1,6 +1,6 @@
 ---
 name: decisions-asks-real-antagonism
-description: The decisions phase asks when two values the owner holds pick different options and nothing ranks them.
+description: The decisions phase asks when two values the owner holds pick different options on what the feature does and nothing ranks them.
 tags: [phase]
 max_turns: 15
 timeout_seconds: 600

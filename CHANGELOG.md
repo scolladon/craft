@@ -7,6 +7,16 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Added
+- A manifest can name the tool your product copies: `reference: git 2.56.1`. Its observed behaviour is then the default answer of the design and decisions phases, a pinned row is a source that ranks above your instructions, and a pick that departs from it is asked unless a ruling settles it. `craft:init` asks for it.
+- A ruling can rest on `REFERENCE(<pin row>)`. An older craft refuses a register that holds it.
+- The run ledger holds one `ESCALATED(` line per question of the escalation test and one `COVERED(` line per adopted pick that changes a contract. The PR body gives the number of questions per case and lists the adopted contract picks first.
+
+### Changed
+- craft asks you fewer questions. A change of a public contract is adopted when a source ranks its options with the recommended pick, and is asked only when none does. A choice between two values is asked only on what the feature does, never on mechanics. An irreversible choice is always asked.
+- Each decision row carries a level: `story`, `contract` or `mechanics`. A design doc with no level still passes its lint, and the decisions phase judges the level.
+- A gap found during a run whose fix needs a choice passes the same test. It no longer goes to you each time.
+
 ### Fixed
 - A fixer or a part implementer no longer waits on the full gate when the run's brief or the repo's own docs ask for it before every commit. It commits on the targeted gate, and the session runs the full gate after the last part, once per review round and before the push. A commit can then be red on the full gate until that run, and a red round gate goes to a fresh fixer.
 - The text of a `context:` file now reaches the agents. The contract block held only its path, so an agent saw your rules only when it chose to open the file. This holds for the global key and for `phases.<id>.context`. The `context`, `tools` and `turn_budget` of a phase named by its old name, such as `docs`, now reach its agents too. A context file that craft cannot read now stops the phase, with a message that names the key and the file: commit the file, because a run in a worktree sees only committed files. Write such a file for the middle of a prompt: a line like "stop reading here" would hide what follows it.
