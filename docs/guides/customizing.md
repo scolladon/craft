@@ -191,7 +191,7 @@ Sample: [`hygiene-gate/`](../../examples/hygiene-gate/)
 |---|---|---|---|
 | **skip** a phase *(Tier 0)* | drop a step; dependency-checked | over-skipping erodes guarantees (refused if it strands a consumer) | [`skip-phase/`](../../examples/skip-phase/) |
 | **required** *(Tier 0)* | pin a phase so craft never auto-skips it — `phases.<id>.required: true` forces the phase to run even when craft's necessity evaluation would otherwise skip it. Does not override an explicit `pipeline.skip` or `enabled: false` (the operator's own waiver still wins); setting both `required: true` and a `pipeline.skip` for the same phase is a manifest-lint error. | over-pinning forfeits the cost saving that auto-skip provides | [`phase-required/`](../../examples/phase-required/) |
-| **context file** (global / per-phase) *(Tier 1)* | additive constraints, contract-safe | drift if unmaintained | [`karpathy-as-context/`](../../examples/karpathy-as-context/) |
+| **context file** (global / per-phase) *(Tier 1)* | additive constraints, contract-safe: the text of the file goes into the contract block of every agent, or of one phase. The path is relative to the folder above the one that holds the manifest: the repository root for `.claude/workflow.md`. Commit the file, because a run in a worktree sees only committed files | drift if unmaintained; a file that craft cannot read stops the phase | [`karpathy-as-context/`](../../examples/karpathy-as-context/) |
 | **insert** a phase *(Tier 1)* | a new SE step with full guarantees | you supply its procedure | [`everything-claude-toolkit/`](../../examples/everything-claude-toolkit/) † |
 | **reorder** (pipeline op) *(Tier 1)* | change phase sequence; dependency-checked | must not strand a consumer — refused/flagged if it does | [`pipeline-reorder/`](../../examples/pipeline-reorder/) |
 | **extends** — derived local plugin *(Tier 2)* | register phases/agents/profiles/backlog-adapters from your own plugin | deepest power; shareable; versioned; most setup; depends on cross-plugin dispatch | [`derived-plugin/`](../../examples/derived-plugin/) |
@@ -689,9 +689,9 @@ Landing at user scope while a local config of the same name already exists **war
 copy shadows it at read time, per the resolution order above) but still lands — it never silently
 overwrites the local file.
 
-A user-scope config must be self-contained: it is linted against `~/.claude` before the move, so a
-config carrying a repo-relative file reference (e.g. `context: docs/house-rules.md`) is rejected
-before it ever reaches user scope. Stick to repo-agnostic knobs for a user-scope config —
+A user-scope config must be self-contained: its file references resolve from your home folder, not from the
+repository, so one that carries a repo-relative reference (e.g. `context: docs/house-rules.md`) is
+rejected before the move, unless your home folder holds a file at that path. Stick to repo-agnostic knobs for a user-scope config —
 `pipeline.skip`, `models.*`, `policy` verdicts, `phases.<id>.execution`/`role`/`harness`, and
 similar — anything file-ref-bearing belongs at local scope instead.
 

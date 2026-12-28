@@ -23,6 +23,16 @@ function toStringArray(value) {
 }
 
 /**
+ * The paths that a file-ref value names: a scalar or an array, without its absent sentinels.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export function fileRefPaths(value) {
+  if (isAbsentPath(value)) return [];
+  return toStringArray(value).filter((path) => !isAbsentPath(path));
+}
+
+/**
  * Check a single file-ref value, accumulating an error on miss.
  * Handles scalar string or array of strings; skips absent sentinels.
  *
@@ -32,9 +42,7 @@ function toStringArray(value) {
  * @param {string[]} errors - accumulator
  */
 export function checkFileRef(label, value, fileExists, errors) {
-  if (isAbsentPath(value)) return;
-  for (const path of toStringArray(value)) {
-    if (isAbsentPath(path)) continue;
+  for (const path of fileRefPaths(value)) {
     if (!fileExists(path)) {
       errors.push(`${label} references missing file: ${path}`);
     }

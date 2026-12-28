@@ -1,6 +1,6 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import os from 'node:os';
@@ -146,14 +146,17 @@ describe('resolvePipeline(manifestPath) — committed-manifest thread', () => {
     );
   });
 
-  it('Given manifest context value, when assembleBlock(id, manifestPath) called, then assembled block contains manifest context value verbatim', async () => {
+  it('Given a manifest that names a context file, when assembleBlock(id, manifestPath) called, then assembled block contains the text of the context file', async () => {
     if (!tmpDir) tmpDir = mkdtempSync(join(os.tmpdir(), 'craft-pi-engine-test-'));
-    const ctxManifestPath = join(tmpDir, 'ctx-manifest.md');
+    const root = mkdtempSync(join(tmpDir, 'ctx-'));
+    mkdirSync(join(root, '.claude'));
+    writeFileSync(join(root, 'house-rules.md'), PI_CTX_MARKER, 'utf8');
+    const ctxManifestPath = join(root, '.claude', 'workflow.md');
     writeFileSync(ctxManifestPath, [
       '---',
       'gates:',
       '  phase: "node --test"',
-      `context: ${PI_CTX_MARKER}`,
+      'context: house-rules.md',
       '---',
       '# probe',
     ].join('\n'), 'utf8');

@@ -1,9 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { canonicalPhases } from './alias-map.js';
+import { safeLabel } from './cli-io.js';
 import { parseManifestContent } from './frontmatter.js';
 import { parsePipeline } from './descriptor.js';
 import { assembleContract } from './contract.js';
+import { fileRefPaths } from './manifest-file-ref.js';
+import { buildReadFile } from './manifest-lint-main.js';
 import { BUNDLE_VOCAB } from './graph.js';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
@@ -127,6 +131,33 @@ function resolveDescriptor(descriptorId, descriptorJsonSource, defaultDescriptor
   return { descriptor, descriptors: defaultDescriptors };
 }
 
+/** The text of each context file that `value` names, read from the root that manifest-lint checks it against. */
+function contextTexts(label, value, readFile) {
+  return fileRefPaths(value).map((path) => {
+    const text = readFile(path);
+    if (text === null) throw new Error(`${safeLabel(label)} references an unreadable file: ${safeLabel(path)}`);
+    return text;
+  });
+}
+
+/**
+ * The manifest with the text of its context files in place of their paths, for the phase to assemble alone.
+ *
+ * @param {{ context?: unknown, phases?: Record<string, object> }} manifest
+ * @param {string} phaseId
+ * @param {(path: string) => string|null} readFile
+ */
+function withContextTexts(manifest, phaseId, readFile) {
+  const phases = canonicalPhases(manifest.phases);
+  const phase = phases[phaseId];
+  const phaseContext = contextTexts(`phases.${phaseId}.context`, phase?.context, readFile);
+  return {
+    ...manifest,
+    context: contextTexts('context', manifest.context, readFile),
+    phases: { ...phases, [phaseId]: { ...phase, context: phaseContext } },
+  };
+}
+
 /**
  * Main entry point for contract-assemble logic.
  * All I/O is injected via `io`; returns an exit code — never calls process.*.
@@ -165,15 +196,21 @@ export function main(argv, io) {
     return 2;
   }
 
-  // The manifest `context:` is injected verbatim as trusted operator input. The caller
+  // The text of each `context:` file is injected verbatim as trusted operator input. The caller
   // MUST have run manifest-lint against this path and confirmed exit 0 first —
-  // manifest-lint is the only validation gate for `context:` content (run/load.md step 1).
+  // manifest-lint is the validation gate of the manifest (run/load.md step 1).
   let manifest = {};
   if (manifestPath) {
     try {
       manifest = parseManifestContent(readFileSync(manifestPath, 'utf8')) ?? {};
     } catch (err) {
       io.stderr.write(`contract-assemble: failed to parse manifest: ${err.message}\n`);
+      return 2;
+    }
+    try {
+      manifest = withContextTexts(manifest, descriptorId, buildReadFile(resolve(manifestPath)));
+    } catch (err) {
+      io.stderr.write(`contract-assemble: ${err.message}\n`);
       return 2;
     }
   }

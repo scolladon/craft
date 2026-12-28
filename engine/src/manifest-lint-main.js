@@ -50,7 +50,7 @@ export function buildFileExists(manifestAbsPath) {
 }
 
 /**
- * Build the readFile closure for structured DoD sidecar validation.
+ * Build the readFile closure for a file that the manifest names: the DoD sidecar, a context file.
  * ROOT is two directories above the manifest file (same root as buildFileExists).
  * Returns the file content on success, null on any read error.
  *

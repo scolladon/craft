@@ -8,12 +8,12 @@ kind: trap
 trigger: an engine test imports a file that lives outside the engine folder
 evidence:
   - test/package.json
-  - engine/stryker.conf.json:47
+  - engine/stryker.conf.json:48
   - engine/test/run-rebuild.bin.test.js:13
 source: { run: bookkeeping-calls, phase: validation, date: 2026-12-25 }
 status: active
 supersedes: []
-last-verified: 2026-12-26
+last-verified: 2026-12-27
 ---
 # 038 — A file outside the engine takes the engine's module type in the mutation sandbox
 
@@ -33,4 +33,4 @@ Stryker copies the whole repo into `engine/.stryker-tmp`. Every copied file then
 
 ## Evidence
 
-`engine/test/run-rebuild.bin.test.js:13` imports `test/helpers/craft-run.js`, and `engine/stryker.conf.json:47` puts the sandbox under `engine/`. Remove `test/package.json`: `node --test` on that file still passes, and `engine/node_modules/.bin/stryker run engine/stryker.conf.json --dryRunOnly` fails with `The requested module '../../test/helpers/craft-run.js' does not provide an export named 'default'`.
+`engine/test/run-rebuild.bin.test.js:13` imports `test/helpers/craft-run.js`, and `engine/stryker.conf.json:48` puts the sandbox under `engine/`. Remove `test/package.json`: `node --test` on that file still passes, and `engine/node_modules/.bin/stryker run engine/stryker.conf.json --dryRunOnly` fails with `The requested module '../../test/helpers/craft-run.js' does not provide an export named 'default'`.

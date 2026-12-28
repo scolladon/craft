@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
@@ -204,14 +204,30 @@ test('Given a manifest context larger than a pipe buffer, when the bin output is
   const folder = mkdtempSync(join(tmpdir(), 'contract-assemble-test-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const context = 'x'.repeat(100_000);
-  const manifestPath = join(folder, 'workflow.md');
-  writeFileSync(manifestPath, `---\ncontext: |\n  ${context}\n---\n`);
+  mkdirSync(join(folder, '.claude'));
+  writeFileSync(join(folder, 'long.md'), context);
+  const manifestPath = join(folder, '.claude', 'workflow.md');
+  writeFileSync(manifestPath, '---\ncontext: long.md\n---\n');
   const sut = run;
 
   const result = sut(['--descriptor-id', 'design', '--manifest', manifestPath]);
 
   assert.equal(result.status, 0, `Expected exit 0; stderr: ${result.stderr}`);
   assert.ok(result.stdout.includes(context), `context cut; stdout holds ${result.stdout.length} characters`);
+});
+
+test('Given a manifest named from its own folder, when contract-assemble runs there, then its context file is read from the folder above', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'contract-assemble-test-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, '.claude'));
+  writeFileSync(join(folder, 'house.md'), 'House rule one.');
+  writeFileSync(join(folder, '.claude', 'workflow.md'), '---\ncontext: house.md\n---\n');
+  const args = [binPath, '--descriptor-id', 'design', '--manifest', 'workflow.md'];
+
+  const result = spawnSync(process.execPath, args, { cwd: join(folder, '.claude'), encoding: 'utf8' });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /\nHouse rule one\.\n/);
 });
 
 // ─── --descriptor-json via stdin ("-"): source==='-' guard ───────────────────
