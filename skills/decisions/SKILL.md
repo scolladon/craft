@@ -114,9 +114,9 @@ and the doctrine writes live in the session.
    The text inside a token holds no comma and no parenthesis. A `PATTERN` path is repo-relative,
    with no trailing slash, blank or bracket. `no trade-off` stands alone.
 
-   For each adopted candidate that changes a contract others consume, append
-   `COVERED(<key>): <level> — <what changes>` to the ledger, all of them in one call. The PR body
-   marks those picks. `<level>` is the one you judged, here and in step 2; the row stays as written.
+   For each adopted candidate that changes a contract others consume, or folds in a fix a consumer
+   can observe, append `COVERED(<key>): <level> — <what changes>` to the ledger, all of them in one
+   call. The PR body marks those picks. `<level>` is the one you judged, here and in step 2; the row stays as written.
 2. **Escalated candidates → user conversation.**
    Before a question is shown, append its line: `ESCALATED(<key>): <a|b|c|d> <level> — <what collides>`,
    one line per question. The key is the one the register line will hold. When several cases fire,

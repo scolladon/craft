@@ -26,6 +26,7 @@ const COVERED_FORM = 'COVERED(<key>): <level> — <what changes>';
 const QUESTION_TOKEN_PREFIXES = ['ESCALATED(', 'COVERED('];
 const QUESTION_TABLE_EMITTER = '`craft:decisions` steps 1 and 2, in any phase; `ESCALATED(` before its question is shown';
 const QUESTION_SPEC_PHRASES = [
+  'one line per adopted candidate that changes a contract others consume, or folds in a fix a consumer can observe, all in one append',
   'names the first in letter order',
   'The phase column is the phase in flight',
   'Both lines follow the limit of `RULE(<key>)`',

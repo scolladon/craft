@@ -145,8 +145,8 @@ The tokens below are greppable only: no regex row, and `run-state` does not cons
   names the first in letter order. A key that already has its line is not appended again, so a resumed run
   writes no second line. The `documentation` phase counts these lines per case in the PR body.
 - `COVERED(<key>): <level> — <what changes>` — emitted by `craft:decisions` step 1, after triage, one line
-  per adopted candidate that changes a contract others consume, all in one append. The phase column is
-  the phase in flight. The `documentation` phase lists those picks first and marks them.
+  per adopted candidate that changes a contract others consume, or folds in a fix a consumer can observe,
+  all in one append. The phase column is the phase in flight. The `documentation` phase lists those picks first and marks them.
   Both lines follow the limit of `RULE(<key>)`: no name of a person or a client, no link, no absolute
   path, no path outside the repository and no private fact, no secret and no env assignment.
 - `MEMORY-RETRACT(<concern>): <merge-key>` — emitted by the phase that owns a concern's
