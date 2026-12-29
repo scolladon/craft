@@ -7,6 +7,9 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Fixed
+- An adopted pick that folds in a fix your users can observe now gets its `COVERED(` line, so the PR body marks it for your veto. Such a pick could be listed with no mark.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

@@ -418,7 +418,7 @@ test('Given the decisions skill step 6, when read, then a ruling against a row r
 });
 
 const COVERED_RULES = [
-  ['an adopted contract change gets its line', 'For each adopted candidate that changes a contract others consume, append `COVERED(<key>): <level> — <what changes>` to the ledger, all of them in one call.'],
+  ['an adopted contract change or folded fix gets its line', 'For each adopted candidate that changes a contract others consume, or folds in a fix a consumer can observe, append `COVERED(<key>): <level> — <what changes>` to the ledger, all of them in one call.'],
   ['the PR body marks those picks', 'The PR body marks those picks.'],
   ['the line holds the judged level', '`<level>` is the one you judged, here and in step 2; the row stays as written.'],
 ];
