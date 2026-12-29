@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [4.3.1] - 2026-12-29
+
 ### Fixed
 - An adopted pick that folds in a fix your users can observe now gets its `COVERED(` line, so the PR body marks it for your veto. Such a pick could be listed with no mark.
 
@@ -188,7 +190,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v4.3.0...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v4.3.1...HEAD
+[4.3.1]: https://github.com/scolladon/craft/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/scolladon/craft/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/scolladon/craft/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/scolladon/craft/compare/v4.0.0...v4.1.0
