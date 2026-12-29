@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-29
+
 ### Added
 - A manifest can name the tool your product copies: `reference: git 2.56.1`. Its observed behaviour is then the default answer of the design and decisions phases, a pinned row is a source that ranks above your instructions, and a pick that departs from it is asked unless a ruling settles it. `craft:init` asks for it.
 - A ruling can rest on `REFERENCE(<pin row>)`. An older craft refuses a register that holds it.
@@ -183,7 +185,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v4.3.0...HEAD
+[4.3.0]: https://github.com/scolladon/craft/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/scolladon/craft/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/scolladon/craft/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/scolladon/craft/compare/v3.0.1...v4.0.0
