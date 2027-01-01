@@ -67,11 +67,15 @@ The valid bindings are **`{ claude, pi, opencode, copilot, codex, aider }`**.
   the vendor-neutral `UsageEvent` shape.
 - **Path resolution**: the `~/.claude/projects` location and the cwd-to-dashes slug mapping live
   exclusively here; the core never sees an absolute path.
-- **Two-level discovery**: `engine/src/observability/adapters/claude/discovery.js` exports
-  `discover({ listDir, readText }) → { entries, unreadable }`, a pinned two-level walk —
-  `<root>/*.jsonl` (main-loop) plus `<root>/<sessionId>/subagents/agent-*.jsonl` (sub-agent) —
-  that performs no I/O of its own. `listDir`/`readText` are front-door-owned, already
-  realpath-contained ports; `discover` only ever names relative paths, so it holds no
+- **Pinned discovery** (R-962): `engine/src/observability/adapters/claude/discovery.js` exports
+  `discover({ listDir, readText }) → { entries, unreadable }`, a walk of three named paths and never
+  a generic recursion — `<root>/*.jsonl` (main-loop), `<root>/<sessionId>/subagents/agent-*.jsonl`
+  (sub-agent) and `<root>/<sessionId>/subagents/workflows/<dir>/agent-*.jsonl` (an agent that a
+  workflow started, labelled and counted like any sub-agent) — that performs no I/O of its own.
+  Every child of `workflows/` is walked, whatever its name; a directory inside it is not entered.
+  Two neighbours are left out: the `journal.jsonl` of a workflow directory holds no token count, and
+  `subagents/model-calls/` holds no agent transcript. `listDir`/`readText` are front-door-owned,
+  already realpath-contained ports; `discover` only ever names relative paths, so it holds no
   path-resolution power of its own and is unit-testable against fakes with zero filesystem.
 - **Sidecar labelling, not rollups** (R-328): rollups are never read, for tokens or for
   labels. Each sub-agent transcript's role/phase comes from the adjacent
@@ -282,10 +286,11 @@ per-source file matcher.
 - A missing, empty, or unreadable transcript source returns an empty `UsageEvent[]`; `aggregate`
   emits `{ schemaVersion: 1, runs: [], note: 'no events provided' }`. No error is thrown.
 - A transcript line that fails to parse is skipped silently; the surrounding lines are unaffected.
-- The claude binding's two-level discovery adds four more counted-fallback branches, each
+- The claude binding's pinned discovery adds four more counted-fallback branches, each
   surfaced as its own stderr line and none affecting the exit code: a sub-agent transcript whose
-  `agentType` cannot be resolved from its sidecar (unlabelled), an unreadable `subagents/`
-  directory, a discovered path refused by read containment, and a transcript that failed to open
+  `agentType` cannot be resolved from its sidecar (unlabelled), a directory that was named and cannot
+  be listed (`subagents/`, its `workflows/` child, or any child of `workflows/`; what was listed is
+  kept), a discovered path refused by read containment, and a transcript that failed to open
   or parse. Every one degrades to a recorded fallback, never a throw.
 - An unpriced model (not in the price table) produces a group with `cost.priced: null`; the
   `relative` cost (total token count) is always present.
