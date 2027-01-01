@@ -354,8 +354,9 @@ workflow keeps its totals. Test 5 is red on `HEAD`. It also proves the real port
 
 Tests 6 and 8 are red on `HEAD`. Test 7 is green there, and red on the whole-folder count of row 8 (c).
 Test 9 is green there, and guards the null listing in `scopeToSession`. Test 10 is green there too. Once
-the listing is narrowed, it is the only test that fails when the exact match of `selectMainEntries` is
-dropped: the two tests that caught it on `HEAD` no longer reach that line.
+the listing is narrowed, seven tests fail when the exact match of `selectMainEntries` is forced true:
+test 10 and six existing compaction tests. Test 10 is the only one that fails when the match is loosened
+to any main transcript of the listing.
 
 ### Mutants
 
@@ -387,7 +388,8 @@ and 5 were not needed for any kill.
 | `?.` to `.`; `?? null` dropped | 9 only |
 | `?? null` to `&& null` | 6, 9, existing |
 | `sourceKind` filter of `partitionEntries` dropped | existing compaction tests |
-| exact match of `selectMainEntries` dropped | 10 only |
+| exact match of `selectMainEntries` forced true | 10 and six existing compaction tests |
+| exact match of `selectMainEntries` loosened to any main transcript of the listing | 10 only |
 | `unreadable > 0` to `>=` | existing clean-run tests |
 | `unreadable > 0` to `<`, or forced false | 6, 8 |
 | `failed`, `refused`: sum sign, `\|\|`, each clause, each `>` | existing |

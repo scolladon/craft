@@ -515,7 +515,7 @@ The rows, the stdout and the exit code do not change. The new line holds no path
 | 8, no session | RED | same: no line, where one with 2 is expected |
 | 7, healthy session | GUARD | passes now because nothing prints the count. It fails on a count of the whole folder |
 | 9, absent folder | GUARD | passes now because `discover` accepts a `null` root listing. It protects that `null` in the narrowed listing |
-| 10, a session named like a main transcript | GUARD | passes now. After Edit D it is the only test that fails when the exact match of `selectMainEntries` is dropped |
+| 10, a session named like a main transcript | GUARD | passes now. After Edit D it fails with six existing compaction tests when the exact match of `selectMainEntries` is forced true, and alone when the match is loosened to any main transcript of the listing |
 
 `compactedTree()` and `compactionLines(io)` exist in the test file, above its compaction tests.
 
@@ -670,7 +670,8 @@ The comment above the function ("Exact relPath, never a prefix…") stays.
 Run the file. Everything passes, with no edit to an existing test.
 
 Check Edit D by hand, then undo the check: replace `entry.relPath === mainRelPath` by `true` and run the
-file. Expect test 10 to fail. Restore the line and run the file again: everything passes.
+file. Expect test 10 to fail, with six existing compaction tests. Restore the line and run the file again:
+everything passes.
 
 **Step 3. REFACTOR.** Comments and pages in step.
 
