@@ -846,3 +846,9 @@ ask-only-feature-level implementation turns=95 tool_calls=171 tokens=4964908 dur
 ask-only-feature-level planning turns=13 tool_calls=33 tokens=2315176 duration_ms=468491 cache_read=1998806 cache_creation=257031 output=59313 avg_ctx=173528 equiv=817760
 ask-only-feature-level review turns=43 tool_calls=80 tokens=3125194 duration_ms=869876 cache_read=2525786 cache_creation=547357 output=51965 avg_ctx=71470 equiv=1196686
 ask-only-feature-level validation turns=9 tool_calls=9 tokens=403752 duration_ms=85798 cache_read=342302 cache_creation=54241 output=7191 avg_ctx=44062 equiv=138004
+reviewer-brief decisions turns=4 tool_calls=8 tokens=112395 duration_ms=16900 cache_read=71337 cache_creation=39095 output=1955 avg_ctx=27610 equiv=65785
+reviewer-brief design turns=13 tool_calls=36 tokens=1654722 duration_ms=298913 cache_read=1452821 cache_creation=169908 output=31967 avg_ctx=124827 equiv=517528
+reviewer-brief documentation turns=7 tool_calls=7 tokens=178206 duration_ms=19898 cache_read=149383 cache_creation=26792 output=2017 avg_ctx=25170 equiv=58527
+reviewer-brief implementation turns=16 tool_calls=32 tokens=537684 duration_ms=104568 cache_read=460755 cache_creation=68989 output=7908 avg_ctx=33111 equiv=171884
+reviewer-brief planning turns=7 tool_calls=15 tokens=490693 duration_ms=167017 cache_read=393398 cache_creation=84547 output=12734 avg_ctx=68280 equiv=208708
+reviewer-brief review turns=18 tool_calls=27 tokens=714532 duration_ms=210421 cache_read=500165 cache_creation=205694 output=8637 avg_ctx=39216 equiv=350355
