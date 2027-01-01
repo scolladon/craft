@@ -12,11 +12,11 @@ evidence:
   - engine/src/run-progress.js:166
   - engine/test/run-progress.test.js:396
   - engine/src/run-state.js:279
-  - engine/test/run-state.test.js:734
+  - engine/test/run-state.test.js:743
 source: { run: doctrine-learning, phase: validation, date: 2026-12-22 }
 status: active
 supersedes: []
-last-verified: 2026-12-28
+last-verified: 2027-01-01
 ---
 # 025 — A hunk inside a multi-line literal gets no mutant
 
@@ -43,4 +43,4 @@ Stryker keeps a mutant only when all of it lies inside the range. A literal has 
 
 `engine/src/run-progress.js:166` passes three arguments to a pure function. A run over the whole calling function instruments 13 mutants, all killed, and none swaps an argument. Put `[]` in place of `ids` there and 31 of 31 tests stayed green. The test at `engine/test/run-progress.test.js:396` now fails on it.
 
-`engine/src/run-state.js:279` keeps a record when its phase matches `&&` its text starts with the token. A run over it reports every mutant killed: Stryker swaps `startsWith` for `endsWith` and never drops the call. Put `true` in its place and every engine test stayed green, while the holder became `null`. The test at `engine/test/run-state.test.js:734` now fails on it.
+`engine/src/run-state.js:279` keeps a record when its phase matches `&&` its text starts with the token. A run over it reports every mutant killed: Stryker swaps `startsWith` for `endsWith` and never drops the call. Put `true` in its place and every engine test stayed green, while the holder became `null`. The test at `engine/test/run-state.test.js:743` now fails on it.

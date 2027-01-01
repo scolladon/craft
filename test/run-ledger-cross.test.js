@@ -170,6 +170,7 @@ const FOREIGN_HOLDERS = [
   { title: 'the caller has no session id', lines: [sessionLine(YIELDER_ID)], id: '' },
   { title: 'neither the caller nor the ledger has a session id', lines: ['demo resolve SESSION: '], id: '' },
   { title: 'the lost session is named again under another phase', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID), forgedSessionLine(YIELDER_ID)], id: YIELDER_ID },
+  { title: 'only another phase names the caller', lines: [forgedSessionLine(YIELDER_ID)], id: YIELDER_ID },
 ];
 
 for (const { title, lines, id } of FOREIGN_HOLDERS) {
@@ -208,6 +209,7 @@ const HOLDER_PARITY = [
   { title: 'records a real join', lines: [sessionLine(YIELDER_ID), sessionLine(JOINER_ID)] },
   { title: 'ends on a malformed resolve id', lines: [sessionLine(YIELDER_ID), sessionLine('the id')] },
   { title: 'names another session under a phase that starts with resolve', lines: [sessionLine(YIELDER_ID), `demo resolve-extra SESSION: ${JOINER_ID}`] },
+  { title: 'holds a later resolve record that is no SESSION line', lines: [sessionLine(YIELDER_ID), 'demo resolve RESOLVE: none'] },
 ];
 
 for (const { title, lines } of HOLDER_PARITY) {
