@@ -13,7 +13,7 @@ evidence:
 source: { run: doctrine-register, phase: review, date: 2026-11-20 }
 status: active
 supersedes: []
-last-verified: 2026-12-27
+last-verified: 2027-01-01
 ---
 # 014 — `process.exit` right after a stdout write truncates piped output
 
