@@ -812,4 +812,8 @@ history with header-plus-new-rows.
 
 Unreadable transcripts and transcripts refused by containment are counted, not dropped:
 when either count is non-zero the emitter writes one advisory line (`<n>
-transcript(s) unreadable, <m> refused by containment`), exit unchanged.
+transcript(s) unreadable, <m> refused by containment`), exit unchanged. A sub-agent
+directory that was named and cannot be listed gets a line of its own, with the words of the
+miner: `metrics-emit: <n> unreadable sub-agent directory(ies)` (R-967). Its count has the scope
+of the rows (R-966): the session that `--session` names, or every session without it. No line
+prints at 0, and the line holds no path and no session id.

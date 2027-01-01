@@ -25,10 +25,10 @@
  * explicit --run, so a caller who typed a --dir or --ledger that escapes its
  * root almost certainly meant something else — that is a config error (exit
  * 1, one targeted stderr line naming the flag), not a silent no-op. The other
- * three advisory-exit-0 paths (absent transcript dir, unreadable sidecar,
- * zero events) are unchanged from the miner's posture: each names a real,
- * expected steady state (a phase that has not run yet, an unlabelled spawn)
- * rather than a caller mistake.
+ * four advisory-exit-0 paths (absent transcript dir, unreadable sidecar,
+ * unlistable sub-agent directory, zero events) keep the miner's posture: each
+ * names a real state of the transcripts (a phase that has not run yet, an
+ * unlabelled spawn, a denied folder) rather than a caller mistake.
  *
  * Rows read sub-agent transcripts only. A main-loop transcript yields no event
  * here twice over — `parseLines` bails on `includeInline: false`, and a
@@ -79,7 +79,8 @@ import { formatCompactionEstimateLine } from './usage-aggregate.js';
 
 const EXIT_OK = 0;
 // The config errors resolveConfig returns are the only non-zero exits — every other
-// path (absent dir, unreadable sidecar, zero events) stays advisory.
+// path (absent dir, unreadable sidecar, unlistable sub-agent directory, zero events)
+// stays advisory.
 const EXIT_CONFIG_ERROR = 1;
 const CLAUDE_SOURCE = 'claude';
 // equivalent mutant (either path segment -> ""): homedir() is read at module-load
@@ -97,7 +98,6 @@ const DEFAULT_LEDGER_RELPATH = join('.claude', 'craft-metrics.md');
 // checked at the front door, never in the pure formatter.
 const ROW_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SUBAGENT_SOURCE_KIND = 'subagent';
-const MAIN_SOURCE_KIND = 'main';
 const NO_SESSION_NOTE = 'metrics-emit: no --session, compaction estimate skipped\n';
 
 function parseArgs(argv) {
@@ -118,8 +118,14 @@ function parseArgs(argv) {
   return parsed;
 }
 
-function sessionFilter(sessionId) {
-  return sessionId ? (entry) => entry.relPath.startsWith(`${sessionId}/`) : () => true;
+// The count of unlistable directories must have the scope of the rows: an older
+// session's denied folder must not warn on this one. Exact names, so a session
+// whose id merely starts with this one never joins it.
+function scopeToSession(ports, session) {
+  if (!session) return ports;
+  const ownNames = [session, `${session}.jsonl`];
+  const listOwnNames = () => ports.listDir('')?.filter((name) => ownNames.includes(name)) ?? null;
+  return { ...ports, listDir: (relPath) => (relPath === '' ? listOwnNames() : ports.listDir(relPath)) };
 }
 
 function groupByPhase(events) {
@@ -254,26 +260,14 @@ function wantsCompactionLine(parsed) {
 function selectMainEntries(entries, parsed) {
   if (!wantsCompactionLine(parsed)) return [];
   const mainRelPath = `${parsed.session}.jsonl`;
-  return entries.filter((entry) => entry.context.sourceKind === MAIN_SOURCE_KIND && entry.relPath === mainRelPath);
+  return entries.filter((entry) => entry.relPath === mainRelPath);
 }
 
 function partitionEntries(parsed, transcriptDir, { readdirSync, readFileSync, containByRealpath }) {
-  const { entries } = discover(makeDiscoveryPorts(transcriptDir, { readdirSync, readFileSync, containByRealpath }));
-  // equivalent mutant (this filter dropped, or its predicate forced true): a main-loop
-  // entry that slipped through would carry `context.sourceKind !== 'subagent'`, so
-  // parseLines's own `!isSubagent && includeInline === false` bail (below) already
-  // drops it, and any event that still escaped carries `phase: null`, filtered by
-  // collectTranscripts — behaviour-preserving performance narrowing. With `--session`,
-  // `sessionFilter`'s `<session>/` prefix also excludes every root-level main entry, so
-  // none reaches the compaction line through this scope. Without `--session`, no line
-  // prints.
-  // equivalent mutant (OptionalChaining on `entry.context` dropped): discover()'s only
-  // two push sites (discovery.js) always attach a `context: {...}` object, never
-  // null/undefined, so `.sourceKind` here can never throw either way.
-  const subagentEntries = entries
-    .filter((entry) => entry.context?.sourceKind === SUBAGENT_SOURCE_KIND)
-    .filter(sessionFilter(parsed.session));
-  return { subagentEntries, mainEntries: selectMainEntries(entries, parsed) };
+  const ports = makeDiscoveryPorts(transcriptDir, { readdirSync, readFileSync, containByRealpath });
+  const { entries, unreadable } = discover(scopeToSession(ports, parsed.session));
+  const subagentEntries = entries.filter((entry) => entry.context.sourceKind === SUBAGENT_SOURCE_KIND);
+  return { subagentEntries, mainEntries: selectMainEntries(entries, parsed), unreadable };
 }
 
 function streamEntries(entries, parsed, transcriptDir, { createReadStream, createInterface, containByRealpath }) {
@@ -287,20 +281,24 @@ function streamEntries(entries, parsed, transcriptDir, { createReadStream, creat
   );
 }
 
+function reportUnread({ failed, refused, unreadable }, { stderr }) {
+  if (failed > 0 || refused > 0) {
+    stderr.write(`metrics-emit: ${failed} transcript(s) unreadable, ${refused} refused by containment\n`);
+  }
+  if (unreadable > 0) stderr.write(`metrics-emit: ${unreadable} unreadable sub-agent directory(ies)\n`);
+}
+
 // Phase-labelled events only. The unlabelled ones are not an error worth failing
 // on: a spawn whose sidecar is missing or malformed is an expected steady state,
 // and dropping it here keeps one row per phase.
 // Rows come from sub-agent events only; compactions come from both streams.
 async function collectTranscripts(parsed, transcriptDir, deps) {
-  const { stderr } = deps;
-  const { subagentEntries, mainEntries } = partitionEntries(parsed, transcriptDir, deps);
+  const { subagentEntries, mainEntries, unreadable } = partitionEntries(parsed, transcriptDir, deps);
   const subagent = await streamEntries(subagentEntries, parsed, transcriptDir, deps);
   const mainLoop = await streamEntries(mainEntries, parsed, transcriptDir, deps);
   const failed = subagent.failed + mainLoop.failed;
   const refused = subagent.refused + mainLoop.refused;
-  if (failed > 0 || refused > 0) {
-    stderr.write(`metrics-emit: ${failed} transcript(s) unreadable, ${refused} refused by containment\n`);
-  }
+  reportUnread({ failed, refused, unreadable }, deps);
   return {
     phasedEvents: subagent.events.filter((event) => event.phase !== null),
     compactions: [...subagent.compactions, ...mainLoop.compactions],

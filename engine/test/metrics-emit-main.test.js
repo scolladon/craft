@@ -749,3 +749,79 @@ test('Given both the main and the sub-agent transcript of the session unreadable
   );
   assert.deepEqual(io.stdout.writes, []);
 });
+
+// ── 21. the sub-agent directories that could not be listed ──
+
+const UNLISTABLE_SESSIONS = ['sess-u', 'sess-u2'];
+
+// A plain file named like the directory is named in its parent and cannot be listed.
+function treeWithUnlistableSessions() {
+  const { projectsRoot, transcriptDir } = copyProjFixture();
+  for (const sessionId of UNLISTABLE_SESSIONS) {
+    mkdirSync(join(transcriptDir, sessionId));
+    writeFileSync(join(transcriptDir, sessionId, 'subagents'), '', 'utf8');
+  }
+  return { projectsRoot, transcriptDir, repoRoot: makeTmp('metrics-emit-repo-') };
+}
+
+function unlistableLines(io) {
+  return io.stderr.writes.filter((write) => write.includes('sub-agent directory'));
+}
+
+test('Given a named session whose subagents child cannot be listed, when main runs, then stderr counts that one directory', async () => {
+  const sut = main;
+  const { projectsRoot, transcriptDir, repoRoot } = treeWithUnlistableSessions();
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--run', 'run-x', '--dir', transcriptDir, '--session', 'sess-u'], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.deepEqual(unlistableLines(io), ['metrics-emit: 1 unreadable sub-agent directory(ies)\n']);
+});
+
+test('Given other sessions with an unlistable subagents child, when main runs for a healthy session, then no such line prints', async () => {
+  const sut = main;
+  const { projectsRoot, transcriptDir, repoRoot } = treeWithUnlistableSessions();
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--run', 'run-x', '--dir', transcriptDir, '--session', 'sess-a'], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.deepEqual(unlistableLines(io), []);
+});
+
+test('Given two sessions with an unlistable subagents child and no --session, when main runs, then stderr counts both', async () => {
+  const sut = main;
+  const { projectsRoot, transcriptDir, repoRoot } = treeWithUnlistableSessions();
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--run', 'run-x', '--dir', transcriptDir], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.deepEqual(unlistableLines(io), ['metrics-emit: 2 unreadable sub-agent directory(ies)\n']);
+});
+
+test('Given an absent transcript dir and a --session, when main runs, then it stays an advisory no-op', async () => {
+  const sut = main;
+  const projectsRoot = makeTmp('metrics-emit-projects-');
+  const repoRoot = makeTmp('metrics-emit-repo-');
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--run', 'run-x', '--dir', join(projectsRoot, 'absent'), '--session', 'sess-a'], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.equal(io.stderr.joined(), "metrics-emit: no events found for run 'run-x'\n");
+});
+
+// ── 22. a --session that is the file name of a main transcript ──
+
+test('Given a --session that is the file name of a main transcript, when the run-level call runs, then no Compactions line prints', async () => {
+  const sut = main;
+  const { projectsRoot, transcriptDir, repoRoot } = compactedTree();
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--run', 'run-x', '--dir', transcriptDir, '--session', 'sess-c.jsonl'], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.deepEqual(compactionLines(io), []);
+});
