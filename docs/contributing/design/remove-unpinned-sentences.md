@@ -83,7 +83,8 @@ that tell the other dimensions what to skip. No rule remains.
 | `.claude/workflow.md` | remove the two lines `review:` and `context: docs/contributing/review-tests-only.md` under `phases:` (lines 13 and 14), and the body section `## Review context` |
 | `docs/contributing/README.md` | remove the table row of `review-tests-only.md` (line 18) |
 | `README.md` | the counts of lines 231 and 232, see section 3 |
-| `docs/contributing/RULINGS.md` | the ruling of section 5, written by the decisions phase |
+| `docs/contributing/RULINGS.md` | the two rulings and the nine markers of section 5, written by the decisions phase |
+| `docs/contributing/DOCTRINE.md` | the entry D-23, written by the decisions phase from the answer on row 2 |
 | `docs/contributing/lessons/039-*`, `040-*` | see section 6, written by the lessons phase |
 
 `phases:` keeps `validation` and `architecture`. The edited manifest passes `manifest-lint` with exit 0.
@@ -97,7 +98,7 @@ module without its test importer, or a page without its manifest key.
 |---|---|---|
 | `README.md:231`, design docs | 124 -> 125 | this document |
 | `README.md:231`, plans | 122 -> 123 | the plan of this change |
-| `README.md:232`, rulings | 956 -> 957 | one new line; one more for each further ruling |
+| `README.md:232`, rulings | 956 -> 958 | two new lines, R-957 and R-958 |
 | `README.md:232`, lessons | no, 41 | a retired lesson keeps its file |
 | `engine/stryker.conf.json` | no | `engine/src/**/*.js` and `engine/test/**` are globs |
 | `engine/test/mutation-config.test.js` | no | it compares the globs with the files on disk |
@@ -140,31 +141,36 @@ So no consumer was ever told of the check, and no changelog line is owed.
 `docs/contributing/releasing.md` keeps internal refactors out of the changelog, and a `Removed` group
 would wrongly ask for a major version.
 
-The register line, on the recommendation of row 2:
+The register lines, as the decisions phase wrote them. Each row of the candidates table has its own
+line. The owner answered row 2, so the line of row 2 is the `Ruled:` one, and the markers point to it:
 
 ```
-- R-957 [scripts/unpinned-sentences.sh, engine/bin/unpinned-sentences.js, engine/src/unpinned-sentences.js, engine/src/unpinned-sentences-main.js, docs/contributing/review-tests-only.md, .claude/workflow.md] The check for added rule sentences that no test protects is removed whole, with its wrapper, its bin, its two engine modules, its tests, its review context page and the manifest key of that page, because it gave no finding on the pull requests that R-928 counts. Refused: Keep an empty context page and its manifest key. Trade-off: removal-extent -> whole-feature. Ruled: with the recommendation.
+- R-957 [scripts/unpinned-sentences.sh, engine/bin/unpinned-sentences.js, engine/src/unpinned-sentences.js, engine/src/unpinned-sentences-main.js, test/unpinned-sentences-wiring.test.js, docs/contributing/review-tests-only.md, .claude/workflow.md] The check for added rule sentences that no test protects is removed whole, with its wrapper, its bin, its two engine modules, its tests, its review context page and the manifest key of that page, because it gave no finding on the pull requests that R-928 counts. Refused: Keep an empty context page and its manifest key. Trade-off: removal-extent -> whole-feature. Adopted: R-928, PRECEDENT(R-834), BRIEF(if the page is then empty the page goes).
+- R-958 [docs/contributing/RULINGS.md] The register lines that describe how the removed check was built and run are superseded and keep their text, and the lines that stay true without it stay live. Refused: Leave the nine lines as written. Trade-off: removed-subject-ruling -> supersede-when-false. Ruled: with the recommendation.
 ```
 
 Each older line of the check, judged by R-837:
 
 | Lines | Still true after the removal | Then |
 |---|---|---|
-| R-918 to R-924, R-926, R-927 | no: each describes a script or a reviewer step that is gone | append ` Superseded by R-957: the whole choice, as the check is removed.` |
+| R-918 to R-924, R-926, R-927 | no: each describes a script or a reviewer step that is gone | append ` Superseded by R-958: the whole choice, as the check is removed.` |
 | R-925 | yes: it says where a review rule for one dimension goes, for any rule | left as written |
 | R-928 | yes: it is the condition, and this change carries it out | left as written |
 
 A marker adds to the end of a line. The text of the line stays.
 
-The form of R-957 depends on that pick. Measured with `rulings-lint` and `doctrine-lint` on a copy:
+The line that the markers name must be a `Ruled:` one. Measured with `rulings-lint` and `doctrine-lint`
+on a copy:
 
-| Older lines | R-957 ends with | Both lints |
+| Older lines | The line the markers name ends with | Both lints |
 |---|---|---|
 | nine marked | `Ruled: with the recommendation.` | green |
 | nine marked | `Adopted: R-928, PRECEDENT(R-834).` | red, 9 findings: `an adopted line cannot overturn R-918 …` |
-| none marked | `Adopted: R-928, PRECEDENT(R-834).` | green, and the nine picks stay in the precedent index |
+| none marked | no marker; the removal line is `Adopted:` | green, and the nine picks stay in the precedent index |
 
-No doctrine entry cites R-918 to R-928, so `docs/contributing/DOCTRINE.md` needs no edit for this.
+No doctrine entry cites R-918 to R-928, so the markers need no edit of `docs/contributing/DOCTRINE.md`.
+R-958 has the key and the pick of R-837. The rule drawn from the owner's answer passed its blind test,
+so the decisions phase wrote it as the entry D-23, with both lines as evidence.
 
 ### 6. Lessons
 
