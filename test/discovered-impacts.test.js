@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { sliceProse, sliceRegion, TO_END } = require('./helpers/region-slice');
 const { readRunSkill } = require('./helpers/run-skill');
 const ROOT = path.resolve(__dirname, '..');
@@ -87,9 +88,12 @@ test('Given the impact-triage procedure, when read, then it records verdicts thr
 });
 
 const RUN_SKILL = readRunSkill('core');
+const IMPACTS_INVARIANT = /^- \*\*Impacts: fold or defer at discovery\*\*/;
+const HANDOFF_INVARIANT = /^- \*\*Artifact is the handoff\*\*/;
+const PRINT_CALL = /When the run skill is not in the context, print that rule first:\s+```\n(.+)\n\s+```/;
 
 test('Given the run skill impacts invariant, when its region is read, then it names fold, defer, the defer verb, the user route and the no-proof refusal', () => {
-  const sut = sliceProse(RUN_SKILL, /^- \*\*Impacts: fold or defer at discovery\*\*/, /^- \*\*Artifact is the handoff\*\*/);
+  const sut = sliceProse(RUN_SKILL, IMPACTS_INVARIANT, HANDOFF_INVARIANT);
 
   for (const phrase of ['folded or deferred', 'run-ledger.sh defer', 'blocker protocol', 'No proof, no entry', 'IMPACT(', 'never while a role agent is working in the tree']) {
     assert.ok(sut.includes(phrase), `missing: ${phrase}`);
@@ -174,6 +178,16 @@ test('Given the review fix step, when read, then an out-of-scope finding is an i
   const sut = sliceProse(read('skills', 'review', 'SKILL.md'), /^3\. \*\*Triage, then one fixer:\*\*/, /^4\. \*\*Converge/);
 
   assert.ok(sut.includes('Impacts: fold or defer at discovery'));
+});
+
+test('Given the run skill is not in the context, when the print call of the review fix step is run, then it prints the whole impacts invariant and nothing else', () => {
+  const sut = read('skills', 'review', 'SKILL.md').match(PRINT_CALL);
+  const invariant = sliceRegion(RUN_SKILL, IMPACTS_INVARIANT, HANDOFF_INVARIANT);
+
+  assert.ok(sut, 'expected the print call under its sentence');
+  const result = execFileSync('bash', ['-c', sut[1]], { encoding: 'utf8', env: { PATH: process.env.PATH, CRAFT_ROOT: ROOT } });
+
+  assert.strictEqual(result.trim(), invariant.trim());
 });
 
 test('Given the validation and architecture triage steps, when read, then a triager IMPACT line gets a verdict', () => {

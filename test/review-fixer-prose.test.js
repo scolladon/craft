@@ -17,6 +17,8 @@ const ARCHETYPE_LINES_WITH_FINDINGS = 2;
 
 const DESCRIPTION_START = /^description:/;
 const FRONTMATTER_END = /^---$/;
+const STEP_1 = /^1\. \*\*Round 1 — full scope:\*\*/;
+const STEP_2 = /^2\. \*\*Normalize findings:\*\*/;
 const STEP_3 = /^3\. \*\*Triage, then one fixer:\*\*/;
 const STEP_4 = /^4\. \*\*Converge per dimension/;
 const STEP_5 = /^5\. \*\*Security gate:\*\*/;
@@ -29,6 +31,32 @@ test('Given the review skill, when its description is read, then a fixer applies
 
   assertIncludesAll(sut, ['one fixer sub-agent applies the fixes']);
   assert.ok(!sut.includes('the session applies every fix'));
+});
+
+test('Given step 1, when a reviewer is spawned in any cycle, then it carries a brief with the three parts', () => {
+  const sut = sliceProse(review, STEP_1, STEP_2);
+
+  assertIncludesAll(sut, [
+    'Every reviewer, of this round and of each later cycle, also carries a brief that you write for this change.',
+    'The brief says what the change does, in one or two sentences.',
+    'It names the files and functions that carry the change.',
+    'It names the limits that the design doc and its rulings already accept, so that no reviewer raises one again.',
+  ]);
+});
+
+test('Given step 1, when the change has no design doc, then the brief says that no accepted limit is known', () => {
+  const sut = sliceProse(review, STEP_1, STEP_2);
+
+  assertIncludesAll(sut, ['With no design doc, it says that no accepted limit is known.']);
+});
+
+test('Given step 1, when the session writes the brief, then it does no review of its own', () => {
+  const sut = sliceProse(review, STEP_1, STEP_2);
+
+  assertIncludesAll(sut, [
+    'Write it from the diff, the design doc and its rulings.',
+    'Open no file to look for a defect, and name no finding of your own in it.',
+  ]);
 });
 
 test('Given step 3, when the triage is read, then a finding is judged from its text', () => {
@@ -104,6 +132,11 @@ const ANSWER_RULES = [
   ['a finding is blocked for another reason', 'For any other reason, decide or ask the user.'],
   ['a probe finds a class', 'Append it at the end of the cycle\'s findings file: it counts for convergence'],
   ['a found class is named again', 'from then on its id is its place in that file'],
+  ['the session raises a finding itself', 'A finding you raise yourself gets its scope verdict before any fixer gets it.'],
+  ['a finding of the session sits inside the diff scope',
+    'Judge it by the rule that **Impact** names, even when its locus is inside the diff scope.'],
+  ['a finding of the session stays in the round', 'Inside that scope and not deferred, append it like a `FOUND` one.'],
+  ['a finding of the session leaves the round', 'append it like a `FOUND` one. Any other is an impact.'],
   ['a dirty file has no held line', 'never goes into a commit of yours'],
   ['a fix is held', '`HELD`: step 5, before any other fixer of the round'],
   ['a serious security fix comes back committed',
