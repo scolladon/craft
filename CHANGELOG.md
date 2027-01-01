@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [4.4.0] - 2027-01-01
+
 ### Changed
 - Every `review` reviewer, in the first round and in each later cycle, now gets a brief that the session writes for your change. It says what the change does in one or two sentences, names the files and functions that carry it, and names the limits your design doc and its rulings already accept. With no design doc, it says that no accepted limit is known. The session writes it from the diff, the design doc and its rulings, and it is not a review of its own.
 - In `review`, a finding that the session raises itself now gets its scope verdict by the fold-or-defer rule for impacts before any fixer gets it, even when it is inside the diff. A review run on its own, without the run skill, prints that rule first.
@@ -194,7 +196,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v4.3.1...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v4.4.0...HEAD
+[4.4.0]: https://github.com/scolladon/craft/compare/v4.3.1...v4.4.0
 [4.3.1]: https://github.com/scolladon/craft/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/scolladon/craft/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/scolladon/craft/compare/v4.1.0...v4.2.0
