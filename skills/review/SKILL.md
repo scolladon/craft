@@ -40,7 +40,13 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
    fewer. A resolved product above eight also lands an advisory record in the run
    record — it never changes this count. Each carries: its dimension + definition;
    the working directory; the diff scope; the design doc path (if any); global +
-   review-phase `context:` files verbatim. Perf
+   review-phase `context:` files verbatim.
+   Every reviewer, of this round and of each later cycle, also carries a brief that you write for
+   this change. The brief says what the change does, in one or two sentences. It names the files and
+   functions that carry the change. It names the limits that the design doc and its rulings already
+   accept, so that no reviewer raises one again. With no design doc, it says that no accepted limit
+   is known. Write it from the diff, the design doc and its rulings. Open no file to look for a
+   defect, and name no finding of your own in it. Perf
    calibrates to the diff — zero findings legitimate. Tests dimension: do NOT run the executing-harness techniques (a dedicated phase owns
    it) — but suspected-benign harness findings MAY be flagged as advisory notes (keep
    them for the validation phase).
