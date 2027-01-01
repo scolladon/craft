@@ -44,6 +44,16 @@ const CRAFT_PREFIX = 'craft:';
 // not billed and are not attributable to a role — excluded at the emission
 // site rather than filtered downstream.
 const SYNTHETIC_MODEL = '<synthetic>';
+const SUBAGENT_SOURCE_KIND = 'subagent';
+const MAIN_SOURCE_KIND = 'main';
+const MAIN_LOOP_ROLE = 'main-loop';
+// Why the main loop has no phase and no spawn identity: see the JSDoc of
+// parseLines.
+const MAIN_LOOP_LABELS = Object.freeze({ phase: null, role: MAIN_LOOP_ROLE, spawnId: null });
+// Stands for a line that is not JSON: a value JSON.parse never returns.
+const MALFORMED_LINE = Symbol('malformed line');
+const EMPTY_SPAN = Object.freeze({ first: null, last: null });
+const NO_COMPACTION = Object.freeze({ pending: null, closed: Object.freeze([]) });
 // C6: exported so metrics-split.js can single-source these field names.
 export const CACHE_READ_FIELD = 'cache_read_input_tokens';
 export const CACHE_CREATION_FIELD = 'cache_creation_input_tokens';
@@ -149,8 +159,8 @@ function assistantTextOf(parsed) {
  */
 function toolUseCountOf(parsed) {
   // equivalent mutant (either OptionalChaining on parsed?.message dropped): the only
-  // caller reaches this line right after `parsed.message?.usage` was dereferenced
-  // without throwing (see the `usage == null` guard above it in parseLines), which is
+  // caller, eventOf, runs right after `parsed.message?.usage` was dereferenced
+  // without throwing (see the `usage == null` guard of billedUsageOf), which is
   // only possible when `parsed` and `parsed.message` are both already non-nullish.
   const content = parsed?.message?.content;
   if (!Array.isArray(content)) return 0;
@@ -202,7 +212,7 @@ function foldEventByMessageId(events, indexByMessageId, messageId, candidateEven
     return;
   }
   events.push(candidateEvent);
-  // equivalent mutant (true): indexByMessageId is local to parseLines and read
+  // equivalent mutant (true): indexByMessageId is local to eventsOf and read
   // only via the null-gated ternary above — a `null`-keyed entry this guard
   // would let through is never read back, and the map's size/contents are never
   // otherwise observed, so an unconditional .set(null, …) is unobservable.
@@ -221,12 +231,12 @@ function isCompactBoundary(parsed) {
   // requires `parsed?.type === 'system'` — a nullish `parsed` makes that
   // `undefined === 'system'`, always false, so `parsed?.subtype` never runs
   // against a nullish `parsed` in the first place.
-  // equivalent mutant (OptionalChaining dropped on `parsed?.type`): parseLines
+  // equivalent mutant (OptionalChaining dropped on `parsed?.type`): readTranscript
   // calls this first, with no non-optional `parsed.X` access ahead of it — but
   // every path that falls through both boundary/summary checks then hits an
-  // unguarded `parsed.sessionId` or `parsed.message` right after (see
-  // parseLines), so a nullish `parsed` crashes there regardless; guarding this
-  // chain only moves the crash site, never whether it crashes.
+  // unguarded `parsed.sessionId` or `parsed.message` right after (see markersOf
+  // and billedUsageOf), so a nullish `parsed` crashes there regardless; guarding
+  // this chain only moves the crash site, never whether it crashes.
   return parsed?.type === 'system' && parsed?.subtype === 'compact_boundary';
 }
 
@@ -238,11 +248,21 @@ function isCompactBoundary(parsed) {
  */
 function isCompactSummary(parsed) {
   // equivalent mutant (OptionalChaining dropped): same downstream-crash proof
-  // as isCompactBoundary above — parseLines calls this right after
+  // as isCompactBoundary above — isCompactionLine calls this right after
   // isCompactBoundary(parsed) returned false, still ahead of the unguarded
   // `parsed.sessionId` / `parsed.message` access every fall-through line
   // reaches next, so a nullish `parsed` crashes there either way.
   return parsed?.isCompactSummary === true;
+}
+
+/**
+ * True when a parsed line is a compaction line: a boundary or its summary.
+ *
+ * @param {object} parsed
+ * @returns {boolean}
+ */
+function isCompactionLine(parsed) {
+  return isCompactBoundary(parsed) || isCompactSummary(parsed);
 }
 
 /**
@@ -253,7 +273,7 @@ function isCompactSummary(parsed) {
  * @returns {string|null}
  */
 function compactionUuidOf(parsed) {
-  if (!isCompactBoundary(parsed) && !isCompactSummary(parsed)) return null;
+  if (!isCompactionLine(parsed)) return null;
   return parsed.uuid ?? null;
 }
 
@@ -344,6 +364,289 @@ function estimateWithoutSummary(pending) {
 }
 
 /**
+ * True when the transcript is a sub-agent's, as the adapter's `discover()`
+ * labelled it. Anything else, a missing context included, is the main loop.
+ *
+ * @param {{ sourceKind?: string } | null} context
+ * @returns {boolean}
+ */
+function isSubagentTranscript(context) {
+  return context?.sourceKind === SUBAGENT_SOURCE_KIND;
+}
+
+/**
+ * The source kind a compaction of this transcript is stamped with.
+ *
+ * @param {{ sourceKind?: string } | null} context
+ * @returns {'main' | 'subagent'}
+ */
+function sourceKindOf(context) {
+  return isSubagentTranscript(context) ? SUBAGENT_SOURCE_KIND : MAIN_SOURCE_KIND;
+}
+
+/**
+ * The JSON value of a trimmed line, or MALFORMED_LINE when it is not JSON.
+ *
+ * @param {string} trimmed
+ * @returns {unknown}
+ */
+function jsonOf(trimmed) {
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return MALFORMED_LINE;
+  }
+}
+
+/**
+ * True when a parsed line predates the `since` cutoff. A line that carries no
+ * timestamp never does.
+ *
+ * @param {object} parsed
+ * @param {string | null} since - ISO timestamp cutoff (inclusive lower bound)
+ * @returns {boolean}
+ */
+function predatesCutoff(parsed, since) {
+  // --since filter — timestamp is internal only, never emitted.
+  if (!since) return false;
+  const timestamp = parsed.timestamp ?? null;
+  return timestamp !== null && timestamp < since;
+}
+
+/**
+ * The closed compactions once the pending one, if any, is closed as
+ * summary-missing: it never got its summary line, whether a second boundary
+ * opened or the stream ended first.
+ *
+ * @param {{ pending: object | null, closed: object[] }} compaction
+ * @returns {object[]} CompactionEstimate[]
+ */
+function closedWithoutSummary({ pending, closed }) {
+  return pending ? [...closed, estimateWithoutSummary(pending)] : closed;
+}
+
+/**
+ * The closed compactions once a summary line closes the pending one, if any.
+ *
+ * @param {{ pending: object | null, closed: object[] }} compaction
+ * @param {object} parsed - The summary line
+ * @returns {object[]} CompactionEstimate[]
+ */
+function closedBySummary({ pending, closed }, parsed) {
+  return pending ? [...closed, closePendingCompaction(pending, parsed)] : closed;
+}
+
+/**
+ * The compaction state after one compaction line: a boundary opens a pending
+ * compaction, a summary leaves none pending.
+ *
+ * @param {{ pending: object | null, closed: object[] }} compaction
+ * @param {object} parsed - A boundary or summary line
+ * @param {{ sourceKind?: string } | null} context
+ * @returns {{ pending: object | null, closed: object[] }}
+ */
+function compactionAfter(compaction, parsed, context) {
+  if (isCompactBoundary(parsed)) {
+    return { pending: openCompaction(parsed, sourceKindOf(context)), closed: closedWithoutSummary(compaction) };
+  }
+  return { pending: null, closed: closedBySummary(compaction, parsed) };
+}
+
+/**
+ * The phase-skip markers a line carries.
+ *
+ * @param {object} parsed
+ * @param {{ sourceKind?: string } | null} context
+ * @returns {{ run: string | null, phase: string }[]}
+ */
+function markersOf(parsed, context) {
+  // Run-record `auto-skip:` tokens ride in orchestrator assistant text. A
+  // sub-agent's own output is untrusted content, not a run record — scanning
+  // it would let a sub-agent inject a false phase-skip marker.
+  if (isSubagentTranscript(context)) return [];
+  const run = parsed.sessionId ?? null;
+  return autoSkipPhasesInText(assistantTextOf(parsed)).map((phase) => ({ run, phase }));
+}
+
+/**
+ * The usage a line is billed for, or null when the line bills nothing.
+ *
+ * @param {object} parsed
+ * @param {{ sourceKind?: string, includeInline?: boolean } | null} context
+ * @returns {object | null}
+ */
+function billedUsageOf(parsed, context) {
+  const usage = parsed.message?.usage;
+  if (usage == null) return null;
+  // Zero-cost injected turns (spawn bookkeeping) are not billed and are not
+  // attributable to a role — see the SYNTHETIC_MODEL definition above.
+  // equivalent mutant (optional chaining removed): reaching this line already
+  // required `parsed.message?.usage` above to be non-nullish, which is only
+  // possible when `parsed.message` itself is non-nullish — so `.model` here
+  // can never throw either way.
+  if (parsed.message?.model === SYNTHETIC_MODEL) return null;
+  // Main-loop inclusion is default-on; --no-inline (front door) sets
+  // includeInline: false to opt back out. Sub-agent streams always emit —
+  // there is no separate "inline gap" concept once the read is opened at all.
+  if (!isSubagentTranscript(context) && context?.includeInline === false) return null;
+  return usage;
+}
+
+/**
+ * The labels every event of a transcript carries.
+ *
+ * @param {{ sourceKind?: string, agentType?: string | null, spawnId?: number } | null} context
+ * @returns {{ phase: string | null, role: string | null, spawnId: number | null }}
+ */
+function labelsOf(context) {
+  if (!isSubagentTranscript(context)) return MAIN_LOOP_LABELS;
+  return {
+    phase: phaseFromAgentType(context.agentType),
+    role: roleFromAgentType(context.agentType),
+    // See the module header: a spawn identity belongs only to a sub-agent
+    // transcript, never to the main loop.
+    spawnId: context.spawnId ?? null,
+  };
+}
+
+/**
+ * The event a billed line emits when its message id is new.
+ *
+ * @param {object} parsed
+ * @param {object} usage - The line's billed usage
+ * @param {object | null} context
+ * @returns {object} UsageEvent
+ */
+function eventOf(parsed, usage, context) {
+  return {
+    run: parsed.sessionId ?? null,
+    slug: parsed.slug ?? null,
+    ...labelsOf(context),
+    // equivalent mutant (optional chaining removed): billedUsageOf returned a
+    // usage, so `parsed.message` is non-nullish — same proof as its
+    // SYNTHETIC_MODEL check.
+    model: normalizeModel(parsed.message?.model ?? null),
+    ...tokensFromClaudeUsage(usage),
+    toolCalls: toolUseCountOf(parsed),
+    messages: 1,
+    // Main-loop durationMs stays 0 on every event, including the last.
+    // Sub-agent events default to 0 too; the last one gets the transcript's
+    // span once the stream ends — see withTranscriptSpan.
+    durationMs: 0,
+  };
+}
+
+/**
+ * The billed turn a line carries, as a list of zero or one: its message id,
+ * its timestamp and its event.
+ *
+ * @param {object} parsed
+ * @param {object | null} context
+ * @returns {{ messageId: string | null, timestamp: string | null, event: object }[]}
+ */
+function billedTurnsOf(parsed, context) {
+  const usage = billedUsageOf(parsed, context);
+  if (usage === null) return [];
+  return [{
+    // equivalent mutant (optional chaining removed): billedUsageOf returned a
+    // usage, so `parsed.message` is non-nullish — same proof as its
+    // SYNTHETIC_MODEL check.
+    messageId: parsed.message?.id ?? null,
+    timestamp: parsed.timestamp ?? null,
+    event: eventOf(parsed, usage, context),
+  }];
+}
+
+/**
+ * A sub-agent's events, the last one carrying the transcript's span as its
+ * duration.
+ *
+ * The orchestrator's own wallclock span overlaps every sub-agent span spawned
+ * within it, so attributing main-loop duration would roughly double a report
+ * figure whose prose is scoped to role-agent activity alone. Sub-agent
+ * duration has no such overlap — it is the one span that is genuinely theirs
+ * — so it is folded onto the last event once the transcript is fully read.
+ * Main-loop `messages` is not zeroed: a billed-turn count is real and nothing
+ * else reconstructs it.
+ *
+ * @param {object[]} events
+ * @param {{ timestamp: string | null }[]} turns
+ * @returns {object[]}
+ */
+function withTranscriptSpan(events, turns) {
+  // The transcript span belongs to every billed line, whether or not that line
+  // ends up folded into an earlier event by the message-id keying.
+  const span = turns.reduce((folded, turn) => foldTimestamp(folded, turn.timestamp), EMPTY_SPAN);
+  // Only a billed turn opens the span, and the first billed turn always pushes
+  // an event: an open span means `events` is not empty.
+  if (span.first === null) return events;
+  return events.with(-1, { ...events.at(-1), durationMs: span.last - span.first });
+}
+
+/**
+ * The events of a transcript: its billed turns folded by message id, with the
+ * transcript's span on the last one when the transcript is a sub-agent's.
+ *
+ * @param {{ messageId: string | null, timestamp: string | null, event: object }[]} turns
+ * @param {{ sourceKind?: string } | null} context
+ * @returns {object[]}
+ */
+function eventsOf(turns, context) {
+  const events = [];
+  const indexByMessageId = new Map();
+  for (const { messageId, event } of turns) {
+    // The fold updates a pushed event in place: it gets a copy, so the turn
+    // stays as read.
+    foldEventByMessageId(events, indexByMessageId, messageId, { ...event }, event);
+  }
+  return isSubagentTranscript(context) ? withTranscriptSpan(events, turns) : events;
+}
+
+/**
+ * One transcript counts once, however many of its events carry no role.
+ *
+ * @param {object[]} events
+ * @returns {0 | 1}
+ */
+function unlabelledCountOf(events) {
+  return events.some((event) => event.role === null) ? 1 : 0;
+}
+
+/**
+ * What a transcript yields before its billed turns are folded into events.
+ *
+ * Compaction boundaries and their summaries are administrative lines, not
+ * billed turns — detected and consumed right after the `since` filter, before
+ * the marker scan and the includeInline skip, so neither touches them (see the
+ * JSDoc of parseLines).
+ *
+ * @param {AsyncIterable<string>} lines
+ * @param {string | null} since
+ * @param {object | null} context
+ * @returns {Promise<{ skipped: number, markers: object[], turns: object[], compactions: object[] }>}
+ */
+async function readTranscript(lines, since, context) {
+  const markers = [];
+  const turns = [];
+  const consumedCompactionUuids = new Set();
+  let compaction = NO_COMPACTION;
+  let skipped = 0;
+  for await (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const parsed = jsonOf(trimmed);
+    if (parsed === MALFORMED_LINE) { skipped++; continue; }
+    if (predatesCutoff(parsed, since)) continue;
+    if (isReplayedCompactionLine(parsed, consumedCompactionUuids)) continue;
+    rememberCompactionUuid(parsed, consumedCompactionUuids);
+    if (isCompactionLine(parsed)) { compaction = compactionAfter(compaction, parsed, context); continue; }
+    markers.push(...markersOf(parsed, context));
+    turns.push(...billedTurnsOf(parsed, context));
+  }
+  return { skipped, markers, turns, compactions: closedWithoutSummary(compaction) };
+}
+
+/**
  * Parse an async iterable of raw JSONL lines into UsageEvents.
  *
  * Emission rule: one UsageEvent per distinct assistant `message.id` (or per
@@ -369,7 +672,7 @@ function estimateWithoutSummary(pending) {
  * however many billed turns it contains). Main-loop events always carry
  * `spawnId: null`: a main-loop transcript is not itself a spawn, and its
  * events never reach `phase: 'review'` in the first place (phase is always
- * null on the main-loop path below).
+ * null on the main-loop path, see MAIN_LOOP_LABELS).
  *
  * A `compact_boundary` system line opens a pending compaction (keyed on the
  * boundary's own `preTokens`); the next `isCompactSummary` line closes it
@@ -389,145 +692,7 @@ function estimateWithoutSummary(pending) {
  * @returns {Promise<{ events: object[], skipped: number, markers: object[], unlabelled: number, compactions: object[] }>}
  */
 export async function parseLines(lines, since = null, context = null) {
-  const isSubagent = context?.sourceKind === 'subagent';
-  const events = [];
-  const indexByMessageId = new Map();
-  const markers = [];
-  const compactions = [];
-  let pending = null;
-  const consumedCompactionUuids = new Set();
-  let skipped = 0;
-  let sawUnlabelledEvent = false;
-  let span = { first: null, last: null };
-
-  for await (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    let parsed;
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      skipped++;
-      continue;
-    }
-    // --since filter — timestamp is internal only, never emitted.
-    if (since) {
-      const ts = parsed.timestamp ?? null;
-      if (ts !== null && ts < since) continue;
-    }
-
-    // Compaction boundaries and their summaries are administrative lines, not
-    // billed turns — detected and consumed before the marker scan and the
-    // includeInline skip so neither touches them (see the JSDoc above).
-    if (isReplayedCompactionLine(parsed, consumedCompactionUuids)) continue;
-    rememberCompactionUuid(parsed, consumedCompactionUuids);
-    if (isCompactBoundary(parsed)) {
-      if (pending) compactions.push(estimateWithoutSummary(pending));
-      pending = openCompaction(parsed, isSubagent ? 'subagent' : 'main');
-      continue;
-    }
-    if (isCompactSummary(parsed)) {
-      if (pending) compactions.push(closePendingCompaction(pending, parsed));
-      pending = null;
-      continue;
-    }
-
-    // Run-record `auto-skip:` tokens ride in orchestrator assistant text. A
-    // sub-agent's own output is untrusted content, not a run record — scanning
-    // it would let a sub-agent inject a false phase-skip marker.
-    if (!isSubagent) {
-      const run = parsed.sessionId ?? null;
-      for (const phase of autoSkipPhasesInText(assistantTextOf(parsed))) {
-        markers.push({ run, phase });
-      }
-    }
-
-    const usage = parsed.message?.usage;
-    if (usage == null) continue;
-    // Zero-cost injected turns (spawn bookkeeping) are not billed and are not
-    // attributable to a role — see the SYNTHETIC_MODEL definition above.
-    // equivalent mutant (optional chaining removed): reaching this line already
-    // required `parsed.message?.usage` above to be non-nullish, which is only
-    // possible when `parsed.message` itself is non-nullish — so `.model` here
-    // can never throw either way.
-    if (parsed.message?.model === SYNTHETIC_MODEL) continue;
-    // Main-loop inclusion is default-on; --no-inline (front door) sets
-    // includeInline: false to opt back out. Sub-agent streams always emit —
-    // there is no separate "inline gap" concept once the read is opened at all.
-    if (!isSubagent && context?.includeInline === false) continue;
-
-    const { tokens, cacheCreationTtl } = tokensFromClaudeUsage(usage);
-    const toolCalls = toolUseCountOf(parsed);
-    // The transcript span belongs to every surviving line, whether or not that
-    // line ends up folded into an earlier event by the message-id keying below.
-    // equivalent mutant (true): `span` is never returned from parseLines and is
-    // read only by the isSubagent-gated patch below (line ~290) — folding it
-    // unconditionally on the main-loop path computes a value nothing observes.
-    if (isSubagent) span = foldTimestamp(span, parsed.timestamp ?? null);
-
-    // equivalent mutant (optional chaining removed): `parsed.message` was already
-    // proven non-nullish by the `usage == null` continue above — same reasoning
-    // as the SYNTHETIC_MODEL check.
-    const messageId = parsed.message?.id ?? null;
-    const role = isSubagent ? roleFromAgentType(context.agentType) : 'main-loop';
-    if (role === null) sawUnlabelledEvent = true;
-    const phase = isSubagent ? phaseFromAgentType(context.agentType) : null;
-    // See the module header: a spawn identity belongs only to a sub-agent
-    // transcript, never to the main loop.
-    const spawnId = isSubagent ? (context.spawnId ?? null) : null;
-
-    foldEventByMessageId(events, indexByMessageId, messageId, {
-      run: parsed.sessionId ?? null,
-      slug: parsed.slug ?? null,
-      phase,
-      role,
-      spawnId,
-      // equivalent mutant (optional chaining removed): same non-nullish `parsed.message` proof as above.
-      model: normalizeModel(parsed.message?.model ?? null),
-      tokens,
-      cacheCreationTtl,
-      toolCalls,
-      messages: 1,
-      // Main-loop durationMs stays 0 on every event, including the last — see
-      // below. Sub-agent events default to 0 too; the last one is patched with
-      // the transcript's span once the stream ends.
-      durationMs: 0,
-    }, { tokens, cacheCreationTtl, toolCalls });
-  }
-
-  // The orchestrator's own wallclock span overlaps every sub-agent span spawned
-  // within it, so attributing main-loop duration would roughly double a report
-  // figure whose prose is scoped to role-agent activity alone. Sub-agent
-  // duration has no such overlap — it is the one span that is genuinely theirs
-  // — so it is folded onto the last event once the transcript is fully read.
-  // Main-loop `messages` is not zeroed: a billed-turn count is real and nothing
-  // else reconstructs it.
-  // equivalent mutants (8 of the 9 survivors at this guard — every variant except
-  // the `isSubagent || …` LogicalOperator one, which is killed by a dedicated
-  // test): span.first and span.last are set together by the single foldTimestamp
-  // call above and only ever move via Math.min/Math.max of numbers, so they are
-  // always BOTH null or BOTH non-null (span.first!==null ⟺ span.last!==null) —
-  // this collapses every `true`/`>=0`-style weakening of the last two conjuncts
-  // to the same value the untouched conjunct already carries. Separately, that
-  // fold is reachable only when isSubagent is true (it is the sole writer, gated
-  // by `if (isSubagent)` a few lines up) and only ever succeeds in the same loop
-  // iteration that also runs foldEventByMessageId (nothing `continue`s between
-  // them), which always leaves events.length >= 1 — so span.first!==null implies
-  // BOTH isSubagent and events.length>0 already. Given those two implications,
-  // `isSubagent && events.length > 0 && span.first !== null && span.last !== null`
-  // reduces to exactly `span.first !== null` under every reachable state, which is
-  // also what each surviving `true`-substitution / weakened-comparison / `||`-with-
-  // the-null-check variant reduces to — none can select a different branch. The
-  // `isSubagent || …` rewrite is the one exception: `isSubagent` alone is NOT
-  // implied by `span.first !== null`'s negation, so it wrongly fires on an
-  // isSubagent=true stream with zero events, changing observable behaviour (and is
-  // covered by the dedicated test below).
-  if (isSubagent && events.length > 0 && span.first !== null && span.last !== null) {
-    events[events.length - 1].durationMs = span.last - span.first;
-  }
-
-  // A compaction still open once the stream ends never got its summary line.
-  if (pending) compactions.push(estimateWithoutSummary(pending));
-
-  return { events, skipped, markers, unlabelled: sawUnlabelledEvent ? 1 : 0, compactions };
+  const { skipped, markers, turns, compactions } = await readTranscript(lines, since, context);
+  const events = eventsOf(turns, context);
+  return { events, skipped, markers, unlabelled: unlabelledCountOf(events), compactions };
 }

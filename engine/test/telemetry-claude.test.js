@@ -268,6 +268,35 @@ test('Given two usage-bearing lines one before and one after the cutoff, when pa
   assert.equal(result.skipped, 0, 'filtered-by-since events are not skipped');
 });
 
+const usageLineStamped = (stamp) => JSON.stringify({
+  type: 'assistant',
+  sessionId: 'sess-stamp',
+  ...stamp,
+  message: {
+    role: 'assistant', model: 'claude-sonnet-4-6',
+    usage: { input_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 1 },
+  },
+});
+
+test('Given no since cutoff and a usage-bearing line whose timestamp is a negative number, when parseLines runs, then the event is kept (no cutoff means no line is compared)', async () => {
+  const sut = parseLines;
+  const negativeStampLine = usageLineStamped({ timestamp: -1 });
+
+  const result = await sut(asyncLines([negativeStampLine]));
+
+  assert.equal(result.events.length, 1, 'without a cutoff a line is never dropped, whatever its timestamp');
+});
+
+test('Given a year-only since cutoff and a usage-bearing line with no timestamp, when parseLines runs, then the event is kept (a line with no timestamp cannot predate the cutoff)', async () => {
+  const sut = parseLines;
+  const yearOnlyCutoff = '2026';
+  const unstampedLine = usageLineStamped({});
+
+  const result = await sut(asyncLines([unstampedLine]), yearOnlyCutoff);
+
+  assert.equal(result.events.length, 1, 'a missing timestamp must not be coerced and compared to the cutoff');
+});
+
 // ── 15. parseLines — whitespace-only lines are silent (not counted as malformed) ─
 
 test('Given lines containing only whitespace, when parseLines runs, then skipped count is 0 (whitespace lines are silent, not malformed)', async () => {
@@ -807,6 +836,15 @@ test('Given two usage-bearing lines with a null agentType, when parseLines runs,
 
   assert.equal(result.events.length, 2, 'both unlabelled lines still emit their own events');
   assert.equal(result.unlabelled, 1, 'unlabelled must be a flag pinned at 1, not a count of unlabelled lines');
+});
+
+test('Given a null agentType and a stream with no usage-bearing line, when parseLines runs, then unlabelled is 0 (a transcript that emits no event has nothing left unlabelled)', async () => {
+  const sut = parseLines;
+  const noUsageLine = JSON.stringify({ type: 'user', sessionId: 'sess-empty', toolUseResult: { status: 'completed' } });
+
+  const result = await sut(asyncLines([noUsageLine]), null, { sourceKind: 'subagent', agentType: null });
+
+  assert.equal(result.unlabelled, 0, 'the flag is raised by an emitted event, never by the context alone');
 });
 
 // ── 33. parseLines — one assistant message split across content-block lines ──
