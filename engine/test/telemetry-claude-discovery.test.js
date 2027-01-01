@@ -395,6 +395,57 @@ test('Given a session with a direct agent and agents in two workflow directories
   });
 });
 
+test('Given a directory under workflows whose name has no wf_ prefix, when discover runs, then its agent is returned', () => {
+  const ports = makePorts({
+    dirs: {
+      '': ['sess-a'],
+      'sess-a': ['subagents'],
+      'sess-a/subagents': ['workflows'],
+      'sess-a/subagents/workflows': ['other'],
+      'sess-a/subagents/workflows/other': ['agent-1.jsonl'],
+    },
+  });
+  const sut = discover;
+
+  const result = sut(ports);
+
+  assert.deepEqual(result, {
+    entries: [
+      {
+        relPath: 'sess-a/subagents/workflows/other/agent-1.jsonl',
+        context: { sourceKind: 'subagent', agentType: null },
+      },
+    ],
+    unreadable: 0,
+  });
+});
+
+test('Given a listable directory nested in a workflow directory, when discover runs, then the agent it holds is not returned', () => {
+  const ports = makePorts({
+    dirs: {
+      '': ['sess-a'],
+      'sess-a': ['subagents'],
+      'sess-a/subagents': ['workflows'],
+      'sess-a/subagents/workflows': ['wf_a'],
+      'sess-a/subagents/workflows/wf_a': ['agent-1.jsonl', 'nested'],
+      'sess-a/subagents/workflows/wf_a/nested': ['agent-2.jsonl'],
+    },
+  });
+  const sut = discover;
+
+  const result = sut(ports);
+
+  assert.deepEqual(result, {
+    entries: [
+      {
+        relPath: 'sess-a/subagents/workflows/wf_a/agent-1.jsonl',
+        context: { sourceKind: 'subagent', agentType: null },
+      },
+    ],
+    unreadable: 0,
+  });
+});
+
 test('Given a workflows child that is named and cannot be listed, when discover runs, then the direct agent is kept and unreadable is 1', () => {
   const ports = makePorts({
     dirs: {

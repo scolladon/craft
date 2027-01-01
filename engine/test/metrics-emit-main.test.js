@@ -801,6 +801,30 @@ test('Given two sessions with an unlistable subagents child and no --session, wh
   assert.deepEqual(unlistableLines(io), ['metrics-emit: 2 unreadable sub-agent directory(ies)\n']);
 });
 
+test('Given an unreadable transcript beside unlistable subagents children, when a --phase call runs, then stderr carries both warnings', async () => {
+  const sut = main;
+  const { projectsRoot, transcriptDir, repoRoot } = treeWithUnlistableSessions();
+  addReviewerSpawn(join(transcriptDir, 'sess-a', 'subagents'), 'boom', '2026-01-01T00:07:00.000Z');
+  const io = makeIo({
+    projectsRoot,
+    repoRoot,
+    createReadStream: (path) => {
+      if (String(path).includes('agent-review-boom')) throw new Error('EIO');
+      return createReadStream(path);
+    },
+  });
+
+  await sut(['--run', 'run-x', '--phase', 'review', '--dir', transcriptDir], io);
+
+  assert.deepEqual(
+    io.stderr.writes.filter((write) => write.includes('unreadable')),
+    [
+      'metrics-emit: 1 transcript(s) unreadable, 0 refused by containment\n',
+      'metrics-emit: 2 unreadable sub-agent directory(ies)\n',
+    ],
+  );
+});
+
 test('Given an absent transcript dir and a --session, when main runs, then it stays an advisory no-op', async () => {
   const sut = main;
   const projectsRoot = makeTmp('metrics-emit-projects-');
