@@ -1228,6 +1228,23 @@ test('Given a session whose subagents directory is named in its parent listing b
   assert.ok(!roles.some(r => r !== 'main-loop'), `the unreadable session must contribute no sub-agent group; got: ${roles}`);
 });
 
+test('Given a transcript dir with no transcript and a session whose subagents child cannot be listed, when main runs, then stderr counts it as unreadable and the report notes that no transcript was found', async () => {
+  const sut = main;
+  const projectsRoot = makeTmp('projects-');
+  const transcriptDir = join(projectsRoot, 'proj');
+  mkdirSync(join(transcriptDir, 'sess-unreadable'), { recursive: true });
+  writeFileSync(join(transcriptDir, 'sess-unreadable', 'subagents'), 'not a directory\n', 'utf8');
+  const repoRoot = makeTmp('repo-');
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--dir', transcriptDir], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.equal(io.stderr.joined(), 'usage-mine: 1 unreadable sub-agent directory(ies)\n');
+  const report = JSON.parse(readFileSync(join(repoRoot, 'report.json'), 'utf8'));
+  assert.equal(report.note, 'no .jsonl transcript files found');
+});
+
 test('Given a subagents directory that is a symlink escaping the read root, when main runs, then that session contributes no sub-agent entries, stderr counts it as unreadable, and exit is 0', async () => {
   const sut = main;
   const projectsRoot = makeTmp('projects-');
