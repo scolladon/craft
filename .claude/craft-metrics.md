@@ -857,3 +857,8 @@ session-holder-test-gaps implementation turns=9 tool_calls=13 tokens=283443 dura
 session-holder-test-gaps planning turns=9 tool_calls=12 tokens=433280 duration_ms=142777 cache_read=364082 cache_creation=57132 output=12048 avg_ctx=46804 equiv=168081
 session-holder-test-gaps review turns=11 tool_calls=16 tokens=348901 duration_ms=151631 cache_read=200662 cache_creation=143533 output=4684 avg_ctx=31292 equiv=222924
 session-holder-test-gaps validation turns=2 tool_calls=2 tokens=47007 duration_ms=2879 cache_read=21848 cache_creation=24601 output=554 avg_ctx=23227 equiv=35710
+remove-unpinned-sentences decisions turns=4 tool_calls=10 tokens=158942 duration_ms=19308 cache_read=95597 cache_creation=60987 output=2350 avg_ctx=39148 equiv=97551
+remove-unpinned-sentences design turns=13 tool_calls=32 tokens=1573925 duration_ms=259239 cache_read=1383926 cache_creation=162987 output=26986 avg_ctx=118995 equiv=477082
+remove-unpinned-sentences implementation turns=7 tool_calls=13 tokens=214453 duration_ms=43897 cache_read=174804 cache_creation=35139 output=4496 avg_ctx=29994 equiv=83898
+remove-unpinned-sentences planning turns=7 tool_calls=12 tokens=398875 duration_ms=134114 cache_read=316838 cache_creation=70507 output=11516 avg_ctx=55337 equiv=177412
+remove-unpinned-sentences review turns=13 tool_calls=24 tokens=522627 duration_ms=81745 cache_read=327391 cache_creation=187979 output=7231 avg_ctx=39646 equiv=303894
