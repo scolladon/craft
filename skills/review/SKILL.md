@@ -75,7 +75,10 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
      check one: the fixer does. Edit no file of the change in this step.
    - **Impact.** A finding whose locus is outside the review's diff scope is an impact, not an
      actionable finding: it gets its verdict under the run skill invariant **Impacts: fold or
-     defer at discovery**.
+     defer at discovery**. When the run skill is not in the context, print that rule first:
+     ```
+     "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" run | awk '/^- \*\*/ { on = /Impacts: fold or defer/ } on'
+     ```
    - **Spawn one `craft:fixer`** in the foreground, for all dimensions of the round. With zero
      findings to hand over, spawn none. `<before>` is `HEAD` before the first spawn of the round. The
      contract block is the one of `implementation`: the one of `review` forbids an edit.
@@ -131,6 +134,9 @@ description: Craft phase 6 - parallel multi-dimension review with per-dimension 
        other reason, decide or ask the user.
      - `FOUND`: Append it at the end of the cycle's findings file: it counts for convergence, and from
        then on its id is its place in that file.
+     - A finding you raise yourself gets its scope verdict before any fixer gets it. Judge it by the
+       rule that **Impact** names, even when its locus is inside the diff scope. Inside that scope and
+       not deferred, append it like a `FOUND` one. Any other is an impact.
      - `HELD`: step 5, before any other fixer of the round.
      - A HIGH or CRITICAL security finding that reads `FIXED` with a commit the user has not approved:
        show the user that commit whole (`git show --no-ext-diff <sha>`) before anything else. Without
