@@ -852,3 +852,8 @@ reviewer-brief documentation turns=7 tool_calls=7 tokens=178206 duration_ms=1989
 reviewer-brief implementation turns=16 tool_calls=32 tokens=537684 duration_ms=104568 cache_read=460755 cache_creation=68989 output=7908 avg_ctx=33111 equiv=171884
 reviewer-brief planning turns=7 tool_calls=15 tokens=490693 duration_ms=167017 cache_read=393398 cache_creation=84547 output=12734 avg_ctx=68280 equiv=208708
 reviewer-brief review turns=18 tool_calls=27 tokens=714532 duration_ms=210421 cache_read=500165 cache_creation=205694 output=8637 avg_ctx=39216 equiv=350355
+session-holder-test-gaps design turns=7 tool_calls=14 tokens=406402 duration_ms=170427 cache_read=325528 cache_creation=68621 output=12239 avg_ctx=56309 equiv=179538
+session-holder-test-gaps implementation turns=9 tool_calls=13 tokens=283443 duration_ms=95340 cache_read=243484 cache_creation=34901 output=5040 avg_ctx=30934 equiv=93193
+session-holder-test-gaps planning turns=9 tool_calls=12 tokens=433280 duration_ms=142777 cache_read=364082 cache_creation=57132 output=12048 avg_ctx=46804 equiv=168081
+session-holder-test-gaps review turns=11 tool_calls=16 tokens=348901 duration_ms=151631 cache_read=200662 cache_creation=143533 output=4684 avg_ctx=31292 equiv=222924
+session-holder-test-gaps validation turns=2 tool_calls=2 tokens=47007 duration_ms=2879 cache_read=21848 cache_creation=24601 output=554 avg_ctx=23227 equiv=35710
