@@ -1,7 +1,7 @@
 # Design — count workflow agents in the metrics miner
 
 > Brief: the miner does not see the agents that a workflow starts. Their cost is missing from the report, and nothing says so.
-> Status: draft → self-reviewed ×2
+> Status: draft → self-reviewed ×3
 
 ## Context
 
@@ -20,7 +20,11 @@ of `subagents/` only. Two readers go through it:
 | Reader | Call | Uses |
 |---|---|---|
 | `usage-mine`, behind `/craft:metrics` | `usage-mine-main.js:455` | every entry, and `unreadable` |
-| `emit-metrics`, the rows of a run | `metrics-emit-main.js:261` | sub-agent entries under `<session>/` |
+| `emit-metrics`, the rows of a run | `metrics-emit-main.js:261` | sub-agent entries under `<session>/`; it drops `unreadable` |
+
+The emitter drops the count in silence: when `<session>/subagents` cannot be listed, the miner prints
+`1 unreadable sub-agent directory(ies)` and `emit-metrics` prints only `no events found`. This change
+widens that refusal path, so it also closes the gap.
 
 Rulings that hold: the walk lives in the claude adapter (R-333), labels come from the sidecar (R-328),
 the context is an opaque blob (R-334), the walk is a pinned shape and never a generic recursion (R-335).
@@ -53,9 +57,12 @@ twice, because no message id is shared.
 4. A `workflows` child, or a child of it, that was named and cannot be listed adds 1 to `unreadable`.
    What was listed is kept.
 5. A session with no workflow gives a byte-identical report.
-6. Each function of `discovery.js` that the change touches is at most 20 lines, with nesting at most 2.
+6. Each function that the change touches is at most 20 lines, with nesting at most 2.
 7. No surviving mutant on the changed hunks, or a proven equivalent.
-8. No page states the two-level walk as current behaviour. Dated designs and plans stay as written.
+8. `emit-metrics` prints one stderr line with the number of sub-agent directories it could not list, in the
+   scope of its rows: the named session, or every session without `--session`. No line at 0. The line holds
+   no path and no id. The rows and the exit code do not change.
+9. No page states the two-level walk as current behaviour. Dated designs and plans stay as written.
 
 ## Design
 
@@ -167,6 +174,57 @@ file there looks like a denied directory and is counted. That is accepted: it co
 and a silent skip is the defect being fixed. The line already fits:
 `usage-mine: 1 unreadable sub-agent directory(ies)`. The exit code stays 0.
 
+### The emitter names what it could not list
+
+`discover` returns one count for the whole project folder. Printed as it is, it would warn on a healthy
+run because of an older session. So the emitter narrows the root listing that `discover` sees to the two
+names of its session. Count and entries then have the same scope, and the walk does not change.
+
+```
+--session S      root listing: S, S.jsonl      count of S only
+no --session     root listing: everything      count of every session, as its rows
+```
+
+In `engine/src/observability/metrics-emit-main.js`:
+
+```js
+function scopeToSession(ports, session) {
+  if (!session) return ports;
+  const ownNames = [session, `${session}.jsonl`];
+  const listOwnNames = () => ports.listDir('')?.filter((name) => ownNames.includes(name)) ?? null;
+  return { ...ports, listDir: (relPath) => (relPath === '' ? listOwnNames() : ports.listDir(relPath)) };
+}
+
+function partitionEntries(parsed, transcriptDir, { readdirSync, readFileSync, containByRealpath }) {
+  const ports = makeDiscoveryPorts(transcriptDir, { readdirSync, readFileSync, containByRealpath });
+  const { entries, unreadable } = discover(scopeToSession(ports, parsed.session));
+  const subagentEntries = entries.filter((entry) => entry.context.sourceKind === SUBAGENT_SOURCE_KIND);
+  return { subagentEntries, mainEntries: selectMainEntries(entries, parsed), unreadable };
+}
+
+function reportUnread({ failed, refused, unreadable }, { stderr }) {
+  if (failed > 0 || refused > 0) {
+    stderr.write(`metrics-emit: ${failed} transcript(s) unreadable, ${refused} refused by containment\n`);
+  }
+  if (unreadable > 0) stderr.write(`metrics-emit: ${unreadable} unreadable sub-agent directory(ies)\n`);
+}
+```
+
+`collectTranscripts` passes the summed `failed` and `refused`, and `unreadable`, to `reportUnread` in place
+of its own `if`. The rest of the module stays.
+
+| Point | Effect |
+|---|---|
+| `sessionFilter` | deleted: the root listing already holds the named session only |
+| the two "equivalent mutant" comments in `partitionEntries` | deleted. Dropping the `sourceKind` filter now makes tests fail: with `--session`, the session's main transcript would be read twice. The optional chaining goes too |
+| `selectMainEntries` | stays: it still decides on `--phase` and on the exact main transcript |
+| match | exact names, so `sess-c` never takes `sess-cc` |
+| a `--phase` call | prints the line too, for the same scope as its row |
+| a session directory that cannot itself be listed | not counted, as today in both readers: the ports cannot tell it from a stray file |
+
+Side effect, measured on the real folder with one named session: 3 directory listings in place of 100, and
+28 file reads in place of 516. The output was identical.
+
 ### Containment
 
 No change. `containByRealpath` has no depth bound: it compares a path with its root. Both ports check
@@ -206,7 +264,10 @@ agent joins the session's `Compactions:` estimate, as for any sub-agent.
 | File | Change |
 |---|---|
 | `discovery.js`, module docblock | the third path; "two-level" goes; `workflows` joins the literal names; the sidecar fields listed are examples |
-| `metrics-emit-main.js:270-272` | "only two push sites" becomes "only two places that build an entry" |
+| `metrics-emit-main.js:262-272` | the two equivalence comments go, with the code they describe |
+| `metrics-emit-main.js:27-29`, header | "The other three advisory-exit-0 paths" becomes four: add "unlistable sub-agent directory" |
+| `metrics-emit-main.js:81-82` | the list of advisory paths gains the same words |
+| `docs/contributing/specs/telemetry.md:808-810` | the emitter's second advisory line, its text and its scope |
 | `engine/test/telemetry-claude-discovery.test.js:14` | the section title drops "two-level" |
 | `docs/contributing/specs/telemetry.md:70-75` | "Pinned discovery": the three paths; `journal.jsonl` and `model-calls/` left out, with the reason |
 | `docs/contributing/specs/telemetry.md:285-289` | "two-level" goes; the unreadable case names `subagents/`, `workflows/` and a directory under it |
@@ -218,11 +279,12 @@ Line 96 of the telemetry page ("one entry per transcript file") stays true. So d
 ```
 ### Fixed
 - `/craft:metrics` and the run metrics now count the agents that a workflow starts. Their cost was missing from the report, with no warning. A total can go up on the same transcripts.
+- The run metrics now warn when a sub-agent folder of the session cannot be read. Its agents were left out of the rows with no warning.
 ```
 
 ### Evidence
 
-The code above ran on a throwaway copy, against the source of `HEAD`.
+The code above, both modules, ran on a throwaway copy, against the source of `HEAD`.
 
 | Check | `HEAD` | This design |
 |---|---|---|
@@ -233,6 +295,8 @@ The code above ran on a throwaway copy, against the source of `HEAD`.
 | Committed `proj` fixture, no workflow | | `report.json` byte-identical |
 | Same fixture, one workflow added | report unchanged: the defect | the two workflow agents are added |
 | `emit-metrics` rows, one `workflow-subagent` added | | identical |
+| The four new emitter tests | 2 fail (6 and 8) | 4 pass |
+| `emit-metrics` stdout, one real session with no workflow, 7 rows | | identical |
 
 ## Decision candidates
 
@@ -244,7 +308,9 @@ The code above ran on a throwaway copy, against the source of `HEAD`.
 | 4 | R-335, "a pinned two-level shape" | (a) a new ruling supersedes it: a pinned shape of three named paths, with the same refused options; (b) leave it live | (a) | "Two-level" becomes false. Its choice, pinned against generic recursion, is kept, so nothing is re-opened. The brief asks for the third path. Level: mechanics. Trade-off: removed-subject-ruling -> supersede-when-false. Basis: BRIEF(discover also returns the workflow agents), PRECEDENT(R-837). |
 | 5 | Form of the change in `discover` | (a) split into functions that return a merged value; (b) add a nested loop; (c) a new module for the workflow walk | (a) | (b) deepens a function already over the bar. (c) splits one pinned shape over two files. Level: mechanics. Trade-off: touched-oversized-function -> split-in-place. Basis: PRINCIPLE(refused in touched code: over 20 lines, nesting over 2), PRINCIPLE(immutable by default). |
 | 6 | Changelog | (a) one line under `Fixed`; (b) none | (a) | A user sees higher totals on the same transcripts. Level: story. Trade-off: user-visible-total -> changelog-line. Basis: PATTERN(docs/contributing/releasing.md), BRIEF(a line if the miner is shipped surface). |
-| 7 | A test on the emitter too | (a) none: both readers share `discover`; (b) one test that a workflow agent leaves the rows alone | (a) | There is one implementation, so no second verdict to hold in step. Existing tests pin the phase filter and the session filter. (b) kills no mutant that is not killed already. Level: mechanics. Trade-off: shared-walk-proof -> one-reader. Basis: PRINCIPLE(smallest unit test base). |
+| 7 | A test of the workflow walk on the emitter too (its `unreadable` line has tests of its own, row 8) | (a) none: both readers share `discover`; (b) one test that a workflow agent leaves the rows alone | (a) | There is one implementation, so no second verdict to hold in step. Existing tests pin the phase filter and the session filter. (b) kills no mutant that is not killed already. Level: mechanics. Trade-off: shared-walk-proof -> one-reader. Basis: PRINCIPLE(smallest unit test base). |
+| 8 | How the emitter's `unreadable` count gets the scope of its rows | (a) narrow the root listing that `discover` sees to the named session; (b) `discover` returns the paths it could not list, and the emitter filters them; (c) print the whole count | (a) | (a) scopes entries and count in one place, leaves the result of `discover` alone, and replaces the session filter. (b) changes that result, its tests and the miner, keeps two filters, and hands paths to code that must never print them. (c) warns on a healthy run. (a) and (b) print the same line. Level: mechanics. Trade-off: reader-scoped-count -> narrow-the-input. Basis: PRINCIPLE(hexagonal ports and adapters), PRINCIPLE(DRY, KISS), PATTERN(engine/src/observability/metrics-emit-main.js: `failed` and `refused` have the scope of the rows). |
+| 9 | Text of the emitter's line | (a) a line of its own, with the miner's words; (b) a third count in the existing `unreadable, refused` line | (a) | Both readers name one fact with the same words, and the existing line keeps its text. Level: contract. Trade-off: same-fact-in-two-readers -> same-words. Basis: PATTERN(engine/src/observability/usage-mine-main.js:475), DOCTRINE(D-16). |
 
 ## Test strategy
 
@@ -273,10 +339,25 @@ agent. It fails because `discover` returns one entry. Then it grows to the tree 
 Test 4 is green on arrival. Its figures come from `HEAD`, so it is the proof that a session with no
 workflow keeps its totals. Test 5 is red on `HEAD`. It also proves the real ports one level deeper.
 
+`engine/test/metrics-emit-main.test.js`. The tree is `copyProjFixture()` plus two sessions, `sess-u` and
+`sess-u2`, whose `subagents` is an empty plain file. Every call is run-level and returns 0.
+
+| # | Title | Flags | Asserts on the `sub-agent directory` lines of stderr |
+|---|---|---|---|
+| 6 | Given a named session whose subagents child cannot be listed, when main runs, then stderr counts that one directory | `--session sess-u` | exactly `metrics-emit: 1 unreadable sub-agent directory(ies)\n` |
+| 7 | Given other sessions with an unlistable subagents child, when main runs for a healthy session, then no such line prints | `--session sess-a` | none |
+| 8 | Given two sessions with an unlistable subagents child and no --session, when main runs, then stderr counts both | none | exactly the same line with 2 |
+| 9 | Given an absent transcript dir and a --session, when main runs, then it stays an advisory no-op | `--session sess-a`, `--dir` on an absent folder | the whole stderr is the `no events found` line |
+
+Tests 6 and 8 are red on `HEAD`. Test 7 is green there, and red on the whole-folder count of row 8 (c).
+Test 9 is green there, and guards the null listing in `scopeToSession`.
+
 ### Mutants
 
-Each was replayed by hand on the throwaway copy, with tests 1 to 3 in place. Tests 4 and 5 were not
-needed for any kill.
+Each was replayed by hand on the throwaway copy, with tests 1 to 3 and 6 to 9 in place. Tests 4
+and 5 were not needed for any kill.
+
+`discovery.js`:
 
 | Mutant | Killed by |
 |---|---|
@@ -292,6 +373,19 @@ needed for any kill.
 | `names === null` dropped in `discoverRootChild` | `usage-mine-main.test.js`, two tests with a stray `.txt` in the root |
 | `endsWith` forced or swapped; slice sign; `SIDECAR_SUFFIX` emptied | existing |
 
+`metrics-emit-main.js`:
+
+| Mutant | Killed by |
+|---|---|
+| `if (!session)` forced either way; `relPath === ''` forced either way; `...ports` dropped; a name of `ownNames` lost | existing session and compaction tests |
+| `.filter(…)` dropped, or the whole-folder count | 6, 7, existing |
+| `?.` to `.`; `?? null` dropped | 9 only |
+| `?? null` to `&& null` | 6, 9, existing |
+| `sourceKind` filter dropped | existing compaction tests |
+| `unreadable > 0` to `>=` | existing clean-run tests |
+| `unreadable > 0` to `<`, or forced false | 6, 8 |
+| `failed`, `refused`: sum sign, `\|\|`, each clause, each `>` | existing |
+
 No survivor and no new equivalent mutant. The one on `raw === null` in `parseAgentType` is already
 recorded. The per-hunk Stryker run must include `usage-mine-main.test.js`: the discovery suite alone
 leaves the `names === null` mutant alive.
@@ -305,8 +399,18 @@ leaves the `names === null` mutant alive.
 | usage line | `subagentAssistantLine({ sessionId, timestamp, input, output })`, same file |
 | io and temp folders | `makeIo`, `makeTmp`, same file; test 4 passes `projectsRoot` as the `projects` fixture folder |
 | targeted gate | `node --test` on the discovery, `usage-mine-main`, `usage-mine.bin` and `metrics-emit-main` test files, from `engine/` |
+| emitter trees | `copyProjFixture()`, `makeIo`, `makeTmp`, `engine/test/metrics-emit-main.test.js:66`, `:41`, `:35` |
 
-One part, one commit: source, tests, the telemetry page and the changelog line.
+Facts for the split. Two behaviours, each with its own red test:
+
+| | Workflow walk | Emitter count |
+|---|---|---|
+| Source | `discovery.js` | `metrics-emit-main.js` |
+| Tests | 1 to 5 | 6 to 9 |
+| Shared files | telemetry page, `CHANGELOG.md` | telemetry page, `CHANGELOG.md` |
+| Needs the other | no | no: its tests use `subagents`, which is counted today |
+
+They can be two parts, two commits, in this order. The shared pages make them unfit to run in parallel.
 No transcript, session id or home path goes in a fixture.
 
 ## Out of scope
@@ -314,6 +418,4 @@ No transcript, session id or home path goes in a fixture.
 - The six other adapters: the brief limits the change to claude.
 - A price of its own for workflow agents: same models, same table.
 - A refresh of `docs/contributing/metrics-baseline.report.json`: destructive, and coupled to the README.
-- `emit-metrics` ignores the `unreadable` count of `discover`, for `subagents/` today and for
-  `workflows/` after this change. It is older than this change and is handed back as an impact.
 - Evals, a backlog entry, the version bump.
