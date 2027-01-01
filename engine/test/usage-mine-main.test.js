@@ -166,27 +166,32 @@ function makeIo(overrides = {}) {
 }
 
 /**
- * Build a two-level claude project tree: <root>/proj/<sessionId>.jsonl
- * (main-loop) plus <root>/proj/<sessionId>/subagents/agent-<id>.jsonl (+
- * sidecar). Returns { projectsRoot, transcriptDir } — transcriptDir is the
- * project dir, exactly what --dir points a discovery walk's root listing at.
+ * Build a claude project tree: <root>/proj/<sessionId>.jsonl (main-loop), its
+ * direct agents in <root>/proj/<sessionId>/subagents/, and its workflow agents
+ * in subagents/workflows/wf_1/. An agent is agent-<id>.jsonl (+ sidecar).
+ * Returns { projectsRoot, transcriptDir } — transcriptDir is the project dir,
+ * exactly what --dir points a discovery walk's root listing at.
  */
-function makeClaudeProjectFixture({ sessionId = 'sess-x', mainLines = [], subagents = [] } = {}) {
+function makeClaudeProjectFixture({ sessionId = 'sess-x', mainLines = [], subagents = [], workflowAgents = [] } = {}) {
   const projectsRoot = makeTmp('projects-');
   const transcriptDir = join(projectsRoot, 'proj');
   mkdirSync(transcriptDir);
   if (mainLines.length) {
     writeFileSync(join(transcriptDir, `${sessionId}.jsonl`), mainLines.join('\n') + '\n', 'utf8');
   }
-  if (subagents.length) {
-    const subagentsDir = join(transcriptDir, sessionId, 'subagents');
-    mkdirSync(subagentsDir, { recursive: true });
-    for (const { id, lines, sidecar } of subagents) {
-      writeFileSync(join(subagentsDir, `agent-${id}.jsonl`), lines.join('\n') + '\n', 'utf8');
-      if (sidecar !== undefined) writeFileSync(join(subagentsDir, `agent-${id}.meta.json`), sidecar, 'utf8');
-    }
-  }
+  const subagentsDir = join(transcriptDir, sessionId, 'subagents');
+  writeAgents(subagentsDir, subagents);
+  writeAgents(join(subagentsDir, 'workflows', 'wf_1'), workflowAgents);
   return { projectsRoot, transcriptDir, sessionId };
+}
+
+function writeAgents(dir, agents) {
+  if (!agents.length) return;
+  mkdirSync(dir, { recursive: true });
+  for (const { id, lines, sidecar } of agents) {
+    writeFileSync(join(dir, `agent-${id}.jsonl`), lines.join('\n') + '\n', 'utf8');
+    if (sidecar !== undefined) writeFileSync(join(dir, `agent-${id}.meta.json`), sidecar, 'utf8');
+  }
 }
 
 // A sub-agent assistant usage line — real field names, hand-chosen small numbers.
@@ -1223,6 +1228,23 @@ test('Given a session whose subagents directory is named in its parent listing b
   assert.ok(!roles.some(r => r !== 'main-loop'), `the unreadable session must contribute no sub-agent group; got: ${roles}`);
 });
 
+test('Given a transcript dir with no transcript and a session whose subagents child cannot be listed, when main runs, then stderr counts it as unreadable and the report notes that no transcript was found', async () => {
+  const sut = main;
+  const projectsRoot = makeTmp('projects-');
+  const transcriptDir = join(projectsRoot, 'proj');
+  mkdirSync(join(transcriptDir, 'sess-unreadable'), { recursive: true });
+  writeFileSync(join(transcriptDir, 'sess-unreadable', 'subagents'), 'not a directory\n', 'utf8');
+  const repoRoot = makeTmp('repo-');
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--dir', transcriptDir], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.equal(io.stderr.joined(), 'usage-mine: 1 unreadable sub-agent directory(ies)\n');
+  const report = JSON.parse(readFileSync(join(repoRoot, 'report.json'), 'utf8'));
+  assert.equal(report.note, 'no .jsonl transcript files found');
+});
+
 test('Given a subagents directory that is a symlink escaping the read root, when main runs, then that session contributes no sub-agent entries, stderr counts it as unreadable, and exit is 0', async () => {
   const sut = main;
   const projectsRoot = makeTmp('projects-');
@@ -1299,6 +1321,60 @@ test('Given a main-loop event carrying a slug and a slug-less sub-agent event sh
   assert.equal(report.runs[0].slug, 'feature-slug', 'the sub-agent group\'s run must inherit the main-loop slug');
   const roles = report.runs[0].groups.map(g => g.role);
   assert.ok(roles.includes('designer'), `the sub-agent group must be present in the same run; got: ${roles}`);
+});
+
+test('Given the committed project tree with no workflow, when main runs, then its groups and totals are the pinned ones', async () => {
+  const sut = main;
+  const projectsRoot = join(OPENCODE_FIXTURES_ROOT, 'telemetry', 'projects');
+  const repoRoot = makeTmp('repo-');
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--dir', join(projectsRoot, 'proj')], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  const report = JSON.parse(readFileSync(join(repoRoot, 'report.json'), 'utf8'));
+  const groups = report.runs.flatMap((run) => run.groups);
+  assert.deepEqual(groups.map(({ role, phase, cost }) => [role, phase, cost.relative]), [
+    ['designer', 'design', 69],
+    [null, null, 31],
+    ['main-loop', null, 280],
+  ]);
+  assert.equal(io.stderr.joined().includes('unreadable'), false);
+});
+
+test('Given a session whose agents all ran in a workflow, when main runs, then each counts in the session and only the craft role gets a phase row', async () => {
+  const sut = main;
+  const sessionId = 'sess-workflow';
+  const { projectsRoot, transcriptDir } = makeClaudeProjectFixture({
+    sessionId,
+    workflowAgents: [
+      {
+        id: '1',
+        lines: [subagentAssistantLine({ sessionId, input: 100, output: 10 })],
+        sidecar: JSON.stringify({ agentType: 'workflow-subagent' }),
+      },
+      {
+        id: '2',
+        lines: [subagentAssistantLine({ sessionId, input: 200, output: 20 })],
+        sidecar: JSON.stringify({ agentType: 'craft:reviewer' }),
+      },
+    ],
+  });
+  const repoRoot = makeTmp('repo-');
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--dir', transcriptDir], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  const { runs } = JSON.parse(readFileSync(join(repoRoot, 'report.json'), 'utf8'));
+  const groupByRole = Object.fromEntries(
+    runs.flatMap((run) => run.groups).map(({ role, phase, tokens }) => [role, { phase, input: tokens.input, output: tokens.output }]),
+  );
+  assert.deepEqual(groupByRole, {
+    'workflow-subagent': { phase: null, input: 100, output: 10 },
+    reviewer: { phase: 'review', input: 200, output: 20 },
+  });
+  assert.deepEqual(runs.flatMap((run) => run.phaseTurns).map(({ phase }) => phase), ['review']);
 });
 
 // ─── Zero-arg read root: dashedCwd + resolveDefaultTranscriptDir ─────────────

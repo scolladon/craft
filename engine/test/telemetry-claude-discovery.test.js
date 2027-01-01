@@ -11,7 +11,7 @@ function makePorts({ dirs = {}, files = {} } = {}) {
   };
 }
 
-// ── 1. the pinned two-level shape ──────────────────────────────────────────
+// ── 1. the pinned shape ──────────────────────────────────────────
 
 test('Given a root with a main transcript and a session with one sub-agent transcript, when discover runs, then it returns one main entry and one sub-agent entry with the right relPath and context', () => {
   const ports = makePorts({
@@ -348,4 +348,143 @@ test('Given the same fake tree fed with shuffled listing order, when discover ru
   const resultShuffled = sut(shuffled);
 
   assert.deepEqual(resultShuffled.entries, resultInOrder.entries);
+});
+
+// ── 14. the agents of a workflow ──────────────────────────────────────────
+
+test('Given a session with a direct agent and agents in two workflow directories, when discover runs, then all are returned as sub-agent entries, direct first', () => {
+  const ports = makePorts({
+    dirs: {
+      '': ['sess-a'],
+      'sess-a': ['subagents'],
+      'sess-a/subagents': ['workflows', 'model-calls', 'agent-1.jsonl', 'agent-1.meta.json'],
+      'sess-a/subagents/model-calls': ['agent-9.jsonl'],
+      'sess-a/subagents/workflows': ['wf_b', 'wf_a'],
+      'sess-a/subagents/workflows/wf_a': ['journal.jsonl', 'agent-3.jsonl', 'agent-2.jsonl', 'agent-2.meta.json'],
+      'sess-a/subagents/workflows/wf_b': ['agent-4.jsonl'],
+    },
+    files: {
+      'sess-a/subagents/agent-1.meta.json': '{"agentType":"craft:designer"}',
+      'sess-a/subagents/workflows/wf_a/agent-2.meta.json': '{"agentType":"workflow-subagent"}',
+    },
+  });
+  const sut = discover;
+
+  const result = sut(ports);
+
+  assert.deepEqual(result, {
+    entries: [
+      {
+        relPath: 'sess-a/subagents/agent-1.jsonl',
+        context: { sourceKind: 'subagent', agentType: 'craft:designer' },
+      },
+      {
+        relPath: 'sess-a/subagents/workflows/wf_a/agent-2.jsonl',
+        context: { sourceKind: 'subagent', agentType: 'workflow-subagent' },
+      },
+      {
+        relPath: 'sess-a/subagents/workflows/wf_a/agent-3.jsonl',
+        context: { sourceKind: 'subagent', agentType: null },
+      },
+      {
+        relPath: 'sess-a/subagents/workflows/wf_b/agent-4.jsonl',
+        context: { sourceKind: 'subagent', agentType: null },
+      },
+    ],
+    unreadable: 0,
+  });
+});
+
+test('Given a directory under workflows whose name has no wf_ prefix, when discover runs, then its agent is returned', () => {
+  const ports = makePorts({
+    dirs: {
+      '': ['sess-a'],
+      'sess-a': ['subagents'],
+      'sess-a/subagents': ['workflows'],
+      'sess-a/subagents/workflows': ['other'],
+      'sess-a/subagents/workflows/other': ['agent-1.jsonl'],
+    },
+  });
+  const sut = discover;
+
+  const result = sut(ports);
+
+  assert.deepEqual(result, {
+    entries: [
+      {
+        relPath: 'sess-a/subagents/workflows/other/agent-1.jsonl',
+        context: { sourceKind: 'subagent', agentType: null },
+      },
+    ],
+    unreadable: 0,
+  });
+});
+
+test('Given a listable directory nested in a workflow directory, when discover runs, then the agent it holds is not returned', () => {
+  const ports = makePorts({
+    dirs: {
+      '': ['sess-a'],
+      'sess-a': ['subagents'],
+      'sess-a/subagents': ['workflows'],
+      'sess-a/subagents/workflows': ['wf_a'],
+      'sess-a/subagents/workflows/wf_a': ['agent-1.jsonl', 'nested'],
+      'sess-a/subagents/workflows/wf_a/nested': ['agent-2.jsonl'],
+    },
+  });
+  const sut = discover;
+
+  const result = sut(ports);
+
+  assert.deepEqual(result, {
+    entries: [
+      {
+        relPath: 'sess-a/subagents/workflows/wf_a/agent-1.jsonl',
+        context: { sourceKind: 'subagent', agentType: null },
+      },
+    ],
+    unreadable: 0,
+  });
+});
+
+test('Given a workflows child that is named and cannot be listed, when discover runs, then the direct agent is kept and unreadable is 1', () => {
+  const ports = makePorts({
+    dirs: {
+      '': ['sess-a'],
+      'sess-a': ['subagents'],
+      'sess-a/subagents': ['agent-1.jsonl', 'workflows'],
+    },
+  });
+  const sut = discover;
+
+  const result = sut(ports);
+
+  assert.deepEqual(result, {
+    entries: [{ relPath: 'sess-a/subagents/agent-1.jsonl', context: { sourceKind: 'subagent', agentType: null } }],
+    unreadable: 1,
+  });
+});
+
+test('Given three workflow directories of which two cannot be listed, when discover runs, then the third is kept and unreadable is 2', () => {
+  const ports = makePorts({
+    dirs: {
+      '': ['sess-a'],
+      'sess-a': ['subagents'],
+      'sess-a/subagents': ['workflows'],
+      'sess-a/subagents/workflows': ['wf_a', 'wf_b', 'wf_c'],
+      'sess-a/subagents/workflows/wf_b': ['agent-1.jsonl'],
+    },
+  });
+  const sut = discover;
+
+  const result = sut(ports);
+
+  assert.deepEqual(result, {
+    entries: [
+      {
+        relPath: 'sess-a/subagents/workflows/wf_b/agent-1.jsonl',
+        context: { sourceKind: 'subagent', agentType: null },
+      },
+    ],
+    unreadable: 2,
+  });
 });

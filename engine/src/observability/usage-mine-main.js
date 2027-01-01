@@ -455,6 +455,10 @@ export async function main(argv, io) {
     ? SOURCE_DISCOVERY[source](makeDiscoveryPorts(safeTranscriptDir, { readdirSync, readFileSync, containByRealpath }))
     : { entries: rootListing.filter(resolveFileMatcher(source)).map((relPath) => ({ relPath, context: null })), unreadable: 0 };
 
+  // Printed before the no-files return: a folder that cannot be listed can be
+  // the reason why no transcript was found.
+  if (unreadable > 0) stderr.write(`usage-mine: ${unreadable} unreadable sub-agent directory(ies)\n`);
+
   if (!entries.length) { writeNoOp(noFilesNote(source)); return EXIT_OK; }
 
   // Stream-parse all transcript entries (never readFileSync — see module header).
@@ -472,7 +476,6 @@ export async function main(argv, io) {
   // every line advisory, emitted only when its count is > 0.
   if (skipped > 0) stderr.write(`usage-mine: skipped ${skipped} malformed line(s)\n`);
   if (unlabelled > 0) stderr.write(`usage-mine: ${unlabelled} transcript(s) with no resolvable agent label\n`);
-  if (unreadable > 0) stderr.write(`usage-mine: ${unreadable} unreadable sub-agent directory(ies)\n`);
   if (refused > 0) stderr.write(`usage-mine: ${refused} path(s) refused by read containment\n`);
   // a transcript dropped by streamTranscriptFiles' catch (open/parse failure)
   // must leave the same kind of trace as every other counted-fallback branch.
