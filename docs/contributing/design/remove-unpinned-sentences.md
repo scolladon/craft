@@ -89,8 +89,10 @@ that tell the other dimensions what to skip. No rule remains.
 
 `phases:` keeps `validation` and `architecture`. The edited manifest passes `manifest-lint` with exit 0.
 
-Sections 1 and 2 belong in one commit, except the register and the lessons. A smaller step is red: a
-module without its test importer, or a page without its manifest key.
+Sections 1 and 2 belong in one commit, except the register and the lessons. A smaller step is red when it
+leaves a module without its test importer, or a page without its manifest key. One smaller step is green
+on the part gate: the page, its manifest key, its index row and the wiring test go, and the script stays.
+It leaves a script that nothing calls, so the deletion stays one commit.
 
 ### 3. Lists that count or enumerate files
 
