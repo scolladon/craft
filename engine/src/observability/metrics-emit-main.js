@@ -124,6 +124,8 @@ function parseArgs(argv) {
 function scopeToSession(ports, session) {
   if (!session) return ports;
   const ownNames = [session, `${session}.jsonl`];
+  // equivalent mutant (`?? null` -> `?? []`): on an unlistable root `discover` answers
+  // no entries and nothing unreadable for null, and merging no names gives the same.
   const listOwnNames = () => ports.listDir('')?.filter((name) => ownNames.includes(name)) ?? null;
   return { ...ports, listDir: (relPath) => (relPath === '' ? listOwnNames() : ports.listDir(relPath)) };
 }
