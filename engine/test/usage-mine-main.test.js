@@ -865,6 +865,21 @@ test('Given readdirSync throwing an EACCES error, when main runs, then the repor
   assert.ok(report.note.includes('EACCES'), `non-ENOENT note must include error code; got: ${report.note}`);
 });
 
+test('Given readdirSync throwing an error that carries no code, when main runs, then the report note reads unknown in place of the code', async () => {
+  const sut = main;
+  const projectsRoot = makeTmp('projects-');
+  const transcriptDir = join(projectsRoot, 'project');
+  mkdirSync(transcriptDir);
+  const repoRoot = makeTmp('repo-');
+  const mockReaddirSync = () => { throw new Error('an error with no code'); };
+  const io = makeIo({ projectsRoot, repoRoot, readdirSync: mockReaddirSync });
+
+  await sut(['--dir', transcriptDir], io);
+
+  const report = JSON.parse(readFileSync(join(repoRoot, 'report.json'), 'utf8'));
+  assert.equal(report.note, 'cannot read transcript dir (unknown)');
+});
+
 // ─── skipped stderr message exact text ───────────────────────────────────────
 
 test('Given a transcript with one malformed line, when main runs, then stderr contains the exact skipped-line message', async () => {
@@ -1296,6 +1311,39 @@ test('Given a transcript dir whose root-level .jsonl file is itself a symlink es
   );
   const report = JSON.parse(readFileSync(join(repoRoot, 'report.json'), 'utf8'));
   assert.ok(report.runs.length > 0, 'the other, non-symlinked file\'s events must still land in the report');
+});
+
+// No mutant swaps two statements: without this test the order of the advisory
+// stderr lines could change while every other test stays green.
+test('Given a project tree that trips every counted fallback and two unreadable flag files, when main runs, then stderr carries one line per fallback in a fixed order', async () => {
+  const sut = main;
+  const sessionId = 'sess-order';
+  const { projectsRoot, transcriptDir } = makeClaudeProjectFixture({
+    sessionId,
+    mainLines: [MAIN_USAGE_LINE, '{not json'],
+    subagents: [{ id: 'orphan', lines: [subagentAssistantLine({ sessionId })] }],
+  });
+  mkdirSync(join(transcriptDir, 'sess-unreadable'));
+  writeFileSync(join(transcriptDir, 'sess-unreadable', 'subagents'), 'not a directory\n', 'utf8');
+  const outsideTarget = makeTmp('outside-transcript-');
+  writeFileSync(join(outsideTarget, 'escaped.jsonl'), MAIN_USAGE_LINE + '\n', 'utf8');
+  symlinkSync(join(outsideTarget, 'escaped.jsonl'), join(transcriptDir, 'sess-escape.jsonl'));
+  mkdirSync(join(transcriptDir, 'sess-directory.jsonl'));
+  const repoRoot = makeTmp('repo-');
+  const missingFile = join(repoRoot, 'missing.json');
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  await sut(['--dir', transcriptDir, '--prices', missingFile, '--baseline', missingFile], io);
+
+  assert.deepEqual(io.stderr.writes, [
+    'usage-mine: 1 unreadable sub-agent directory(ies)\n',
+    'usage-mine: skipped 1 malformed line(s)\n',
+    'usage-mine: 1 transcript(s) with no resolvable agent label\n',
+    'usage-mine: 1 path(s) refused by read containment\n',
+    'usage-mine: 1 transcript(s) could not be read\n',
+    'usage-mine: ignoring unreadable --prices\n',
+    'usage-mine: ignoring unreadable --baseline\n',
+  ]);
 });
 
 test('Given a main-loop event carrying a slug and a slug-less sub-agent event sharing its run, when main runs, then the run inherits the main-loop slug', async () => {

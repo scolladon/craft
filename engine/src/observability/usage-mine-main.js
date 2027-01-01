@@ -376,6 +376,108 @@ function attemptWriteReports(repoRoot, report, writeFileSync, checkContain, stde
   }
 }
 
+// The injected ports, each with its node default. `projectsRoot` carries no
+// default: the read root resolves per source in containedTranscriptDir.
+function resolvePorts(io) {
+  const {
+    stderr,
+    readFileSync = nodeReadFileSync,
+    writeFileSync = nodeWriteFileSync,
+    createReadStream = nodeCreateReadStream,
+    createInterface = nodeCreateInterface,
+    readdirSync = nodeReaddirSync,
+    containByRealpath = nodeContainByRealpath,
+    projectsRoot,
+    repoRoot = process.cwd(),
+    cwd = process.cwd(),
+  } = io;
+  return {
+    stderr, readFileSync, writeFileSync, createReadStream, createInterface,
+    readdirSync, containByRealpath, projectsRoot, repoRoot, cwd,
+  };
+}
+
+// The transcript dir, realpath-contained in its read root — null when it
+// escapes. Source-aware read root: an explicit io.projectsRoot override always
+// wins (tests inject it); otherwise the default resolves per source. This is
+// the CONTAINMENT root and stays the same value regardless of --dir or of the
+// per-source default transcript dir — see the module header.
+function containedTranscriptDir(source, parsedDir, { projectsRoot: projectsRootOverride, cwd, containByRealpath }) {
+  const projectsRoot = projectsRootOverride ?? resolveDefaultReadRoot(source);
+  const defaultTranscriptDir = resolveDefaultTranscriptDir(source, projectsRoot, cwd);
+  return containByRealpath(projectsRoot, resolveTranscriptDir(parsedDir, defaultTranscriptDir));
+}
+
+function unreadableDirNote(error) {
+  return error.code === 'ENOENT' ? ABSENT_NOTE : `cannot read transcript dir (${error.code ?? 'unknown'})`;
+}
+
+// `{ safeTranscriptDir, rootListing }`, or `{ note }` naming why the dir gives
+// nothing to read. Unfiltered probe — the note-producing read for ENOENT vs.
+// any other error. Kept regardless of which discovery path runs next: a
+// source-specific walk still needs to know the dir was readable at all before
+// it starts naming relative paths inside it.
+function listTranscriptDir(source, parsedDir, ports) {
+  // Read containment: transcript dir must be inside the projects root.
+  const safeTranscriptDir = containedTranscriptDir(source, parsedDir, ports);
+  if (!safeTranscriptDir) return { note: UNCONTAINED_NOTE };
+  try {
+    return { safeTranscriptDir, rootListing: ports.readdirSync(safeTranscriptDir) };
+  } catch (error) {
+    return { note: unreadableDirNote(error) };
+  }
+}
+
+// Discover transcript entries: a source-specific multi-level walk behind
+// injected ports when one is registered, otherwise the flat single-level
+// matcher over the probe's listing — unchanged for every other binding.
+function discoverEntries(source, { safeTranscriptDir, rootListing }, ports) {
+  if (Object.hasOwn(SOURCE_DISCOVERY, source)) {
+    return SOURCE_DISCOVERY[source](makeDiscoveryPorts(safeTranscriptDir, ports));
+  }
+  const entries = rootListing.filter(resolveFileMatcher(source)).map((relPath) => ({ relPath, context: null }));
+  return { entries, unreadable: 0 };
+}
+
+// C4: surface counted-fallback tallies so callers can see run quality —
+// every line advisory, emitted only when its count is > 0.
+function warnCountedFallbacks({ skipped, unlabelled, refused, failed }, stderr) {
+  if (skipped > 0) stderr.write(`usage-mine: skipped ${skipped} malformed line(s)\n`);
+  if (unlabelled > 0) stderr.write(`usage-mine: ${unlabelled} transcript(s) with no resolvable agent label\n`);
+  if (refused > 0) stderr.write(`usage-mine: ${refused} path(s) refused by read containment\n`);
+  // a transcript dropped by streamTranscriptFiles' catch (open/parse failure)
+  // must leave the same kind of trace as every other counted-fallback branch.
+  if (failed > 0) stderr.write(`usage-mine: ${failed} transcript(s) could not be read\n`);
+}
+
+function aggregateReport({ events, markers, compactions }, parsed, { readFileSync, stderr }) {
+  const priceTable = loadPriceTable(loadJson(parsed.pricesFile, readFileSync, stderr, '--prices'));
+  const baselineReport = loadJson(parsed.baseline, readFileSync, stderr, '--baseline') ?? undefined;
+  const threshold = resolveThreshold(parsed.threshold);
+  return aggregate(events, priceTable, baselineReport, threshold, markers, compactions);
+}
+
+// The report of one run. Every path that finds nothing to aggregate returns a
+// noted empty report: advisory, written and exited like a real one.
+async function mineReport(source, parsed, ports) {
+  const { stderr, createReadStream, createInterface, containByRealpath } = ports;
+  const listing = listTranscriptDir(source, parsed.dir, ports);
+  if (listing.note) return noOpReport(listing.note);
+  const { entries, unreadable } = discoverEntries(source, listing, ports);
+  // Printed before the no-files return: a folder that cannot be listed can be
+  // the reason why no transcript was found.
+  if (unreadable > 0) stderr.write(`usage-mine: ${unreadable} unreadable sub-agent directory(ies)\n`);
+  if (!entries.length) return noOpReport(noFilesNote(source));
+  // Stream-parse all transcript entries (never readFileSync — see module header).
+  const mined = await streamTranscriptFiles(
+    entries, listing.safeTranscriptDir, createReadStream, createInterface,
+    containByRealpath, SOURCES[source], parsed.since ?? null, parsed.includeInline,
+  );
+  warnCountedFallbacks(mined, stderr);
+  if (!mined.events.length) return noOpReport(NO_EVENTS_NOTE);
+  return aggregateReport(mined, parsed, ports);
+}
+
 // ── Public entrypoint ─────────────────────────────────────────────────────────
 
 /**
@@ -393,21 +495,9 @@ function attemptWriteReports(repoRoot, report, writeFileSync, checkContain, stde
  *   any I/O begins, which returns a non-zero exit.
  */
 export async function main(argv, io) {
-  const {
-    stderr,
-    readFileSync = nodeReadFileSync,
-    writeFileSync = nodeWriteFileSync,
-    createReadStream = nodeCreateReadStream,
-    createInterface = nodeCreateInterface,
-    readdirSync = nodeReaddirSync,
-    containByRealpath = nodeContainByRealpath,
-    projectsRoot: projectsRootOverride,
-    repoRoot = process.cwd(),
-    cwd = process.cwd(),
-  } = io;
-
+  const ports = resolvePorts(io);
+  const { stderr, repoRoot, writeFileSync, containByRealpath } = ports;
   const parsed = parseArgs(argv);
-
   // Config-error gate — validated before any I/O begins (readdirSync, fs reads/writes).
   // Own-property check: a bare `SOURCES[source]` would resolve inherited members
   // (__proto__, constructor, …) to truthy values and slip past the fail-closed gate.
@@ -416,78 +506,7 @@ export async function main(argv, io) {
     stderr.write(unknownSourceMessage(source));
     return EXIT_CONFIG_ERROR;
   }
-  const parseTranscriptLines = SOURCES[source];
-  // Source-aware read root: an explicit io.projectsRoot override always wins
-  // (tests inject it); otherwise the default resolves per source. This is the
-  // CONTAINMENT root and stays the same value regardless of --dir or of the
-  // per-source default transcript dir below — see the module header.
-  const projectsRoot = projectsRootOverride ?? resolveDefaultReadRoot(source);
-  const defaultTranscriptDir = resolveDefaultTranscriptDir(source, projectsRoot, cwd);
-
-  const transcriptDir = resolveTranscriptDir(parsed.dir, defaultTranscriptDir);
-  // C3: single-call helper — writes a no-op report and returns EXIT_OK.
-  const writeNoOp = (note) =>
-    attemptWriteReports(repoRoot, noOpReport(note), writeFileSync, containByRealpath, stderr);
-
-  // Read containment: transcript dir must be inside the projects root.
-  const safeTranscriptDir = containByRealpath(projectsRoot, transcriptDir);
-  if (!safeTranscriptDir) { writeNoOp(UNCONTAINED_NOTE); return EXIT_OK; }
-
-  // Unfiltered probe — the note-producing read for ENOENT vs. any other
-  // error. Kept exactly as before regardless of which discovery path runs
-  // next: a source-specific walk still needs to know the dir was readable at
-  // all before it starts naming relative paths inside it.
-  let rootListing;
-  try {
-    rootListing = readdirSync(safeTranscriptDir);
-  } catch (e) {
-    const note = e.code === 'ENOENT'
-      ? ABSENT_NOTE
-      : `cannot read transcript dir (${e.code ?? 'unknown'})`;
-    writeNoOp(note);
-    return EXIT_OK;
-  }
-
-  // Discover transcript entries: a source-specific multi-level walk behind
-  // injected ports when one is registered, otherwise the flat single-level
-  // matcher over the probe above — unchanged for every other binding.
-  const { entries, unreadable } = Object.hasOwn(SOURCE_DISCOVERY, source)
-    ? SOURCE_DISCOVERY[source](makeDiscoveryPorts(safeTranscriptDir, { readdirSync, readFileSync, containByRealpath }))
-    : { entries: rootListing.filter(resolveFileMatcher(source)).map((relPath) => ({ relPath, context: null })), unreadable: 0 };
-
-  // Printed before the no-files return: a folder that cannot be listed can be
-  // the reason why no transcript was found.
-  if (unreadable > 0) stderr.write(`usage-mine: ${unreadable} unreadable sub-agent directory(ies)\n`);
-
-  if (!entries.length) { writeNoOp(noFilesNote(source)); return EXIT_OK; }
-
-  // Stream-parse all transcript entries (never readFileSync — see module header).
-  const { events, skipped, markers, unlabelled, refused, failed, compactions } = await streamTranscriptFiles(
-    entries,
-    safeTranscriptDir,
-    createReadStream,
-    createInterface,
-    containByRealpath,
-    parseTranscriptLines,
-    parsed.since ?? null,
-    parsed.includeInline,
-  );
-  // C4: surface counted-fallback tallies so callers can see run quality —
-  // every line advisory, emitted only when its count is > 0.
-  if (skipped > 0) stderr.write(`usage-mine: skipped ${skipped} malformed line(s)\n`);
-  if (unlabelled > 0) stderr.write(`usage-mine: ${unlabelled} transcript(s) with no resolvable agent label\n`);
-  if (refused > 0) stderr.write(`usage-mine: ${refused} path(s) refused by read containment\n`);
-  // a transcript dropped by streamTranscriptFiles' catch (open/parse failure)
-  // must leave the same kind of trace as every other counted-fallback branch.
-  if (failed > 0) stderr.write(`usage-mine: ${failed} transcript(s) could not be read\n`);
-
-  if (!events.length) { writeNoOp(NO_EVENTS_NOTE); return EXIT_OK; }
-
-  const priceTable = loadPriceTable(loadJson(parsed.pricesFile, readFileSync, stderr, '--prices'));
-  const baselineReport = loadJson(parsed.baseline, readFileSync, stderr, '--baseline') ?? undefined;
-  const threshold = resolveThreshold(parsed.threshold);
-  const report = aggregate(events, priceTable, baselineReport, threshold, markers, compactions);
-
+  const report = await mineReport(source, parsed, ports);
   attemptWriteReports(repoRoot, report, writeFileSync, containByRealpath, stderr);
   return EXIT_OK;
 }
