@@ -9,9 +9,9 @@ evidence:
   - engine/src/unpinned-sentences-main.js:33-50
   - engine/test/unpinned-sentences-main.test.js:375-396
 source: { run: unpinned-sentences, phase: review, date: 2026-12-27 }
-status: active
+status: retired
 supersedes: []
-last-verified: 2026-12-28
+last-verified: 2027-01-01
 ---
 # 039 — An exported git variable sends a clone into the caller's repository
 

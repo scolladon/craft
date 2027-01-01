@@ -139,3 +139,9 @@ whose home is the owner's user doctrine.
 - **Rule:** Turn it on at the merge with no opt-in and no switch, and cut no release before one real run, or its eval, has passed on it.
 - **Evidence:** R-823, R-833, R-889
 - **Counter-cases:** R-916 — the run missed a bar whose formula did not fit it, and the owner released
+
+## D-23 — A removal supersedes the register lines it makes false
+- **Trigger:** A change removes a feature that register lines describe.
+- **Rule:** The register states what is true of the tree, and its precedent index offers only picks that still apply. So a line whose statement the removal makes false stops being live and keeps its text, and a line that stays true without the feature stays live.
+- **Evidence:** R-958 (tested), R-837
+- **Counter-cases:** none

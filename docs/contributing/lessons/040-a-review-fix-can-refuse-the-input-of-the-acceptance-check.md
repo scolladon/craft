@@ -6,12 +6,11 @@ phases: [review, validation]
 kind: trap
 trigger: a review fix makes a reader refuse input it accepted when the acceptance check was run
 evidence:
-  - engine/src/unpinned-sentences.js:134-140
   - docs/contributing/design/unpinned-sentences.md:60-63
 source: { run: unpinned-sentences, phase: validation, date: 2026-12-27 }
 status: active
 supersedes: []
-last-verified: 2026-12-28
+last-verified: 2027-01-01
 ---
 # 040 — A review fix can refuse the input of the acceptance check
 
@@ -31,4 +30,4 @@ The fixtures of a test suite hold the forms its author thought of. The commit of
 
 ## Evidence
 
-`engine/src/unpinned-sentences.js:134-140` throws on such a format. `docs/contributing/design/unpinned-sentences.md:60-63` names the two measured commits it refuses: run `scripts/unpinned-sentences.sh` on `bbe87e9e` and it exits 1 on line 75 of `hooks/reorient-after-compact.sh`.
+`docs/contributing/design/unpinned-sentences.md:60-63` names the two measured commits that the shipped script refuses, and the quoted form that it stopped reading. The script is no longer in the tree. It is in the tree of `809c2ac9`: run that `scripts/unpinned-sentences.sh` in a checkout of `bbe87e9e` and it exits 1 on line 75 of `hooks/reorient-after-compact.sh`.

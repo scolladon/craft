@@ -15,7 +15,6 @@ and where a craft run writes its own artifacts.
 | [`DOD.md`](DOD.md) | craft's own Definition of Done |
 | [`DOCTRINE.md`](DOCTRINE.md) | principles distilled from the owner's rulings, cited by the decisions phase when it adopts a recommendation |
 | [`maintainer-smokes.md`](maintainer-smokes.md) | on-demand, non-CI release smokes run by hand, and the behavioural eval suite |
-| [`review-tests-only.md`](review-tests-only.md) | what the `tests` reviewer of a craft run on this repository reads: the check for added rule sentences that no test protects |
 | [`releasing.md`](releasing.md) | how a release is cut: choosing the bump, the changelog section, the version bump, and the maintainer's tag |
 | [`metrics-baseline.report.json`](metrics-baseline.report.json) | committed telemetry baseline compared against on each run |
 
