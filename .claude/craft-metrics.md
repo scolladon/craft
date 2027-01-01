@@ -862,3 +862,9 @@ remove-unpinned-sentences design turns=13 tool_calls=32 tokens=1573925 duration_
 remove-unpinned-sentences implementation turns=7 tool_calls=13 tokens=214453 duration_ms=43897 cache_read=174804 cache_creation=35139 output=4496 avg_ctx=29994 equiv=83898
 remove-unpinned-sentences planning turns=7 tool_calls=12 tokens=398875 duration_ms=134114 cache_read=316838 cache_creation=70507 output=11516 avg_ctx=55337 equiv=177412
 remove-unpinned-sentences review turns=13 tool_calls=24 tokens=522627 duration_ms=81745 cache_read=327391 cache_creation=187979 output=7231 avg_ctx=39646 equiv=303894
+usage-mine-workflow-agents design turns=18 tool_calls=59 tokens=2850381 duration_ms=696807 cache_read=2587077 cache_creation=209058 output=54208 avg_ctx=155343 equiv=791108
+usage-mine-workflow-agents fix turns=9 tool_calls=11 tokens=337796 duration_ms=73782 cache_read=288680 cache_creation=43669 output=5429 avg_ctx=36930 equiv=110617
+usage-mine-workflow-agents implementation turns=24 tool_calls=60 tokens=1157496 duration_ms=145313 cache_read=1018059 cache_creation=115951 output=23438 avg_ctx=47252 equiv=363983
+usage-mine-workflow-agents planning turns=12 tool_calls=21 tokens=1078388 duration_ms=236404 cache_read=937895 cache_creation=112958 output=27511 avg_ctx=87573 equiv=372566
+usage-mine-workflow-agents review turns=23 tool_calls=34 tokens=962488 duration_ms=291772 cache_read=684332 cache_creation=255816 output=22294 avg_ctx=40878 equiv=499719
+usage-mine-workflow-agents validation turns=10 tool_calls=12 tokens=388887 duration_ms=71058 cache_read=338080 cache_creation=43652 output=7135 avg_ctx=38175 equiv=124068
