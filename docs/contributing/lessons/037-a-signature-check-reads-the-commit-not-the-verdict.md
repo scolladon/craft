@@ -6,12 +6,12 @@ phases: [design, implementation, review]
 kind: trap
 trigger: writing a rule or a check that tells a signed commit from an unsigned one
 evidence:
-  - skills/review/SKILL.md:107-109
-  - test/review-fixer-prose.test.js:83
+  - skills/review/SKILL.md:120-121
+  - test/review-fixer-prose.test.js:113
 source: { run: review-fixer, phase: review, date: 2026-12-25 }
 status: active
 supersedes: []
-last-verified: 2026-12-28
+last-verified: 2027-01-01
 ---
 # 037 — A signature check reads the commit, not the verdict of a verification
 
@@ -32,7 +32,7 @@ The review skill checks the commits a fixer hands back. Its first wording refuse
 
 ## Evidence
 
-`skills/review/SKILL.md:107-109` holds the rule: a commit that reads `N` is unsigned only when `git cat-file commit <sha>` shows no `gpgsig` header. `test/review-fixer-prose.test.js:83` pins that sentence.
+`skills/review/SKILL.md:120-121` holds the rule: a commit that reads `N` is unsigned only when `git cat-file commit <sha>` shows no `gpgsig` header. `test/review-fixer-prose.test.js:113` pins that sentence.
 
 In a new repository, sign one commit with a new ssh key (`-c gpg.format=ssh -c user.signingkey=<key>.pub commit -S`) and set no allowed-signers file: `git log -1 --format=%G?` prints `N`, and `git cat-file commit HEAD` shows one `gpgsig` header.
 
