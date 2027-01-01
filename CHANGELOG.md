@@ -7,6 +7,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [4.4.1] - 2027-01-01
+
 ### Fixed
 - `/craft:metrics` and the run metrics now count the agents that a workflow starts. Their cost was missing from the report, with no warning. A total can go up on the same transcripts.
 - The run metrics now warn when a sub-agent folder of the session cannot be read. Its agents were left out of the rows with no warning.
@@ -201,7 +203,8 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 - Seven native bindings under `adapters/` (pi, opencode, copilot, codex, cursor, aider, antigravity) proving the ports are pluggable.
 - Comprehension and intention debt management: design docs, parted TDD plans, ADRs with user-ratified decisions.
 
-[Unreleased]: https://github.com/scolladon/craft/compare/v4.4.0...HEAD
+[Unreleased]: https://github.com/scolladon/craft/compare/v4.4.1...HEAD
+[4.4.1]: https://github.com/scolladon/craft/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/scolladon/craft/compare/v4.3.1...v4.4.0
 [4.3.1]: https://github.com/scolladon/craft/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/scolladon/craft/compare/v4.2.0...v4.3.0
