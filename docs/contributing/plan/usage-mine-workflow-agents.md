@@ -468,7 +468,7 @@ Stage the five paths of the Context table by name.
 | File | What changes |
 |---|---|
 | `engine/src/observability/metrics-emit-main.js` | the count of `discover` is scoped to the session and printed |
-| `engine/test/metrics-emit-main.test.js` | four new tests and two helpers, at the end |
+| `engine/test/metrics-emit-main.test.js` | five new tests and two helpers, at the end |
 | `docs/contributing/specs/telemetry.md` | one paragraph on the advisory lines of the emitter |
 | `CHANGELOG.md` | a second line under Fixed in Unreleased |
 
@@ -491,7 +491,9 @@ Functions as they stand, all internal to the module:
   `{ subagentEntries, mainEntries }`. It gains `unreadable`.
 - `collectTranscripts(parsed, transcriptDir, deps)` returns `{ phasedEvents, compactions }`. It holds the
   `if` that prints the unreadable and refused line.
-- `selectMainEntries(entries, parsed)`, `streamEntries` and `reportCompactions` stay as they are.
+- `selectMainEntries(entries, parsed)` keeps the session's main transcript by two clauses: its source kind
+  and an exact match on its name. The narrowed listing makes the first clause unable to change a result,
+  so it goes (Edit D). `streamEntries` and `reportCompactions` stay as they are.
 - `makeDiscoveryPorts(transcriptDir, io)`, imported from usage-mine-main.js, returns
   `{ listDir, readText }`. `listDir('')` lists the project folder, or gives `null` when it is absent.
 
@@ -513,6 +515,9 @@ The rows, the stdout and the exit code do not change. The new line holds no path
 | 8, no session | RED | same: no line, where one with 2 is expected |
 | 7, healthy session | GUARD | passes now because nothing prints the count. It fails on a count of the whole folder |
 | 9, absent folder | GUARD | passes now because `discover` accepts a `null` root listing. It protects that `null` in the narrowed listing |
+| 10, a session named like a main transcript | GUARD | passes now. After Edit D it is the only test that fails when the exact match of `selectMainEntries` is dropped |
+
+`compactedTree()` and `compactionLines(io)` exist in the test file, above its compaction tests.
 
 ```js
 // ── 21. the sub-agent directories that could not be listed ──
@@ -577,11 +582,24 @@ test('Given an absent transcript dir and a --session, when main runs, then it st
   assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
   assert.equal(io.stderr.joined(), "metrics-emit: no events found for run 'run-x'\n");
 });
+
+// ── 22. a --session that is the file name of a main transcript ──
+
+test('Given a --session that is the file name of a main transcript, when the run-level call runs, then no Compactions line prints', async () => {
+  const sut = main;
+  const { projectsRoot, transcriptDir, repoRoot } = compactedTree();
+  const io = makeIo({ projectsRoot, repoRoot });
+
+  const result = await sut(['--run', 'run-x', '--dir', transcriptDir, '--session', 'sess-c.jsonl'], io);
+
+  assert.equal(result, 0, `stderr: ${io.stderr.joined()}`);
+  assert.deepEqual(compactionLines(io), []);
+});
 ```
 
 Run the file. Expect exactly two failures: tests 6 and 8.
 
-**Step 2. GREEN.** In `metrics-emit-main.js`, three edits.
+**Step 2. GREEN.** In `metrics-emit-main.js`, four edits.
 
 Edit A. Replace the whole `sessionFilter` function by:
 
@@ -638,7 +656,21 @@ async function collectTranscripts(parsed, transcriptDir, deps) {
 }
 ```
 
+Edit D. In `selectMainEntries`, the listing that `discover` now sees holds the session's own two names
+only, so no sub-agent path can equal the name of the main transcript. The source-kind clause can no longer
+change a result: remove it, and remove the `MAIN_SOURCE_KIND` constant, which has no other use. The
+function's last line becomes:
+
+```js
+  return entries.filter((entry) => entry.relPath === mainRelPath);
+```
+
+The comment above the function ("Exact relPath, never a prefix…") stays.
+
 Run the file. Everything passes, with no edit to an existing test.
+
+Check Edit D by hand, then undo the check: replace `entry.relPath === mainRelPath` by `true` and run the
+file. Expect test 10 to fail. Restore the line and run the file again: everything passes.
 
 **Step 3. REFACTOR.** Comments and pages in step.
 

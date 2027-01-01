@@ -217,7 +217,7 @@ of its own `if`. The rest of the module stays.
 |---|---|
 | `sessionFilter` | deleted: the root listing already holds the named session only |
 | the two "equivalent mutant" comments in `partitionEntries` | deleted. Dropping the `sourceKind` filter now makes tests fail: with `--session`, the session's main transcript would be read twice. The optional chaining goes too |
-| `selectMainEntries` | stays: it still decides on `--phase` and on the exact main transcript |
+| `selectMainEntries` | keeps its `--phase` test and its exact match on the main transcript. Its `sourceKind` clause goes, with the `MAIN_SOURCE_KIND` constant: in the narrowed listing, no sub-agent path can equal the name of the main transcript, so the clause can no longer change a result |
 | match | exact names, so `sess-c` never takes `sess-cc` |
 | a `--phase` call | prints the line too, for the same scope as its row |
 | a session directory that cannot itself be listed | not counted, as today in both readers: the ports cannot tell it from a stray file |
@@ -296,6 +296,7 @@ The code above, both modules, ran on a throwaway copy, against the source of `HE
 | Same fixture, one workflow added | report unchanged: the defect | the two workflow agents are added |
 | `emit-metrics` rows, one `workflow-subagent` added | | identical |
 | The four new emitter tests | 2 fail (6 and 8) | 4 pass |
+| Test 10, on the source of `HEAD` | passes; fails when the exact match of `selectMainEntries` is dropped | |
 | `emit-metrics` stdout, one real session with no workflow, 7 rows | | identical |
 
 ## Decision candidates
@@ -349,8 +350,12 @@ workflow keeps its totals. Test 5 is red on `HEAD`. It also proves the real port
 | 8 | Given two sessions with an unlistable subagents child and no --session, when main runs, then stderr counts both | none | exactly the same line with 2 |
 | 9 | Given an absent transcript dir and a --session, when main runs, then it stays an advisory no-op | `--session sess-a`, `--dir` on an absent folder | the whole stderr is the `no events found` line |
 
+| 10 | Given a --session that is the file name of a main transcript, when the run-level call runs, then no Compactions line prints | `--session sess-c.jsonl`, on the compacted tree | no `Compactions:` line on stdout |
+
 Tests 6 and 8 are red on `HEAD`. Test 7 is green there, and red on the whole-folder count of row 8 (c).
-Test 9 is green there, and guards the null listing in `scopeToSession`.
+Test 9 is green there, and guards the null listing in `scopeToSession`. Test 10 is green there too. Once
+the listing is narrowed, it is the only test that fails when the exact match of `selectMainEntries` is
+dropped: the two tests that caught it on `HEAD` no longer reach that line.
 
 ### Mutants
 
@@ -381,7 +386,8 @@ and 5 were not needed for any kill.
 | `.filter(…)` dropped, or the whole-folder count | 6, 7, existing |
 | `?.` to `.`; `?? null` dropped | 9 only |
 | `?? null` to `&& null` | 6, 9, existing |
-| `sourceKind` filter dropped | existing compaction tests |
+| `sourceKind` filter of `partitionEntries` dropped | existing compaction tests |
+| exact match of `selectMainEntries` dropped | 10 only |
 | `unreadable > 0` to `>=` | existing clean-run tests |
 | `unreadable > 0` to `<`, or forced false | 6, 8 |
 | `failed`, `refused`: sum sign, `\|\|`, each clause, each `>` | existing |
