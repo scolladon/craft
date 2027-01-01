@@ -723,6 +723,15 @@ test('Given a SESSION line of another phase after the holder, when deriveRunStat
   assert.equal(result.state.lastSession, SESSION_8);
 });
 
+test('Given a SESSION line of another phase and none of phase resolve, when deriveRunState runs, then sessions is empty and lastSession is null', () => {
+  const sut = deriveRunState;
+
+  const result = sut([forgedSessionLine(SESSION_64)], RUN_ID, NO_AWAITING_RESOLUTION);
+
+  assert.deepEqual(result.state.sessions, []);
+  assert.equal(result.state.lastSession, null);
+});
+
 test('Given a malformed SESSION line of another phase after the holder, when deriveRunState runs, then the holder is unchanged', () => {
   const sut = deriveRunState;
 
