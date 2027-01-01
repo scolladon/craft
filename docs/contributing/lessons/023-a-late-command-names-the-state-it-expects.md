@@ -11,11 +11,11 @@ trigger: adding a command that advances shared state and that a second or late c
 evidence:
   - scripts/run-ledger.sh:484-489
   - scripts/run-ledger.sh:494-500
-  - test/run-ledger-cross.test.js:272
+  - test/run-ledger-cross.test.js:274
 source: { run: phase-boundary, phase: review, date: 2026-12-15 }
 status: active
 supersedes: []
-last-verified: 2026-12-28
+last-verified: 2027-01-01
 ---
 # 023 — A command that can arrive late names the state it expects
 
@@ -42,5 +42,5 @@ decided.
 ## Evidence
 
 `require_pending_boundary` at `scripts/run-ledger.sh:484-489` compares the named boundary and
-`require_holding_session` at `:494-500` the session. The test at `test/run-ledger-cross.test.js:272` leaves
+`require_holding_session` at `:494-500` the session. The test at `test/run-ledger-cross.test.js:274` leaves
 the run at a later boundary and fails when the name check is dropped.
