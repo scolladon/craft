@@ -5,8 +5,9 @@
  * destructive git, ext-diff), an apply_patch call with per-path containment,
  * and passes any other tool to toolCallGuard. Keys off the hook payload, never
  * a request-body tool list — the tool surface varies by model (an unknown model id can drop
- * `apply_patch` entirely, and `gpt-5.6-sol` sends no `tools` key at all), so
- * the hook payload is the only surface present across every model case.
+ * `apply_patch` entirely, and a code-mode model such as `gpt-5.6-sol` sends no `tools` key and
+ * calls the shell from inside an `exec` script), so the hook payload is the only surface present
+ * across every model case.
  *
  * Unlike copilot's observer, this verdict is genuinely enforcing: the hook in
  * `adapters/codex/hooks/craft-guard.js` turns a `{ block: true }` verdict here
@@ -20,7 +21,7 @@ const BASH_TOOL_NAME = 'Bash';
 
 // Only the tool names codexGuard branches on get an entry — every
 // other Codex tool (write_stdin, update_plan, view_image, web_search,
-// tool_search, request_user_input, the multi_agent_v1 verbs, the goal verbs)
+// tool_search, request_user_input, the collaboration and multi_agent_v1 verbs, the goal verbs)
 // passes through unchanged and hits the predicate's { block: false } tail.
 // Null-prototype and frozen so a tool named "constructor" or "__proto__"
 // falls through to the raw name instead of resolving an inherited member
@@ -64,9 +65,10 @@ function requireWorkingDir(cwd) {
 // non-string command in BOTH fields is a malformed payload, not an alternate
 // encoding, so it throws and decideGuard's catch converts that into the documented
 // fail-closed verdict. The payload was captured on codex 0.162.1 (key set re-confirmed on
-// 0.163.0) and is still Claude-shaped; it additionally carries `model`, `permission_mode`,
-// `tool_use_id`, `turn_id`, `session_id`, `transcript_path` and
-// `hook_event_name`; they are additive and ignored — adaptCodexEvent destructures only { tool_name, tool_input, cwd }, so a later
+// 0.163.0 and 0.180.0) and is still Claude-shaped; it additionally carries `model`,
+// `permission_mode`, `tool_use_id`, `turn_id`, `session_id`, `transcript_path` and
+// `hook_event_name`, an apply_patch call `tool_target_is_remote`, and a call of a spawned agent
+// `agent_id` and `agent_type`; they are additive and ignored — adaptCodexEvent destructures only { tool_name, tool_input, cwd }, so a later
 // reader should not "add support" for fields nothing here consumes.
 function bridgeExecutedCommand(toolInput) {
   // equivalent mutant (OptionalChaining): a nullish toolInput throws TypeError
