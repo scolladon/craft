@@ -212,14 +212,14 @@ this change's own living-intention obligation, not an optional add-on.
 ## Codex binding
 
 `engine/src/observability/adapters/codex/telemetry.js` — the `codex exec --json` stream binding,
-whose envelope-shaped parser also reads a persisted rollout file sharing the same shape:
+whose envelope-shaped parser also reads a persisted rollout file, which carries another envelope:
 
-- **Envelope, not location, shaped**: the parser matches a `turn.completed` line wherever it
-  appears in the stream rather than assuming a fixed position, because whether the *persisted*
-  rollout `.jsonl` (what `--source codex` actually reads) carries the same envelope as the *live*
-  `codex exec --json` stream (where the envelope is confirmed) is an open question — no local
-  rollout history existed to read at implementation time. A shape mismatch fails safe: zero
-  events, never a wrong count.
+- **Envelope, not location, shaped**: the parser matches a usage record wherever it appears rather
+  than assuming a fixed position. The *live* `codex exec --json` stream carries `turn.completed`.
+  The *persisted* rollout `.jsonl` (what `--source codex` actually reads) carries
+  `event_msg`/`token_count`, and the parser reads its `info.last_token_usage`, never the cumulative
+  total (pinned by `engine/test/fixtures/codex/real-rollout.jsonl`; rollouts written by codex 0.180.0
+  parse the same way). A shape mismatch fails safe: zero events, never a wrong count.
 - **The leaf-vs-containment-root caveat is the load-bearing paragraph.** The miner's directory
   read is non-recursive, so `DEFAULT_READ_ROOTS.codex` resolves only the containment boundary
   (`$CODEX_HOME/sessions`) — `--dir` at invocation time must still name the `YYYY/MM/DD` leaf
@@ -238,7 +238,8 @@ whose envelope-shaped parser also reads a persisted rollout file sharing the sam
   `reasoning_output_tokens` is never added to it, the safe (never-over-report) direction.
 - **role/phase**: `role` is `null` — subagent attribution is not yet pinned. `phase` is
   caller-injected, as in the pi, opencode, and copilot bindings.
-- **Cache fields**: `cacheCreation` is always `0` — Codex has no pinned cache-write equivalent.
+- **Cache fields**: `cacheCreation` is always `0`. Codex 0.180.0 reports `cache_write_input_tokens`,
+  but whether it is a subset of `input_tokens` is not pinned, so the parser does not read it.
 - **Session id**: like pi, the per-turn lines do not repeat the session id; it arrives once on
   `thread.started` and is held across the stream and stamped onto every later event.
 - **Core reused unchanged**: `aggregate`/`serializeReport` are consumed exactly as the other four

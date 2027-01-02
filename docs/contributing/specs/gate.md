@@ -299,7 +299,7 @@ by the gate; the commit idiom executed (denied since R-606); a forced deadline d
   the template and `-c features.unified_exec_tty=false` in the documented `codex exec` command
   make codex refuse `tty: true`, and a non-tty session's stdin is closed, so `write_stdin` fails
   (offline probe 2026-10-18, 0.162.1; the template key and the flag re-confirmed 2026-10-22 on
-  0.163.0).
+  0.163.0 and 2027-01-01 on 0.180.0, for a direct and a nested call).
   Closed only while that config holds: without the flag, a
   trusted project's `.codex/config.toml` setting `unified_exec_tty = true` overrides the template
   key and reopens it. Only `codex exec` was probed (not the TUI or app-server turns), and a codex
@@ -348,7 +348,8 @@ binding enforces; an `apply_patch` call by `toolCallGuard`, once per extracted p
 runs, and Codex feeds the denial back to the model as `function_call_output` on the next turn. A
 pass exits 0 and writes nothing to stdout. Any throw — malformed JSON, an unrecognised
 `apply_patch` payload shape, an absent `cwd` — is treated as fail-closed, denying rather than
-guessing.
+guessing. On 0.180.0 the catalog models call the shell from inside an `exec` script: the hook fires
+for the nested call, not for `exec`.
 
 **Because this hook genuinely denies, the git-ext-diff rule ships ENFORCED here — the Copilot
 binding's advisory carve-out does not carry over; destructive git and the plain-command gate ship
@@ -372,9 +373,11 @@ Four statements ship here unsoftened, honesty over a stronger-sounding claim:
   otherwise.
 - Per-sandbox-mode blocking was **not measured**. The binding selects `-s workspace-write` and
   documents the selection; it does not advertise containment.
-- Hook enforcement costs `--dangerously-bypass-hook-trust`, which is required for headless
-  automation to clear the trust prompt and emits a visible warning item every run. That trade —
-  a denying guard in exchange for a bypassed trust prompt — is this binding's central posture.
+- Hook enforcement depends on a one-time trust step (`adapters/codex/bin/trust-hook.js`): an
+  untrusted hook silently does nothing. Once trusted, a headless run needs no bypass flag
+  (re-confirmed 2027-01-01 on 0.180.0). `--dangerously-bypass-hook-trust` lets every enabled hook
+  run without review for that invocation and emits a warning item every run, so the binding does
+  not pass it by default.
 
 **gate-command**: the resolved gate string runs as a normal subprocess; the never-commit-on-red
 invariant applies identically to the other four bindings.
