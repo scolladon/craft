@@ -278,6 +278,37 @@ status-line warning (3/3, direct call). With the committed rules every path bloc
 malformed rules file as fail open. Evidence: `docs/contributing/specs/codex-poc-record.md`,
 *Re-probe — codex-cli 0.180.0*.
 
+**Spike — pick a catalog id for the haiku tier of the codex binding — scoped 2027-01-02**
+(codex-reprobe-2027-01, triaged). `adapters/codex/src/model-tier-map.js:4` maps haiku to
+`gpt-5.4-mini`, which the bundled catalog of codex 0.180.0 does not list. Against a fake provider
+the turn still runs, on fallback metadata: codex warns that this "can degrade performance and cause
+issues", and the model gets no `apply_patch`. `docs/contributing/specs/model.md` (*Codex binding*)
+says the committed ids are checked against that catalog, and records this one as failing. By
+default one role uses the id, `craft-backlog-ticker`, whose one-line edit the session checks. No
+failure on a real account was observed or ruled out. Proof, re-run 2027-01-02 on a copy of the
+branch:
+
+```
+$ grep -n "gpt-5.4-mini" adapters/codex/src/model-tier-map.js
+4:  haiku: 'gpt-5.4-mini',
+$ grep -c "are not in it" docs/contributing/design/codex-reprobe-2027-01.md
+1
+```
+
+Catalog and tool-list evidence: `docs/contributing/specs/codex-poc-record.md`, rows *Model catalog
+(0.180.0)* and *Tool list, `gpt-5.5` and fallback metadata (0.180.0)*. `codex debug models` on
+0.180.0 describes `gpt-5.6-luna` as "Legacy fast model for simpler tasks" and `gpt-6-luna` as "Fast
+and affordable model for easier tasks"; the two other tiers name `gpt-5.6-sol` and `gpt-5.6-terra`.
+Question: which listed id is the right low tier (`gpt-5.6-luna` is the first candidate), and does a
+signed-in codex run one `craft-backlog-ticker` edit on it at effort `low`? Also record whether the
+backend still serves `gpt-5.4-mini`. Needs a signed-in account and a paid call.
+Once answered, change the id in `adapters/codex/src/model-tier-map.js`,
+`adapters/codex/config.template.toml`, `adapters/codex/agents/craft-backlog-ticker.md`,
+`adapters/codex/test/model-tier-map.test.js` and `adapters/codex/test/config.test.js`, and drop the
+exception from `docs/contributing/specs/model.md`.
+Not folded: out of scope; a new id is a behaviour change with its own choice of model, and the run
+that found it changed no binding behaviour.
+
 ### Open — D. Run visibility
 
 Delivered 2026-10-27 (run-visibility-task-list): no task-list tool reaches the orchestrator
