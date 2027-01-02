@@ -348,8 +348,8 @@ binding enforces; an `apply_patch` call by `toolCallGuard`, once per extracted p
 runs, and Codex feeds the denial back to the model as `function_call_output` on the next turn. A
 pass exits 0 and writes nothing to stdout. Any throw — malformed JSON, an unrecognised
 `apply_patch` payload shape, an absent `cwd` — is treated as fail-closed, denying rather than
-guessing. On 0.180.0 the catalog models call the shell from inside an `exec` script: the hook fires
-for the nested call, not for `exec`.
+guessing. On 0.180.0 every catalog model except `gpt-5.5` calls the shell from inside an `exec`
+script: the hook fires for the nested call, not for `exec`.
 
 **Because this hook genuinely denies, the git-ext-diff rule ships ENFORCED here — the Copilot
 binding's advisory carve-out does not carry over; destructive git and the plain-command gate ship
