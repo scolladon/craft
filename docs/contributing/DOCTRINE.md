@@ -145,3 +145,9 @@ whose home is the owner's user doctrine.
 - **Rule:** The register states what is true of the tree, and its precedent index offers only picks that still apply. So a line whose statement the removal makes false stops being live and keeps its text, and a line that stays true without the feature stays live.
 - **Evidence:** R-958 (tested), R-837
 - **Counter-cases:** none
+
+## D-24 — A version record is written against the newest published version
+- **Trigger:** A re-probe of an external tool can pin the version the machine runs or a newer published one.
+- **Rule:** A version record is worth the time it stays current, so its age on the day it is written counts for more than a match with one machine.
+- **Evidence:** R-968 (tested)
+- **Counter-cases:** none
