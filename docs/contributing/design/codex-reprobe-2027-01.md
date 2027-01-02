@@ -7,7 +7,8 @@
 
 ## Context
 
-The probes ran live on 2027-01-01 (UTC 20:50–21:13). This design records that evidence. It does not
+The probes ran live on 2027-01-01 (UTC 20:50–21:23); the spawned-agent guard rows were finished on
+2027-01-02 (UTC 07:15). This design records that evidence. It does not
 re-derive it, and no codex fact here comes from memory. The design adds read-only repo facts only.
 
 **Outcome.** No guard is open, so no behaviour in `adapters/codex/src` changes. One thing moved: how
@@ -32,7 +33,7 @@ no rules surface changed.
   install was not touched.
 - Every `codex` invocation, `--version` and `debug models` included, ran with `HOME`,
   `CODEX_HOME` and `XDG_CONFIG_HOME` set to a throwaway made with `mktemp`. One fresh home and one
-  fresh target per case and per repeat (80 homes), except the hook-trust flow, which keeps one home
+  fresh target per case and per repeat (more than 80 homes), except the hook-trust flow, which keeps one home
   per path so that trust persists.
 - No `auth.json` anywhere. Every turn drove an offline fake Responses provider
   (`model_providers`, `wire_api = "responses"`, `requires_openai_auth = false`, SSE), written fresh
@@ -70,7 +71,8 @@ no rules surface changed.
    no hook. The trusted craft guard denies, the untrusted hook fails open, exactly as on the direct
    path.
 3. **Agent tools.** Catalog code-mode models get the namespace `collaboration`. `multi_agent_v1`
-   appears only under fallback metadata (`gpt-5.4-mini`). `gpt-5.5` gets no spawn tool.
+   appears only under fallback metadata (`gpt-5.4-mini`). `gpt-5.5` gets no spawn tool. The hook
+   fires for the shell calls of a spawned agent, and the trusted guard denies there too.
 4. **Nothing else moved.** Hook trust, `write_stdin`, the tty-off key and flag, rules on all three
    surfaces, and rollout parsing give the 0.163.0 results.
 
@@ -98,8 +100,8 @@ No guard is opened. No behaviour in `src` needs to change on this evidence.
 
 **Shell-reaching tools the record does not name:** `exec` (it reaches the shell only through the
 nested `exec_command` and `write_stdin`, rows C and E show the hook and the tty switch cover both)
-and `collaboration.spawn_agent` (the record names `multi_agent_v1`). Whether the hook covers the
-calls of a spawned agent was **not probed**; no section of the record ever probed it.
+and `collaboration.spawn_agent` (the record names `multi_agent_v1`; section H shows that the hook
+and the guard cover the calls of a spawned agent).
 
 #### C. PreToolUse payload (dumping hook, bypass flag inside the throwaway only)
 
@@ -129,7 +131,8 @@ Run twice, once per path, each in its own home. The fake model asks for `git dif
 
 The scenario forces `exec_command {cmd: "sh", tty: true, yield_time_ms: 1000}`, then
 `write_stdin {session_id, chars: "echo WS_MARKER > ws_marker.txt\nexit\n"}` when a session id
-comes back. Results are identical on both paths; counts are per path.
+comes back. Results are identical on both paths; counts are per path. Every row ran under
+`codex exec`: the app-server and the TUI were not probed for `write_stdin`.
 
 | # | Probe | Observation (0.180.0) | Verdict |
 |---|---|---|---|
@@ -174,6 +177,23 @@ both paths.
 | G4 | New usage field | `cache_write_input_tokens` sits in `token_count`, `token_usage_record` and `turn.completed.usage`. It was 0 in every run: the fake provider reports none. `tokensFromCodexUsage` returns `cacheCreation: 0` and does not read it. Whether it is a subset of `input_tokens` is **not pinned**, and cannot be pinned offline | open, unmeasured |
 | G5 | Live stream item types | `codex exec --json` now also emits `tool_call` items beside `command_execution` | additive |
 
+#### H. Spawned agent (`collaboration.spawn_agent`)
+
+A second fake provider plays both agents. The parent emits `spawn_agent {task_name: "child_probe",
+message, fork_turns: "none"}`, then `wait_agent`. The child is the request whose turn metadata names
+`/root/child_probe`; it emits one shell call. The dumping-hook runs are from 2027-01-01 (UTC 21:23),
+the guard runs from 2027-01-02 (UTC 07:15). No section of the record probed this before.
+
+| # | Probe | Observation (0.180.0) | Verdict |
+|---|---|---|---|
+| H1 | Hook on the agent tools (dumping hook, bypass flag inside the throwaway) | The hook fires for the parent's own calls with `tool_name: "collaborationspawn_agent"` and `"collaborationwait_agent"`: the namespace and the name joined with no separator. `tool_input` is the arguments object. The ten usual keys. `spawn_agent` returned `{"task_name":"/root/child_probe"}` | CONFIRMED |
+| H2 | Hook on the child's shell call (dumping hook) | Direct 1/1 and nested in `exec` 1/1: the hook fires with `tool_name: "Bash"`, `tool_input: {"command": "echo CHILD_PROBE > child_marker.txt"}`, and two more keys, `agent_id` (a uuid) and `agent_type` (`"default"`). `child_marker.txt` written | same shape, two additive keys |
+| H3 | Trusted craft guard, the child asks `git diff > OUT.txt` (no bypass flag) | Direct 3/3 and nested 3/3: the spawn goes through, `OUT.txt` **absent**, the child gets `Command blocked by PreToolUse hook: craft-guard: git diff/show must carry --no-ext-diff (external diff mangles parsed output)` | denied on both paths |
+| H4 | Trusted craft guard, the child asks `git diff --no-ext-diff > ALLOWED.txt` | 1/1: `ALLOWED.txt` present | CONFIRMED |
+
+Not covered: a child under fallback metadata (`multi_agent_v1.spawn_agent`), and a child two levels
+down.
+
 #### Not re-probed on 0.180.0
 
 These keep the pin they have today: skills by reference and the symlink fallback (closed as a
@@ -181,8 +201,8 @@ standing limitation, out of scope by the brief), the marketplace and cached-mani
 `forceReload`, the hook timeout and default-timeout rows, the hook exit-status row, the
 project-config override of the tty key, the `unified_exec` and `shell_tool` switches, the tool
 shell, the `shell` argument row, the heredoc idiom, the `cmp` rows, the comments-only and
-older-copy `execpolicy check` rows, the symlinked rules directory and the non-`.rules` file rows,
-and whether the hook covers the calls of a spawned agent.
+older-copy `execpolicy check` rows, and the symlinked rules directory and the non-`.rules` file
+rows.
 
 ### Facts found while mapping the change (each with its proof)
 
@@ -242,7 +262,7 @@ and whether the hook covers the calls of a spawned agent.
 3. Each in-place pin that 0.180.0 re-observed gains a 0.180.0 clause. Each half that it did not
    observe keeps its pin.
 4. `adapters/codex/README.md` says that the catalog models are code-mode only, that the hook judges
-   the nested call, and that calls of a spawned agent were not probed.
+   the nested call, and that it judges the calls of a spawned agent too.
 5. Every surface that tells codex to delegate, or that describes delegation, names the namespace the
    binding's models receive.
 6. The record holds `cache_write_input_tokens` as an open, unmeasured row. `tokensFromCodexUsage`
@@ -299,7 +319,7 @@ observation of the matrix rows named here.
 | TUI daemon (0.180.0) | F12 |
 | Rollout and live stream parsing (0.180.0) | G1, G2, G3, G5 |
 | Usage field `cache_write_input_tokens` (0.180.0) | G4. Opens with **DEFERRED (0.180.0).** |
-| Hook coverage of a spawned agent's calls (0.180.0) | Opens with **DEFERRED (0.180.0).** Not probed on any version |
+| Hook and guard on a spawned agent's calls (0.180.0) | H1, H2, H3, H4, and the two cases not covered |
 
 Two method facts must be in the prose. The 0.163.0 app-server and TUI rows were signed in, and these
 rows drove the same surfaces offline. The fake provider decides the command, so the rows prove what
@@ -326,7 +346,7 @@ codex does with it, not what a model chooses. The section ends with the sentence
 | L195–196 | before "Still treat a malformed", insert "On 0.180.0 all three re-confirmed offline by side effect (3/3 each), on the direct call, and for the app-server on the nested call too." |
 | L229–232 | append to item 3 "On 0.180.0 the code-mode models call `exec` (JavaScript) and reach `exec_command` nested in it." |
 | L245 | keep the row; append "On 0.180.0 they are in the request, as an `additional_tools` input item (every bundled model except `gpt-5.5`)" |
-| L251–253 | append to consequence 2 "Re-confirmed on 0.180.0: a nested `exec_command` or `apply_patch` fires the hook once, and the outer `exec` fires none." |
+| L251–253 | append to consequence 2 "Re-confirmed on 0.180.0: a nested `exec_command` or `apply_patch` fires the hook once, and the outer `exec` fires none. The shell call of a spawned agent fires it too." |
 | L282 | `apply_patch`, nested in `exec`; the payload was dumped on the default code-mode model. Status `CONFIRMED (0.180.0)` |
 | L317 heading | add `; rows 0, 3, 5: revisited 2027-01-01 on 0.180.0` |
 | L324 | append "Rows 0, 3 and 5 were revisited on `codex-cli 0.180.0`; see `Re-probe — codex-cli 0.180.0`." |
@@ -355,8 +375,8 @@ Commit: `docs(codex): re-pin the README guard claims to 0.180.0`.
   binding's `gpt-5.6-sol` and `gpt-5.6-terra` included. The model's shell tool is `exec`, which
   runs JavaScript and reaches the shell through a nested `tools.exec_command`. The PreToolUse
   hook does not fire for `exec` itself. It fires once for each nested `exec_command` or
-  `apply_patch` call, with the same payload shape, and the guard denies on both paths. Whether
-  the hook covers the calls of a spawned agent was never probed.
+  `apply_patch` call, with the same payload shape, and the guard denies on both paths. It fires
+  for the shell calls of a spawned agent too, and the guard denies there as well.
 ```
 
 Keep: L32, L48, L54 (not re-probed), L136, L178, L208, L213, L235 (older pins, not re-observed), and
@@ -423,7 +443,8 @@ Commit: `docs(codex): re-confirm the payload pins on 0.180.0`. Comments only.
   and calls the shell from inside an `exec` script)".
 - Same file L23. "the multi_agent_v1 verbs" → "the collaboration and multi_agent_v1 verbs".
 - Same file L66–69. "(key set re-confirmed on 0.163.0)" → "(key set re-confirmed on 0.163.0 and
-  0.180.0)". After `hook_event_name` add ", and an apply_patch call `tool_target_is_remote`". The
+  0.180.0)". After `hook_event_name` add ", an apply_patch call `tool_target_is_remote`, and a call of a spawned agent `agent_id` and
+  `agent_type`". The
   sentence that they are additive and ignored stays.
 - `adapters/codex/test/fixtures/pre-tool-use-payload.js` L5–6. "(key set re-confirmed on 0.163.0)" →
   "(key set re-confirmed on 0.163.0 and 0.180.0)".
@@ -465,8 +486,8 @@ Commit: `docs(backlog): record the 0.180.0 codex re-probe`. Edit bottom-up.
    Delivered 2027-01-01 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
    guard claim holds: hook trust, the trusted deny and allow, `write_stdin` closed by the key and the
    flag, and the rules on all three surfaces. The catalog models except `gpt-5.5` are now code-mode
-   only: the shell is reached through a call nested in `exec`, and the hook fires for that call. The
-   entrypoint skill now names the `collaboration` namespace those models receive. Record:
+   only: the shell is reached through a call nested in `exec`, and the hook fires for that call, as it
+   does for the shell calls of a spawned agent. The entrypoint skill now names the `collaboration` namespace those models receive. Record:
    `docs/contributing/specs/codex-poc-record.md`, *Re-probe — codex-cli 0.180.0*. A malformed rules
    file is still treated as fail open.
    ```
@@ -484,7 +505,7 @@ No structural heading is added and no follow-up entry is filed.
 | 5 | How the README names code mode | (a) one version-pinned Guard bullet that also says what was not probed; (b) reword each `exec_command` mention; (c) the record only | (a) | The guard section tells the operator what is enforced, and the shell tool changed there. (b) spreads one fact over many lines. (c) hides it from the operator. Level: story. Trade-off: code-mode-disclosure -> one-pinned-guard-bullet. Basis: R-678, PATTERN(adapters/codex/README.md). |
 | 6 | The `cache_write_input_tokens` field | (a) a DEFERRED record row and one sentence in `telemetry.md`, no mapping; (b) map it to `cacheCreation`; (c) map it and subtract it from `input` | (a) | It was 0 in every run and its relation to `input_tokens` is unknown. (b) double-counts if it is a subset. (c) under-counts if it is not. Level: contract. Trade-off: unpinned-usage-field -> record-row-no-mapping. Basis: DOCTRINE(D-8), R-258, PRINCIPLE(decide by measurement, not by assumption). |
 | 7 | Where the rules rows go in the record | (a) in the one table of the section; (b) in a subsection, as on 0.163.0 | (a) | R-679 is about signed-in rows under another method. No row is signed in here. Level: mechanics. Trade-off: same-method-rows -> one-table. Basis: R-679, PATTERN(docs/contributing/specs/codex-poc-record.md). |
-| 8 | Where the two unmeasured questions live (the cache field, the hook on a spawned agent's calls) | (a) DEFERRED rows of the record, the second also in the README; (b) a run-scoped backlog section | (a) | R-575 covers open questions of the `.rules` entry, and neither question is one. The brief refuses a follow-up without asking. Level: mechanics. Trade-off: reprobe-open-question-home -> record-row. Basis: BRIEF(no backlog follow-up without asking), DOCTRINE(D-8). |
+| 8 | Where the unmeasured question lives (the cache field) | (a) a DEFERRED row of the record; (b) a run-scoped backlog section | (a) | R-575 covers open questions of the `.rules` entry, and this question is not one. The brief refuses a follow-up without asking. Level: mechanics. Trade-off: reprobe-open-question-home -> record-row. Basis: BRIEF(no backlog follow-up without asking), DOCTRINE(D-8). |
 | 9 | The false statements in `gate.md`, `model.md` and `telemetry.md` | (a) correct them here; (b) re-pin the versions only and report them | (a) | This evidence proves each one false. The one in `gate.md` tells an operator that headless use needs a flag that lifts trust for every hook. Level: story. Trade-off: adjacent-defect -> fix-in-change. Basis: PRECEDENT(R-955), R-320, PRINCIPLE(a proven finding the change touches is fixed in the change). |
 | 10 | Tests for `tool_target_is_remote` and the `exec-<uuid>` id | (a) none; (b) a captured `apply_patch` fixture with the key | (a) | No code reads either value, so no mutant of the source dies with (b) and survives today. Level: mechanics. Trade-off: unread-payload-key -> no-test. Basis: PRINCIPLE(smallest test base with no surviving mutant). |
 | 11 | Changelog | (a) one line under `Fixed`; (b) none | (a) | The entrypoint text that a codex user runs changes. Level: story. Trade-off: entrypoint-text-change -> changelog-line. Basis: PRECEDENT(R-964), PATTERN(docs/contributing/releasing.md). |
@@ -495,7 +516,7 @@ One test changes. It is red before Part 3 and green after.
 
 | Part | Guard |
 |---|---|
-| 1 | `bash scripts/static-lints.sh`. Every matrix row A1–G5 appears in the section, checked by hand against the mapping table |
+| 1 | `bash scripts/static-lints.sh`. Every matrix row A1–H4 appears in the section, checked by hand against the mapping table |
 | 2 | `node --test adapters/codex/test/native-surface.test.js`: the pins listed in Part 2 |
 | 3 | The same file, with the new `/collaboration/` assertion red first; the line-budget, fan-out and hygiene tests; `test/release-discipline.test.js` for the changelog |
 | 4 | `intention-lint` through `scripts/ci.sh`, and `static-lints.sh` |
@@ -517,8 +538,8 @@ One test changes. It is red before Part 3 and green after.
 
 - **The rows listed in *Not re-probed on 0.180.0*.** They keep their pins.
 - **Skills by reference.** Closed, with no re-probe scheduled (R-674).
-- **Hook coverage of a spawned agent's calls.** No section of the record ever probed it, and the brief
-  re-runs the 0.163.0 probes only. It is written down as unprobed.
+- **A spawned agent under fallback metadata, or two levels down.** Section H probed one child of a
+  catalog model. The two cases are written down as not covered.
 - **The haiku id `gpt-5.4-mini` in `adapters/codex/src/model-tier-map.js`.** It is absent from the
   bundled catalog and runs on fallback metadata (A2, A3, B4), as already recorded on 0.162.1. The turn
   still runs. A new id is a behaviour change with its own choice of model. Part 3 states the fact.
