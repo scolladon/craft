@@ -227,9 +227,17 @@ shows `⚠ 1 warning · f2 to view` before the prompt is sent; the command still
 *Re-probe — codex-cli 0.163.0*. The binding is unchanged: a malformed rules file is still
 treated as fail open.
 
-**Malformed `.rules` execpolicy — treat as fail open: on 0.162.1 and 0.163.0 the app-server path
-fails open and `codex exec` refuses to start — recorded 2026-07-21, re-probed 2026-10-15 and
-2026-10-22**
+Delivered 2027-01-02 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
+guard claim holds: hook trust, the trusted deny and allow, `write_stdin` closed by the key and the
+flag, and the rules on all three surfaces. The catalog models except `gpt-5.5` are now code-mode
+only: the shell is reached through a call nested in `exec`, and the hook fires for that call, as it
+does for the shell calls of a spawned agent. The entrypoint skill now names the `collaboration`
+namespace those models receive. Record: `docs/contributing/specs/codex-poc-record.md`,
+*Re-probe — codex-cli 0.180.0*. A malformed rules file is still treated as fail open.
+
+**Malformed `.rules` execpolicy — treat as fail open: on 0.162.1, 0.163.0 and 0.180.0 the app-server
+path fails open and `codex exec` refuses to start — recorded 2026-07-21, re-probed 2026-10-15,
+2026-10-22 and 2027-01-01**
 (harden-prove-codex-binding, B9). Runtime auto-loads `$CODEX_HOME/rules/` (a directory of `.rules`
 files); `execpolicy check` treats a malformed file as a hard error, but the codex binary carries the
 literal runtime message `Error parsing rules; custom rules not applied.` — read on 2026-07-21, from
@@ -261,6 +269,14 @@ through its daemon (3/3). Unlike the 0.162.1 observation, the TUI's status line 
 command still runs. With the committed rules every path blocks. Treat a malformed rules file
 as fail open. Evidence: `docs/contributing/specs/codex-poc-record.md`,
 *Re-probe — codex-cli 0.163.0*.
+
+**Re-probe on 0.180.0 (2027-01-01): unchanged on every surface.** Same ground truth, driven by an
+offline fake provider with no sign-in. `codex exec` refuses to start (3/3). The app-server
+thread/turn path emits the same `configWarning` and `git clean -f` deletes `VICTIM.txt` (3/3 on a
+direct call, 3/3 on a nested one). The interactive TUI fails open through its daemon, with the same
+status-line warning (3/3, direct call). With the committed rules every path blocks. Treat a
+malformed rules file as fail open. Evidence: `docs/contributing/specs/codex-poc-record.md`,
+*Re-probe — codex-cli 0.180.0*.
 
 ### Open — D. Run visibility
 
@@ -1500,6 +1516,13 @@ not be automated. It now can. Both findings, in order:
   turn was blocked (`OUT.txt` absent, zero `command_execution` items, the guard's
   `--no-ext-diff` reason). Idempotence and ALLOW were not re-run. The fail-open is still
   unchanged codex behaviour, so the entry stays MITIGATED, not closed.
+- **Re-confirmed 2027-01-01 on codex 0.180.0 (codex-reprobe-2027-01).** Each case ran on a direct
+  call and on a call nested in a code-mode `exec` script. Untrusted, `git diff > OUT.txt` ran
+  (`OUT.txt` 151 B, 3/3 per path) with zero hook or warning items. `bin/trust-hook.js` wrote trust
+  (the same `sha256:38713365…` hash), `--check` reported trusted/noop, and a re-run left
+  `config.toml` byte-identical. Trusted, the same command was blocked (`OUT.txt` absent, 3/3 per
+  path) and `git diff --no-ext-diff` ran. The fail-open is still unchanged codex behaviour, so the
+  entry stays MITIGATED, not closed.
 
 **Carry the credential-rotation caveat into every binding's probe record — scoped 2026-07-31,
 delivered 2026-10-12** (chore/backlog-sweep-six-entries). `cursor-poc-record.md` now carries a
