@@ -117,7 +117,7 @@ the deployed copy is byte-identical to the committed file, and `test ! -L` exiti
 means it is a regular file, not a symlink. Not every bad copy raises a codex error —
 an empty or comments-only file parses cleanly and forbids nothing — so do not skip
 them. **Copy, do not symlink**: a symlinked file in `$CODEX_HOME/rules/` is not loaded
-(codex 0.162.1, re-confirmed on 0.163.0), yet it passes `cmp` and `codex execpolicy check`
+(codex 0.162.1, re-confirmed on 0.163.0 and 0.180.0), yet it passes `cmp` and `codex execpolicy check`
 (0.162.1), both of which follow the link. The `rm -f` removes a link left by an earlier deploy
 (not the file it points at): `cp` onto a symlink writes through it and leaves the
 link in place. Re-run the whole block whenever `adapters/codex/craft.rules` changes;
@@ -126,7 +126,7 @@ a stale copy still parses and may forbid less.
 ## Install-time hook trust — read this before running headlessly
 
 **A PreToolUse hook that has never been trusted silently no-ops.** This was pinned
-live, and re-confirmed on 0.162.1 and 0.163.0: the identical run without trusting the hook first produced no denial, no
+live, and re-confirmed on 0.162.1, 0.163.0 and 0.180.0: the identical run without trusting the hook first produced no denial, no
 warning, and no error — the guarded command simply executed. A user who installs this
 binding without trusting `hooks/craft-guard.js` first gets a binding that *looks*
 installed and enforces *nothing*, with no signal that anything is wrong.
@@ -137,7 +137,7 @@ So, before any headless or automated run:
    `hooks/list` **needed an authenticated `CODEX_HOME`** (pinned live: with no `auth.json`,
    and again with a stale refresh token, `codex app-server` answered `initialize` and then
    exited without ever answering `hooks/list`), so `trust-hook.js` could not run before
-   login or in a CI job without a seeded, authenticated `CODEX_HOME`. On 0.161.0
+   login or in a CI job without a seeded, authenticated `CODEX_HOME`. On 0.161.0 and 0.180.0
    `hooks/list` answered from a `CODEX_HOME` with no `auth.json`; do not rely on that
    across versions.
    Then **trust the craft guard hook**:
@@ -197,8 +197,16 @@ written down now:
 - The model picks the tool shell per call (`exec_command`'s `shell` argument, the
   bash 3.2 at /bin/bash included), and the hook payload does not carry it, so the gate
   denies the constructs whose meaning depends on the shell.
-- `write_stdin` is closed by the template's `unified_exec_tty = false` (pinned on 0.163.0)
-  and by the launch flag `-c features.unified_exec_tty=false` (pinned on 0.163.0). Codex refuses `tty: true` with
+- On codex 0.180.0 every bundled catalog model except `gpt-5.5` is code-mode only, this
+  binding's `gpt-5.6-sol` and `gpt-5.6-terra` included. The model's shell tool is `exec`, which
+  runs JavaScript and reaches the shell through a nested `tools.exec_command`. The PreToolUse
+  hook does not fire for `exec` itself. It fires once for each nested `exec_command` or
+  `apply_patch` call, with the same payload shape, and the guard denies on both paths. It fires
+  for the shell calls of a spawned agent too, and the guard denies there as well. Not probed: an
+  agent spawned under fallback metadata, and an agent that a spawned agent spawns.
+- `write_stdin` is closed by the template's `unified_exec_tty = false` (pinned on 0.163.0,
+  re-confirmed on 0.180.0) and by the launch flag `-c features.unified_exec_tty=false` (pinned on
+  0.163.0, re-confirmed on 0.180.0). Codex refuses `tty: true` with
   `TTY execution is disabled by config`, and a non-tty session's stdin is closed, so
   `write_stdin` fails with `stdin is closed for this session`. `write_stdin` stays in the
   tool list. Without the launch flag, a trusted project's `.codex/config.toml` holding
@@ -214,12 +222,12 @@ written down now:
   measured verdict took about 190 ms, so no verdict deadline is added. An operator who sets a low
   `timeout` reopens that path.
 - A malformed `craft.rules` file **may fail open** at runtime, so treat it as fail open.
-  On codex 0.162.1 and 0.163.0 the outcome depends on how codex is driven: `codex exec`, this
+  On codex 0.162.1, 0.163.0 and 0.180.0 the outcome depends on how codex is driven: `codex exec`, this
   binding's launch path, refuses to start, so the run stops loudly; the app-server
   thread/turn path logs a warning, skips the rules, and runs the command anyway. The
   interactive TUI runs its turns through an app-server daemon and fails open the same way.
   The daemon logs the warning to `$CODEX_HOME/app-server-daemon/daemon.stderr.log`. On
-  0.163.0 the TUI status line also shows `⚠ 1 warning · f2 to view` before the first prompt,
+  0.163.0 and 0.180.0 the TUI status line also shows `⚠ 1 warning · f2 to view` before the first prompt,
   and the command still runs; on 0.162.1 nothing showed on screen.
 - Per-sandbox-mode blocking was **not measured** against this binding. Selecting
   `-s workspace-write` is a posture, not a claim that any particular write is
