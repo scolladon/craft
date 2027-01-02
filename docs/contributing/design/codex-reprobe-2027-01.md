@@ -345,7 +345,7 @@ codex does with it, not what a model chooses. The section ends with the sentence
 | L141 | append "; write, `--check` and byte-identical re-run re-exercised 0.180.0 with the same hash" |
 | L195–196 | before "Still treat a malformed", insert "On 0.180.0 all three re-confirmed offline by side effect (3/3 each), on the direct call, and for the app-server on the nested call too." |
 | L229–232 | append to item 3 "On 0.180.0 the code-mode models call `exec` (JavaScript) and reach `exec_command` nested in it." |
-| L245 | keep the row; append "On 0.180.0 they are in the request, as an `additional_tools` input item (every bundled model except `gpt-5.5`)" |
+| L245 | keep the row; append "On 0.180.0 they are in the request, as an `additional_tools` input item (read on `gpt-6.3-astra`, `gpt-5.6-sol` and `gpt-5.6-terra`; the catalog marks every bundled model except `gpt-5.5` code-mode only)" |
 | L251–253 | append to consequence 2 "Re-confirmed on 0.180.0: a nested `exec_command` or `apply_patch` fires the hook once, and the outer `exec` fires none. The shell call of a spawned agent fires it too." |
 | L282 | `apply_patch`, nested in `exec`; the payload was dumped on the default code-mode model. Status `CONFIRMED (0.180.0)` |
 | L317 heading | add `; rows 0, 3, 5: revisited 2027-01-01 on 0.180.0` |
@@ -376,7 +376,8 @@ Commit: `docs(codex): re-pin the README guard claims to 0.180.0`.
   runs JavaScript and reaches the shell through a nested `tools.exec_command`. The PreToolUse
   hook does not fire for `exec` itself. It fires once for each nested `exec_command` or
   `apply_patch` call, with the same payload shape, and the guard denies on both paths. It fires
-  for the shell calls of a spawned agent too, and the guard denies there as well.
+  for the shell calls of a spawned agent too, and the guard denies there as well. Not probed: an
+  agent spawned under fallback metadata, and an agent that a spawned agent spawns.
 ```
 
 Keep: L32, L48, L54 (not re-probed), L136, L178, L208, L213, L235 (older pins, not re-observed), and
@@ -426,9 +427,9 @@ Commit: `docs(specs): align the codex gate and telemetry pages with 0.180.0`.
 ```markdown
 - Hook enforcement depends on a one-time trust step (`adapters/codex/bin/trust-hook.js`): an
   untrusted hook silently does nothing. Once trusted, a headless run needs no bypass flag
-  (re-confirmed 2027-01-01 on 0.180.0). `--dangerously-bypass-hook-trust` lifts the trust gate for
-  every hook of the environment and emits a warning item every run, so the binding does not pass it
-  by default.
+  (re-confirmed 2027-01-01 on 0.180.0). `--dangerously-bypass-hook-trust` lets every enabled hook
+  run without review for that invocation and emits a warning item every run, so the binding does
+  not pass it by default.
 ```
 
 Both files have `subjects:` frontmatter. Leave it untouched.
@@ -483,7 +484,7 @@ Commit: `docs(backlog): record the 0.180.0 codex re-probe`. Edit bottom-up.
 4. **Group B lead**, after L228:
 
    ```markdown
-   Delivered 2027-01-01 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
+   Delivered 2027-01-02 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
    guard claim holds: hook trust, the trusted deny and allow, `write_stdin` closed by the key and the
    flag, and the rules on all three surfaces. The catalog models except `gpt-5.5` are now code-mode
    only: the shell is reached through a call nested in `exec`, and the hook fires for that call, as it
