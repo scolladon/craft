@@ -203,7 +203,9 @@ written down now:
   hook does not fire for `exec` itself. It fires once for each nested `exec_command` or
   `apply_patch` call, with the same payload shape, and the guard denies on both paths. It fires
   for the shell calls of a spawned agent too, and the guard denies there as well. Not probed: an
-  agent spawned under fallback metadata, and an agent that a spawned agent spawns.
+  agent spawned under fallback metadata, an agent that a spawned agent spawns, and an
+  `apply_patch` call or a `write_stdin` call made by a spawned agent. The hook and the guard were
+  probed under `codex exec` only, not in the TUI or in an app-server turn.
 - `write_stdin` is closed by the template's `unified_exec_tty = false` (pinned on 0.163.0,
   re-confirmed on 0.180.0) and by the launch flag `-c features.unified_exec_tty=false` (pinned on
   0.163.0, re-confirmed on 0.180.0). Codex refuses `tty: true` with

@@ -228,7 +228,7 @@ shows `⚠ 1 warning · f2 to view` before the prompt is sent; the command still
 treated as fail open.
 
 Delivered 2027-01-02 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
-guard claim holds: hook trust, the trusted deny and allow, `write_stdin` closed by the key and the
+guard claim probed holds: hook trust, the trusted deny and allow, `write_stdin` closed by the key and the
 flag, and the rules on all three surfaces. The catalog models except `gpt-5.5` are now code-mode
 only: the shell is reached through a call nested in `exec`, and the hook fires for that call, as it
 does for the shell calls of a spawned agent. The entrypoint skill now names the `collaboration`
