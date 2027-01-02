@@ -265,7 +265,8 @@ repository root (loaded through the `$CODEX_HOME/skills` symlinks above, since c
 does not load them by reference) for the
 single-sourced run procedure, and adds the one Codex-native paragraph this binding
 must supply itself — an explicit ask for subagent delegation through `spawn_agent` (namespace
-`collaboration` on catalog models and `multi_agent_v1` under fallback metadata, codex 0.180.0), since
+`collaboration` on code-mode catalog models and `multi_agent_v1` under fallback metadata, codex
+0.180.0; `gpt-5.5` gets no spawn tool), since
 Codex silently runs sequentially unless a skill instruction, `AGENTS.md`, or the user
 explicitly asks for it. The usable concurrent fan-out width is 3 (the pinned slot cap
 is 4, "including you"); phases that would otherwise fan out wider batch to 3.

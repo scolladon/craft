@@ -17,8 +17,8 @@ or re-derive them here. Thread $ARGUMENTS through exactly as that skill's own
 
 Delegation: explicitly ask for subagent delegation — spawn phase workers with
 `spawn_agent` rather than working sequentially. It sits in the `collaboration` namespace
-on catalog models and in `multi_agent_v1` under fallback metadata; use the one your tool
-list carries. The usable concurrent
+on code-mode catalog models and in `multi_agent_v1` under fallback metadata; use the one
+your tool list carries. The usable concurrent
 fan-out width is 3 (the pinned cap is 4 slots "including you"). Any phase that would
 otherwise fan out wider than 3 concurrent workers must batch its spawns to 3 at a
 time; do not assume `spawn_agent` queues gracefully past the cap.

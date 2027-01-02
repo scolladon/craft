@@ -240,8 +240,9 @@ whose envelope-shaped parser also reads a persisted rollout file, which carries 
   caller-injected, as in the pi, opencode, and copilot bindings.
 - **Cache fields**: `cacheCreation` is always `0`. Codex 0.180.0 reports `cache_write_input_tokens`,
   but whether it is a subset of `input_tokens` is not pinned, so the parser does not read it.
-- **Session id**: like pi, the per-turn lines do not repeat the session id; it arrives once on
-  `thread.started` and is held across the stream and stamped onto every later event.
+- **Session id**: like pi, the per-turn lines do not repeat the session id; it arrives once, on
+  `thread.started` in the live stream and on `session_meta` in a persisted rollout. The parser holds
+  it across the stream and stamps it onto every later event.
 - **Core reused unchanged**: `aggregate`/`serializeReport` are consumed exactly as the other four
   bindings consume them — no core changes were required to add this binding.
 - **Redaction**: whitelist-only, same discipline as the other bindings.

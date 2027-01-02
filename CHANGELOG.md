@@ -8,7 +8,7 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 ## [Unreleased]
 
 ### Fixed
-- The codex `craft-run` entrypoint now names the agent namespace that codex 0.180.0 gives its catalog models. It named only `multi_agent_v1`, which those models do not receive.
+- The codex `craft-run` entrypoint now names the agent namespace that codex 0.180.0 gives its code-mode catalog models. It named only `multi_agent_v1`, which those models do not receive.
 
 ## [4.4.1] - 2027-01-01
 
