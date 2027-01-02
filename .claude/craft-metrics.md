@@ -868,3 +868,10 @@ usage-mine-workflow-agents implementation turns=24 tool_calls=60 tokens=1157496 
 usage-mine-workflow-agents planning turns=12 tool_calls=21 tokens=1078388 duration_ms=236404 cache_read=937895 cache_creation=112958 output=27511 avg_ctx=87573 equiv=372566
 usage-mine-workflow-agents review turns=23 tool_calls=34 tokens=962488 duration_ms=291772 cache_read=684332 cache_creation=255816 output=22294 avg_ctx=40878 equiv=499719
 usage-mine-workflow-agents validation turns=10 tool_calls=12 tokens=388887 duration_ms=71058 cache_read=338080 cache_creation=43652 output=7135 avg_ctx=38175 equiv=124068
+codex-reprobe-2027-01 decisions turns=4 tool_calls=9 tokens=122756 duration_ms=23131 cache_read=75096 cache_creation=45131 output=2521 avg_ctx=30059 equiv=76536
+codex-reprobe-2027-01 design turns=11 tool_calls=30 tokens=2091294 duration_ms=286223 cache_read=1820899 cache_creation=236784 output=33589 avg_ctx=187064 equiv=646037
+codex-reprobe-2027-01 fix turns=11 tool_calls=21 tokens=879087 duration_ms=90027 cache_read=766743 cache_creation=102920 output=9402 avg_ctx=79062 equiv=252356
+codex-reprobe-2027-01 impact-triage turns=6 tool_calls=9 tokens=300266 duration_ms=49050 cache_read=232593 cache_creation=61860 output=5801 avg_ctx=49078 equiv=129601
+codex-reprobe-2027-01 implementation turns=36 tool_calls=77 tokens=1353399 duration_ms=163326 cache_read=1097953 cache_creation=234042 output=21332 avg_ctx=37002 equiv=509080
+codex-reprobe-2027-01 planning turns=11 tool_calls=33 tokens=1484952 duration_ms=387665 cache_read=1251416 cache_creation=187464 output=46050 avg_ctx=130809 equiv=589744
+codex-reprobe-2027-01 review turns=19 tool_calls=44 tokens=975169 duration_ms=192027 cache_read=618077 cache_creation=335212 output=21842 avg_ctx=50175 equiv=590071
