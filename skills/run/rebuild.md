@@ -101,7 +101,13 @@ The `run-rebuild.js` call did steps 1 to 3 up to the printed state. Take the `st
 4. **Only a background run survives.** A foreground spawn blocks the orchestrator, so a
    compaction can never land mid-spawn; only a background Bash run — recorded as
    `HARNESS-BG` — can outlive an orchestrator compaction.
-5. **Resume.** Re-enter each `inFlight` phase at walk steps 2–4 (idempotent; the entry call
+5. **Resume.** Whatever is in flight, first print how a session reaches the worktree,
+   `../<repo>-<slug>`, and follow it from here on. A session that joined the run, or one after a
+   compaction, may not hold that step of `craft:workspace`:
+   ```
+   "${CRAFT_ROOT:-${CLAUDE_PLUGIN_ROOT}}/scripts/skill-text.sh" workspace | awk '/^[0-9]+\. / { on = /All subsequent work/ } on'
+   ```
+   Re-enter each `inFlight` phase at walk steps 2–4 (idempotent; the entry call
    keeps the first `PHASE-START`), then resume per:
 
    | In-flight phase | Resume from |
