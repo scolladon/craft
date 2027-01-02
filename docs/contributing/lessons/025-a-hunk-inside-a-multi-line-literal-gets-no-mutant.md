@@ -16,7 +16,7 @@ evidence:
 source: { run: doctrine-learning, phase: validation, date: 2026-12-22 }
 status: active
 supersedes: []
-last-verified: 2027-01-01
+last-verified: 2027-01-02
 ---
 # 025 — A hunk inside a multi-line literal gets no mutant
 
