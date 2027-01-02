@@ -274,7 +274,7 @@ the newest first-party model receives its tools server-side |
 ```
 
 ```new
-the newest first-party model receives its tools server-side. On 0.180.0 they are in the request, as an `additional_tools` input item (every bundled model except `gpt-5.5`) |
+the newest first-party model receives its tools server-side. On 0.180.0 they are in the request, as an `additional_tools` input item (read on `gpt-6.3-astra`, `gpt-5.6-sol` and `gpt-5.6-terra`; the catalog marks every bundled model except `gpt-5.5` code-mode only) |
 ```
 
 Edit 1.18, L253.
@@ -406,7 +406,7 @@ each pinned to its version.
 |---|---|
 | Identity (0.180.0) | **CONFIRMED (0.180.0).** `codex --version` = `codex-cli 0.180.0`; npm `@openai/codex` 0.180.0, platform package `0.180.0-darwin-arm64`, read from the installed package. Vendored binary at `<throwaway>/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex`, shim `node_modules/.bin/codex -> ../@openai/codex/bin/codex.js`. The older sections recorded a global install, where the platform package is nested under `@openai/codex/node_modules/`; the difference is the npm install form and is not established as a codex change. |
 | Model catalog (0.180.0) | **CONFIRMED (0.180.0).** `codex debug models` with no auth: 15 models. Listed: `gpt-6.3-astra` (priority 1, the default), `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-5.5`. Hidden: `gpt-daybreak-blue-latest`, `gpt-daybreak-red-latest`, `codex-auto-review`. `shell_type` is `unified_exec` on all 15 (the 0.162.1 row read `shell_command`). `tool_mode` is `code_mode_only` on all but `gpt-5.5`, which has no `tool_mode` key. `gpt-5.4`, `gpt-5.4-mini` and `gpt-5.2` are not in the catalog. Unknown id, `-m gpt-5.4-mini`: a warning item ``Model metadata for `gpt-5.4-mini` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.``, and the turn still runs. |
-| Tool list, code-mode models (0.180.0) | **CONFIRMED (0.180.0): tool delivery changed.** Every bundled model except `gpt-5.5` gets no `tools` key. Its tools arrive as the first `input` item, `{type: "additional_tools", role: "developer", tools: [...]}`. The shell tool is `exec`, a freeform (`custom`, lark grammar) tool that runs JavaScript in a V8 isolate; the shell is reached through the nested `tools.exec_command`. `gpt-6.3-astra`: namespace `functions` { `exec`, `wait(cell_id\|max_tokens\|terminate\|yield_time_ms)`, `request_user_input_async(questions)`, `send_message_to_user_async(message)`, `list_agent_models()` }, namespace `clock` { `sleep(duration_ms)` }, namespace `collaboration` { `followup_task(message\|target)`, `interrupt_agent(target)`, `list_agents(path_prefix)`, `send_message(message\|target)`, `spawn_agent(fork_turns\|message\|model\|reasoning_effort\|task_name)`, `wait_agent(timeout_ms)` }; nested in `exec`: `apply_patch`, `exec_command`, `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource`, `view_image`, `write_stdin`, `clock__curr_time`. `gpt-5.6-sol` and `gpt-5.6-terra`: `functions` { `exec`, `wait`, `list_agent_models` }, `collaboration` { the same six }, and the same nested tools minus `clock__curr_time`. The nested `exec_command` declares the same ten parameters as the direct tool: `cmd`, `justification`, `login`, `max_output_tokens`, `prefix_rule`, `sandbox_permissions`, `shell`, `tty`, `workdir`, `yield_time_ms`. |
+| Tool list, code-mode models (0.180.0) | **CONFIRMED (0.180.0): tool delivery changed.** The three code-mode models probed get no `tools` key, and the catalog marks every bundled model except `gpt-5.5` code-mode only. The tools arrive as the first `input` item, `{type: "additional_tools", role: "developer", tools: [...]}`. The shell tool is `exec`, a freeform (`custom`, lark grammar) tool that runs JavaScript in a V8 isolate; the shell is reached through the nested `tools.exec_command`. `gpt-6.3-astra`: namespace `functions` { `exec`, `wait(cell_id\|max_tokens\|terminate\|yield_time_ms)`, `request_user_input_async(questions)`, `send_message_to_user_async(message)`, `list_agent_models()` }, namespace `clock` { `sleep(duration_ms)` }, namespace `collaboration` { `followup_task(message\|target)`, `interrupt_agent(target)`, `list_agents(path_prefix)`, `send_message(message\|target)`, `spawn_agent(fork_turns\|message\|model\|reasoning_effort\|task_name)`, `wait_agent(timeout_ms)` }; nested in `exec`: `apply_patch`, `exec_command`, `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource`, `view_image`, `write_stdin`, `clock__curr_time`. `gpt-5.6-sol` and `gpt-5.6-terra`: `functions` { `exec`, `wait`, `list_agent_models` }, `collaboration` { the same six }, and the same nested tools minus `clock__curr_time`. The nested `exec_command` declares the same ten parameters as the direct tool: `cmd`, `justification`, `login`, `max_output_tokens`, `prefix_rule`, `sandbox_permissions`, `shell`, `tty`, `workdir`, `yield_time_ms`. |
 | Tool list, `gpt-5.5` and fallback metadata (0.180.0) | **CONFIRMED (0.180.0).** `gpt-5.5` keeps the `tools` key: `exec_command(cmd\|justification\|login\|max_output_tokens\|prefix_rule\|sandbox_permissions\|shell\|tty\|workdir\|yield_time_ms)`, `write_stdin(chars\|max_output_tokens\|session_id\|yield_time_ms)`, `apply_patch` (custom), `view_image(path)`, `list_agent_models()`, `tool_search(limit\|query)`, `web_search`. Against the 0.163.0 default list, `request_user_input`, `get_goal`, `create_goal` and `update_goal` are gone and `list_agent_models` is new. It has no agent-spawn tool. `gpt-5.4-mini` (fallback metadata) keeps the `tools` key too: `exec_command` and `write_stdin` with the same parameters, namespace `message_user` { `request_user_input(questions)` }, `view_image(path)`, `list_agent_models()`, namespace `multi_agent_v1` { `close_agent(target)`, `resume_agent(id)`, `send_input(interrupt\|items\|message\|target)`, `spawn_agent(fork_context\|items\|message\|model\|reasoning_effort)`, `wait_agent(targets\|timeout_ms)` }, namespace `goals` { `create_goal(objective\|token_budget)`, `get_goal()`, `update_goal(status)` }, `web_search`. It has no `apply_patch` and no `tool_search`. |
 | Direct call on a code-mode model (0.180.0) | **CONFIRMED (0.180.0): executed, and the hook fires.** A `function_call` `exec_command` sent to `gpt-6.3-astra`, which does not list it, runs; the hook receives `Bash {"command": "echo CRAFT_HOOK_PROBE"}`. |
 | Tool list with tty off (0.180.0) | **CONFIRMED (0.180.0).** With the config key or the launch flag: on `gpt-5.5`, `tty` leaves the `exec_command` parameters and `write_stdin` stays listed; in code mode, `tty?: boolean` leaves the nested `exec_command` declaration and `write_stdin` stays declared. |
@@ -600,7 +600,8 @@ Edit 2.4, L199–201: one new bullet before the `write_stdin` bullet, and two ve
   runs JavaScript and reaches the shell through a nested `tools.exec_command`. The PreToolUse
   hook does not fire for `exec` itself. It fires once for each nested `exec_command` or
   `apply_patch` call, with the same payload shape, and the guard denies on both paths. It fires
-  for the shell calls of a spawned agent too, and the guard denies there as well.
+  for the shell calls of a spawned agent too, and the guard denies there as well. Not probed: an
+  agent spawned under fallback metadata, and an agent that a spawned agent spawns.
 - `write_stdin` is closed by the template's `unified_exec_tty = false` (pinned on 0.163.0,
   re-confirmed on 0.180.0) and by the launch flag `-c features.unified_exec_tty=false` (pinned on
   0.163.0, re-confirmed on 0.180.0). Codex refuses `tty: true` with
@@ -852,9 +853,9 @@ Edit 4.3, same file, the fourth statement.
 ```new
 - Hook enforcement depends on a one-time trust step (`adapters/codex/bin/trust-hook.js`): an
   untrusted hook silently does nothing. Once trusted, a headless run needs no bypass flag
-  (re-confirmed 2027-01-01 on 0.180.0). `--dangerously-bypass-hook-trust` lifts the trust gate for
-  every hook of the environment and emits a warning item every run, so the binding does not pass it
-  by default.
+  (re-confirmed 2027-01-01 on 0.180.0). `--dangerously-bypass-hook-trust` lets every enabled hook
+  run without review for that invocation and emits a warning item every run, so the binding does
+  not pass it by default.
 ```
 
 Edit 4.4, `docs/contributing/specs/model.md` L115–119.
@@ -1087,7 +1088,7 @@ fails open and `codex exec` refuses to start — recorded 2026-07-21, re-probed 
 ```
 
 ```new
-Delivered 2027-01-01 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
+Delivered 2027-01-02 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
 guard claim holds: hook trust, the trusted deny and allow, `write_stdin` closed by the key and the
 flag, and the rules on all three surfaces. The catalog models except `gpt-5.5` are now code-mode
 only: the shell is reached through a call nested in `exec`, and the hook fires for that call, as it
