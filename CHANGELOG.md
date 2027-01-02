@@ -9,6 +9,7 @@ plugin users is the `version` field of `.claude-plugin/plugin.json`.
 
 ### Fixed
 - The codex `craft-run` entrypoint now names the agent namespace that codex 0.180.0 gives its code-mode catalog models. It named only `multi_agent_v1`, which those models do not receive.
+- A session that joins a run with `/craft:run --join`, or rebuilds one after a compaction, now prints how it reaches the worktree before it acts there: by its absolute path, never by moving itself with `EnterWorktree`. Only the workspace phase text said so, and such a session may not hold it. A joining session could call `EnterWorktree`, which asks for a permission that auto mode cannot give, and the run then waited for a person.
 
 ## [4.4.1] - 2027-01-01
 

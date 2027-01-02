@@ -1,6 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { TO_END, sliceProse, sliceRegion } = require('./helpers/region-slice');
@@ -25,6 +26,9 @@ const REBUILD_START = /^## Rebuild after compaction/;
 const REBUILD_STEP_1 = /^1\. \*\*The ledger outranks the summary\.\*\*/;
 const REBUILD_STEP_2 = /^2\. \*\*Re-derive the Resolution\.\*\*/;
 const REBUILD_STEP_3 = /^3\. \*\*Pipe that Resolution into/;
+const REBUILD_STEP_5 = /^5\. \*\*Resume\.\*\*/;
+const REBUILD_STEP_6 = /^6\. \*\*Walk from `next`\.\*\*/;
+const WORKTREE_RULE_CALL = /^5\. \*\*Resume\.\*\* Whatever is in flight, first print how a session reaches the worktree[^]*?```\n(.+)\n\s+```/;
 const CLOSED_RUN_START = /^\*\*Closed run\.\*\*/;
 const CLOSE_LINE = /^`run-ledger\.sh close <run-id>`/;
 const WRITE_CADENCE = /^## Write cadence and the single-writer rule/;
@@ -97,6 +101,24 @@ test('Given the workspace skill step 5, when read, then the worktree is reached 
 
   for (const phrase of ['absolute path', 'cd <abs-worktree-path> &&', 'EnterWorktree',
     'Never move the session']) {
+    assert.ok(sut.includes(phrase), `missing: ${phrase}`);
+  }
+});
+
+test('Given the resume step that a joining or a compacted session follows, when the print call it opens with is run, then it prints the workspace step that names the absolute path and forbids EnterWorktree, and nothing else', () => {
+  const sut = sliceRegion(rebuildSkill, REBUILD_STEP_5, REBUILD_STEP_6).match(WORKTREE_RULE_CALL);
+  const rule = sliceRegion(workspace, WORKSPACE_STEP_5, TO_END);
+
+  assert.ok(sut, 'expected the resume step to open with the print call of the worktree rule');
+  const result = execFileSync('bash', ['-c', sut[1]], { encoding: 'utf8', env: { PATH: process.env.PATH, CRAFT_ROOT: ROOT } });
+
+  assert.strictEqual(result.trim(), rule.trim());
+});
+
+test('Given the resume step, when read, then the rule it prints holds from there on, for a session that joined the run and for one after a compaction', () => {
+  const sut = sliceProse(rebuildSkill, REBUILD_STEP_5, REBUILD_STEP_6);
+
+  for (const phrase of ['and follow it from here on', 'joined the run', 'one after a compaction']) {
     assert.ok(sut.includes(phrase), `missing: ${phrase}`);
   }
 });

@@ -31,7 +31,7 @@ const TARGET_FILES = [
   { file: 'skills/review/SKILL.md', count: 6 },
   { file: 'skills/run/SKILL.md', count: 9 },
   { file: 'skills/run/load.md', count: 4 },
-  { file: 'skills/run/rebuild.md', count: 3 },
+  { file: 'skills/run/rebuild.md', count: 4 },
   { file: 'skills/run/resolve.md', count: 3 },
   { file: 'skills/run/done.md', count: 2 },
   { file: 'skills/tune/SKILL.md', count: 5 },

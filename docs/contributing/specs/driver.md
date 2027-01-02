@@ -120,7 +120,9 @@ mention as a flag, so the driver's own outward guard stays the real boundary.
 
 The workspace reaches the worktree by absolute path and never calls `EnterWorktree`. Recorded
 result: a `--bg` session wrote into a sibling git worktree with no prompt while a Write into the
-shared checkout was refused (CLI 2.1.302).
+shared checkout was refused (CLI 2.1.302). A session that joins a run, or rebuilds it after a
+compaction, may not hold the workspace text: it prints that rule at the resume step, before it
+acts in the worktree.
 
 Fallback for CLI versions where this does not hold: a driver-side `PermissionRequest` hook that
 allows `EnterWorktree` only for a git-registered sibling `<repo>-<slug>` worktree whose path
