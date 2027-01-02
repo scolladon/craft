@@ -134,8 +134,9 @@ the-handoff and dead-worker-respawn hold unchanged.
 
 ## Codex binding
 
-`spawn` dispatches via the `multi_agent_v1` namespace (`spawn_agent`, `send_input`, `wait_agent`,
-`resume_agent`, `close_agent`). Two facts are non-obvious and load-bearing:
+`spawn` dispatches via `spawn_agent`: in the `collaboration` namespace on the catalog models this
+binding names, in `multi_agent_v1` under fallback metadata (codex 0.180.0). Two facts are non-obvious
+and load-bearing:
 
 - The concurrency cap is **4 slots including the orchestrator**, so usable fan-out width is
   **3** — wide phases batch to that width rather than assuming a flat 4-way spread.
