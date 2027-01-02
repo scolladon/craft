@@ -113,10 +113,12 @@ catalog renders with `codex debug models` requiring no auth, so the committed de
 real ids rather than an `auto` sentinel.
 
 State the stake plainly: an unknown model id does not error on Codex — it falls back to default
-metadata with a warning **and changes which tools are registered**, potentially dropping
-`multi_agent_v1` and silently collapsing fan-out to sequential. That is why the tier map fails
-loud on an unknown tier rather than falling back quietly, and why the committed ids are
-cross-checked against the auth-free catalog rather than assumed.
+metadata with a warning **and changes which tools are registered**: on 0.180.0 `apply_patch` is
+gone and the agent tools arrive as `multi_agent_v1` instead of `collaboration`. That is why the
+tier map fails loud on an unknown tier rather than falling back quietly, and why the committed ids
+are cross-checked against the auth-free catalog rather than assumed. One committed id fails that
+check: `gpt-5.4-mini` (haiku) is not in the bundled catalog of 0.162.1 or 0.180.0, so that tier runs
+on fallback metadata.
 
 `isAvailable`: probe whether the tier-mapped model id is present in the auth-free catalog; an
 absent id returns `false`; core decides whether that degrades the tier.

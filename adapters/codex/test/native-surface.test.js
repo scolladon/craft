@@ -277,9 +277,10 @@ describe('entrypoint skill — plugins/craft-codex/skills/craft-run/SKILL.md', (
     assert.ok(sut.attrs.description && sut.attrs.description.length > 0);
   });
 
-  it('Given the entrypoint skill, when scanned, then it explicitly asks for multi_agent_v1 subagent delegation', () => {
+  it('Given the entrypoint skill, when scanned, then it asks for subagent delegation in both agent namespaces', () => {
     const sut = readFileSync(ENTRYPOINT_SKILL_PATH, 'utf8');
 
+    assert.match(sut, /collaboration/);
     assert.match(sut, /multi_agent_v1/);
     assert.match(sut, /spawn_agent/);
   });

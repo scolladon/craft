@@ -227,9 +227,17 @@ shows `⚠ 1 warning · f2 to view` before the prompt is sent; the command still
 *Re-probe — codex-cli 0.163.0*. The binding is unchanged: a malformed rules file is still
 treated as fail open.
 
-**Malformed `.rules` execpolicy — treat as fail open: on 0.162.1 and 0.163.0 the app-server path
-fails open and `codex exec` refuses to start — recorded 2026-07-21, re-probed 2026-10-15 and
-2026-10-22**
+Delivered 2027-01-02 (codex-reprobe-2027-01): the codex binding is re-pinned on codex 0.180.0. Every
+guard claim probed holds: hook trust, the trusted deny and allow, `write_stdin` closed by the key and the
+flag, and the rules on all three surfaces. The catalog models except `gpt-5.5` are now code-mode
+only: the shell is reached through a call nested in `exec`, and the hook fires for that call, as it
+does for the shell calls of a spawned agent. The entrypoint skill now names the `collaboration`
+namespace those models receive. Record: `docs/contributing/specs/codex-poc-record.md`,
+*Re-probe — codex-cli 0.180.0*. A malformed rules file is still treated as fail open.
+
+**Malformed `.rules` execpolicy — treat as fail open: on 0.162.1, 0.163.0 and 0.180.0 the app-server
+path fails open and `codex exec` refuses to start — recorded 2026-07-21, re-probed 2026-10-15,
+2026-10-22 and 2027-01-01**
 (harden-prove-codex-binding, B9). Runtime auto-loads `$CODEX_HOME/rules/` (a directory of `.rules`
 files); `execpolicy check` treats a malformed file as a hard error, but the codex binary carries the
 literal runtime message `Error parsing rules; custom rules not applied.` — read on 2026-07-21, from
@@ -261,6 +269,45 @@ through its daemon (3/3). Unlike the 0.162.1 observation, the TUI's status line 
 command still runs. With the committed rules every path blocks. Treat a malformed rules file
 as fail open. Evidence: `docs/contributing/specs/codex-poc-record.md`,
 *Re-probe — codex-cli 0.163.0*.
+
+**Re-probe on 0.180.0 (2027-01-01): unchanged on every surface.** Same ground truth, driven by an
+offline fake provider with no sign-in. `codex exec` refuses to start (3/3). The app-server
+thread/turn path emits the same `configWarning` and `git clean -f` deletes `VICTIM.txt` (3/3 on a
+direct call, 3/3 on a nested one). The interactive TUI fails open through its daemon, with the same
+status-line warning (3/3, direct call). With the committed rules every path blocks. Treat a
+malformed rules file as fail open. Evidence: `docs/contributing/specs/codex-poc-record.md`,
+*Re-probe — codex-cli 0.180.0*.
+
+**Spike — pick a catalog id for the haiku tier of the codex binding — scoped 2027-01-02**
+(codex-reprobe-2027-01, triaged). `adapters/codex/src/model-tier-map.js:4` maps haiku to
+`gpt-5.4-mini`, which the bundled catalog of codex 0.180.0 does not list. Against a fake provider
+the turn still runs, on fallback metadata: codex warns that this "can degrade performance and cause
+issues", and the model gets no `apply_patch`. `docs/contributing/specs/model.md` (*Codex binding*)
+says the committed ids are checked against that catalog, and records this one as failing. By
+default one role uses the id, `craft-backlog-ticker`, whose one-line edit the session checks. No
+failure on a real account was observed or ruled out. Proof, re-run 2027-01-02 on a copy of the
+branch:
+
+```
+$ grep -n "gpt-5.4-mini" adapters/codex/src/model-tier-map.js
+4:  haiku: 'gpt-5.4-mini',
+$ grep -c "are not in it" docs/contributing/design/codex-reprobe-2027-01.md
+1
+```
+
+Catalog and tool-list evidence: `docs/contributing/specs/codex-poc-record.md`, rows *Model catalog
+(0.180.0)* and *Tool list, `gpt-5.5` and fallback metadata (0.180.0)*. `codex debug models` on
+0.180.0 describes `gpt-5.6-luna` as "Legacy fast model for simpler tasks" and `gpt-6-luna` as "Fast
+and affordable model for easier tasks"; the two other tiers name `gpt-5.6-sol` and `gpt-5.6-terra`.
+Question: which listed id is the right low tier (`gpt-5.6-luna` is the first candidate), and does a
+signed-in codex run one `craft-backlog-ticker` edit on it at effort `low`? Also record whether the
+backend still serves `gpt-5.4-mini`. Needs a signed-in account and a paid call.
+Once answered, change the id in `adapters/codex/src/model-tier-map.js`,
+`adapters/codex/config.template.toml`, `adapters/codex/agents/craft-backlog-ticker.md`,
+`adapters/codex/test/model-tier-map.test.js` and `adapters/codex/test/config.test.js`, and drop the
+exception from `docs/contributing/specs/model.md`.
+Not folded: out of scope; a new id is a behaviour change with its own choice of model, and the run
+that found it changed no binding behaviour.
 
 ### Open — D. Run visibility
 
@@ -1500,6 +1547,13 @@ not be automated. It now can. Both findings, in order:
   turn was blocked (`OUT.txt` absent, zero `command_execution` items, the guard's
   `--no-ext-diff` reason). Idempotence and ALLOW were not re-run. The fail-open is still
   unchanged codex behaviour, so the entry stays MITIGATED, not closed.
+- **Re-confirmed 2027-01-01 on codex 0.180.0 (codex-reprobe-2027-01).** Each case ran on a direct
+  call and on a call nested in a code-mode `exec` script. Untrusted, `git diff > OUT.txt` ran
+  (`OUT.txt` 151 B, 3/3 per path) with zero hook or warning items. `bin/trust-hook.js` wrote trust
+  (the same `sha256:38713365…` hash), `--check` reported trusted/noop, and a re-run left
+  `config.toml` byte-identical. Trusted, the same command was blocked (`OUT.txt` absent, 3/3 per
+  path) and `git diff --no-ext-diff` ran. The fail-open is still unchanged codex behaviour, so the
+  entry stays MITIGATED, not closed.
 
 **Carry the credential-rotation caveat into every binding's probe record — scoped 2026-07-31,
 delivered 2026-10-12** (chore/backlog-sweep-six-entries). `cursor-poc-record.md` now carries a
